@@ -28,3 +28,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Implemented `src/filter.rs` with Kovesi 3-pass sliding-window Gaussian blur (O(1) per pixel at any radius) + cache-blocked parallel RGBA transpose + exact small-sigma separable Gaussian kernel.
 - Implemented **True Backdrop Blur (Frosted Glass)** with edge-clamped padded sampling, vibrancy saturation/brightness boost, optional frosted micro-grain, and anti-aliased shape mask compositing.
 - Implemented multi-layer **Drop Shadows**, **Inner Shadows**, and morphological spread dilation/erosion.
+
+## v0.6.0 — Cinema Color Grading, Film Grain & 3D LUT (`.cube`) Engine
+- Implemented `src/grading.rs` with Adobe/DaVinci `.cube` 3D LUT parser/serializer and tetrahedral interpolation.
+- Added 6 built-in curated designer LUT presets (`kodak-portra`, `cinestill-800t`, `teal-orange`, `fuji-velvia`, `editorial-matte`, `noir-silver`).
+- Implemented multi-core color grading pipeline: Exposure, Brightness/Contrast, Photoshop Levels, Temperature/Tint, Saturation, Smart Vibrance, Hue Rotate, Duotone Gradient Map, Smooth Optical Vignette, and midtone-weighted triangular Film Grain.
