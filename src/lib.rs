@@ -1,8 +1,10 @@
+pub mod blend;
 pub mod canvas;
 pub mod codec;
 pub mod color;
 pub mod error;
 pub mod paint;
+pub mod simd;
 pub mod transform;
 pub mod vector;
 

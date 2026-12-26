@@ -18,3 +18,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Implemented `src/paint.rs`: Solid, LinearGradient (CSS angle), RadialGradient (elliptical), ConicGradient, Multi-point Aurora MeshGradient, ImagePattern (`Cover`/`Contain`/`Fill`/`Tile` + focal alignment), and procedural `DotGrid` & `LineGrid` patterns.
 - Added Interleaved Gradient Noise dithering to all gradient samplers to eliminate 8-bit banding on dark poster backdrops.
 - Implemented pure-Rust JPEG (`jpeg-encoder` + `zune-jpeg`) and WebP (`image-webp`) encode/decode with magic-byte format auto-detection.
+
+## v0.4.0 — SIMD Multi-Core Compositor, 24 Blend Modes & Masking
+- Implemented `src/simd.rs` with explicit Apple Silicon `aarch64` NEON 4-pixel-wide SourceOver premultiplied compositing + auto-vectorized scalar fallback.
+- Implemented `src/blend.rs` with 24 Porter-Duff, Photoshop separable (`Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`, `Exclusion`, `PlusLighter`), and non-separable HSL (`Hue`, `Saturation`, `Color`, `Luminosity`) blend modes.
+- Added clipping `AlphaMask` and alpha/luminance canvas masking + zero-dep `std::thread::scope` multi-core compositing.
