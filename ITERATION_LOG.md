@@ -58,3 +58,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.12.0 — Autonomous Self-Healing Layout & Scrim Engine (`vernis eval --autofix`)
 - Added multi-pass `autofix_scene` in `src/eval.rs`: automatically injects frosted-glass backdrop scrims & edge vignette for WCAG failures, auto-fits truncated/overflowing text, clamps OOB elements inside 24px safe margins, separates colliding text blocks, and relocates text off detected face/subject focal zones.
 - Wired `vernis eval <scene.vrn> [--autofix] [--render] [--debug-overlay] [--before-after] [--json]` into the CLI.
+
+## v0.13.0 — Slim 5-Tool MCP Server (`vernis mcp`)
+- Built zero-dep JSON-RPC 2.0 MCP server over stdio (`src/mcp.rs`) exposing exactly 5 focused AI-native tools: `vernis_render`, `vernis_eval`, `vernis_batch`, `vernis_inspect`, and `vernis_dsl_guide`.
+- Verified end-to-end MCP `initialize`, `tools/list`, and `tools/call` protocol compliance and measured updated `release-lite` binary size.

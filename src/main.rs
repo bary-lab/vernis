@@ -31,6 +31,7 @@ COMMANDS:\n\
   inspect fonts [filter]            List discovered system/custom fonts\n\
   inspect lut <preset|file.cube>    Inspect a 3D LUT preset or .cube file\n\
   inspect scene <scene.vrn>         Dump layout bounding boxes for a scene\n\
+  mcp                               Start slim 5-tool MCP server over stdio\n\
   --version | -V                    Print version and engine tier\n\
   --help    | -h                    Print help"
     );
@@ -57,6 +58,7 @@ fn main() -> ExitCode {
         "batch" => cmd_batch(&args[1..]),
         "eval" => cmd_eval(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
+        "mcp" => vernis::mcp::run_mcp_stdio(),
         other => Err(VernisError::Cli(format!(
             "Unknown command '{other}'. Run `vernis --help`."
         ))),

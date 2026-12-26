@@ -10,6 +10,7 @@ pub mod filter;
 pub mod font;
 pub mod grading;
 pub mod layout;
+pub mod mcp;
 pub mod paint;
 pub mod scene;
 pub mod simd;
