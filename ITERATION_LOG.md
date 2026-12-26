@@ -154,3 +154,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Added `FontRegistry::rasterize_glyph_rotated` in `src/font.rs` to rotate actual glyph Bézier outlines prior to analytical scanline rasterization, delivering razor-sharp vector anti-aliased curved typography.
 - Implemented circular/arc text layout (`arc-radius`, `arc-angle`, `arc-inside`) in `src/text.rs` supporting both clockwise top outer arcs and readable left-to-right bottom inner arcs (vinyl record labels, watch/audio certification seals).
 - Implemented rich inline text spans (`rich: true;`) supporting `**bold**`, `[#HEX text]`, and `[#HEX bold 1.25x text]` mixed color/weight/scale emphasis inside auto-wrapped CJK+Latin paragraphs.
+
+## v2.7.0 — Cinema Optical FX (Bloom/Halation, Chromatic Aberration, Sharpen, 3-Way Wheels) & Studio Textures
+- Extended `src/grading.rs` & `.vrn` `|> grade` with **Cinema Bloom/Halation** (`bloom: threshold radius intensity [tint]`), **Radial RGB Chromatic Aberration** (`chromatic: shift_px`), **Unsharp Mask Sharpen** (`sharpen: amount radius`), and **3-Way Cinema Color Wheels** (`shadows` / `highlights` lift/gain tinting).
+- Added 4 procedural studio surface paints in `src/paint.rs` & `.vrn` DSL: `brushed-metal(...)` (anisotropic metallic streaks), `halftone(...)` (rotated risograph/Swiss dots), `paper-grain(...)` (multi-octave cotton rag paper), and `scanlines(...)`.

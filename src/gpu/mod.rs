@@ -795,9 +795,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     pub fn try_color_grade(canvas: &mut Canvas, grade: &ColorGrade) -> bool {
         let mode = backend_mode();
         if mode == super::BackendMode::Cpu
-            || grade.is_noop()
+            || !grade.has_pixel_ops()
             || grade.duotone.is_some()
             || grade.hue_rotate_deg.abs() > 1e-3
+            || grade.shadow_tint.is_some()
+            || grade.highlight_tint.is_some()
         {
             return false;
         }

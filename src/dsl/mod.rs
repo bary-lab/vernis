@@ -9,7 +9,9 @@ use crate::blend::BlendMode;
 use crate::color::Color;
 use crate::error::{Result, VernisError};
 use crate::filter::{BackdropBlurSpec, ShadowSpec};
-use crate::grading::{ColorGrade, FilmGrainSpec, LevelsSpec, Lut3D, VignetteSpec};
+use crate::grading::{
+    BloomSpec, ColorGrade, FilmGrainSpec, LevelsSpec, Lut3D, SharpenSpec, VignetteSpec,
+};
 use crate::layout::{Align, Anchor, Dim, DisplayMode, Justify, PositionMode, TrackSize};
 use crate::paint::{GradientStop, ImageFit, MeshPoint, Paint};
 use crate::scene::{Layer, LayerKind, LayerStroke, Scene, StrokeAlign};
@@ -1114,6 +1116,49 @@ fn apply_grade_prop(grade: &mut ColorGrade, key: &str, val: &str, base_dir: &Pat
             }
             grade.grain = Some(g);
         }
+        "bloom" | "halation" => {
+            let tokens = split_tokens_preserving_parens(val);
+            let mut b = BloomSpec::default();
+            if let Some(t) = tokens.first() {
+                b.threshold = parse_f32(t)?;
+            }
+            if let Some(r) = tokens.get(1) {
+                b.radius = parse_f32(r)?;
+            }
+            if let Some(i) = tokens.get(2) {
+                b.intensity = parse_f32(i)?;
+            }
+            if let Some(c) = tokens.get(3) {
+                b.tint = Color::parse(c)?;
+            }
+            grade.bloom = Some(b);
+        }
+        "chromatic" | "chromatic-aberration" => {
+            grade.chromatic_aberration = parse_f32(val)?;
+        }
+        "sharpen" | "unsharp" => {
+            let nums = parse_f32_list(val)?;
+            grade.sharpen = Some(SharpenSpec {
+                amount: nums.first().copied().unwrap_or(0.3),
+                radius: nums.get(1).copied().unwrap_or(1.2),
+            });
+        }
+        "shadows" => {
+            let tokens = split_tokens_preserving_parens(val);
+            if let Some(c) = tokens.first() {
+                let col = Color::parse(c)?;
+                let st = tokens.get(1).map(|s| parse_f32(s)).transpose()?.unwrap_or(0.35);
+                grade.shadow_tint = Some((col, st));
+            }
+        }
+        "highlights" => {
+            let tokens = split_tokens_preserving_parens(val);
+            if let Some(c) = tokens.first() {
+                let col = Color::parse(c)?;
+                let st = tokens.get(1).map(|s| parse_f32(s)).transpose()?.unwrap_or(0.35);
+                grade.highlight_tint = Some((col, st));
+            }
+        }
         "lut" => {
             let tokens = split_tokens_preserving_parens(val);
             if tokens.is_empty() {
@@ -1255,6 +1300,90 @@ pub fn parse_paint(val: &str, _base_dir: &Path) -> Result<Paint> {
             color: Color::parse(&toks[0])?,
             spacing: parse_f32(&toks[1])?,
             line_width: parse_f32(&toks[2])?,
+        });
+    }
+    if let Some(inner) = strip_call(s, "brushed-metal") {
+        let args = split_top_level_commas(inner);
+        let toks: Vec<String> = if args.len() >= 2 {
+            args.into_iter().map(|a| a.trim().to_string()).collect()
+        } else {
+            split_tokens_preserving_parens(inner)
+        };
+        if toks.len() < 2 {
+            return Err(VernisError::Parse(format!(
+                "brushed-metal expects 'brushed-metal(base, streak, [angle], [contrast])', got '{s}'"
+            )));
+        }
+        let angle = toks
+            .get(2)
+            .map(|a| parse_angle_opt(a).or_else(|_| parse_f32(a)))
+            .transpose()?
+            .unwrap_or(0.0);
+        let contrast = toks.get(3).map(|c| parse_f32(c)).transpose()?.unwrap_or(1.0);
+        return Ok(Paint::BrushedMetal {
+            base: Color::parse(&toks[0])?,
+            streak: Color::parse(&toks[1])?,
+            angle_deg: angle,
+            contrast,
+        });
+    }
+    if let Some(inner) = strip_call(s, "halftone") {
+        let args = split_top_level_commas(inner);
+        let toks: Vec<String> = if args.len() >= 2 {
+            args.into_iter().map(|a| a.trim().to_string()).collect()
+        } else {
+            split_tokens_preserving_parens(inner)
+        };
+        if toks.len() < 3 {
+            return Err(VernisError::Parse(format!(
+                "halftone expects 'halftone(bg, dot, spacing, [angle], [ratio])', got '{s}'"
+            )));
+        }
+        let angle = toks
+            .get(3)
+            .map(|a| parse_angle_opt(a).or_else(|_| parse_f32(a)))
+            .transpose()?
+            .unwrap_or(45.0);
+        let ratio = toks.get(4).map(|r| parse_f32(r)).transpose()?.unwrap_or(0.45);
+        return Ok(Paint::Halftone {
+            bg: Color::parse(&toks[0])?,
+            dot: Color::parse(&toks[1])?,
+            spacing: parse_f32(&toks[2])?,
+            angle_deg: angle,
+            ratio,
+        });
+    }
+    if let Some(inner) = strip_call(s, "paper-grain") {
+        let args = split_top_level_commas(inner);
+        let toks: Vec<String> = if args.len() >= 2 {
+            args.into_iter().map(|a| a.trim().to_string()).collect()
+        } else {
+            split_tokens_preserving_parens(inner)
+        };
+        if toks.is_empty() {
+            return Err(VernisError::Parse("Empty paper-grain".into()));
+        }
+        return Ok(Paint::PaperGrain {
+            base: Color::parse(&toks[0])?,
+            intensity: toks.get(1).map(|v| parse_f32(v)).transpose()?.unwrap_or(0.06),
+        });
+    }
+    if let Some(inner) = strip_call(s, "scanlines") {
+        let args = split_top_level_commas(inner);
+        let toks: Vec<String> = if args.len() >= 2 {
+            args.into_iter().map(|a| a.trim().to_string()).collect()
+        } else {
+            split_tokens_preserving_parens(inner)
+        };
+        if toks.len() < 2 {
+            return Err(VernisError::Parse(format!(
+                "scanlines expects 'scanlines(color, spacing, [thickness])', got '{s}'"
+            )));
+        }
+        return Ok(Paint::Scanlines {
+            color: Color::parse(&toks[0])?,
+            spacing: parse_f32(&toks[1])?,
+            thickness: toks.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(1.0),
         });
     }
     Ok(Paint::Solid(Color::parse(s)?))

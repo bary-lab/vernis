@@ -343,6 +343,56 @@ fn emit_paint_ref(
             defs.push_str("    </pattern>\n");
             format!("url(#{pid})")
         }
+        Paint::BrushedMetal { base, streak, .. } => css_rgba(base.lerp(*streak, 0.35)),
+        Paint::Halftone {
+            bg,
+            dot,
+            spacing,
+            angle_deg,
+            ratio,
+        } => {
+            *counter += 1;
+            let pid = format!("ht_{counter}");
+            let r = (spacing * 0.5 * ratio.clamp(0.05, 0.95)).max(0.5);
+            let _ = writeln!(
+                defs,
+                "    <pattern id=\"{pid}\" width=\"{spacing:.1}\" height=\"{spacing:.1}\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate({angle_deg:.1})\">"
+            );
+            let _ = writeln!(
+                defs,
+                "      <rect width=\"{spacing:.1}\" height=\"{spacing:.1}\" fill=\"{}\"/>",
+                css_rgba(*bg)
+            );
+            let _ = writeln!(
+                defs,
+                "      <circle cx=\"{:.2}\" cy=\"{:.2}\" r=\"{r:.2}\" fill=\"{}\"/>",
+                spacing * 0.5,
+                spacing * 0.5,
+                css_rgba(*dot)
+            );
+            defs.push_str("    </pattern>\n");
+            format!("url(#{pid})")
+        }
+        Paint::PaperGrain { base, .. } => css_rgba(*base),
+        Paint::Scanlines {
+            color,
+            spacing,
+            thickness,
+        } => {
+            *counter += 1;
+            let pid = format!("scan_{counter}");
+            let _ = writeln!(
+                defs,
+                "    <pattern id=\"{pid}\" width=\"4\" height=\"{spacing:.1}\" patternUnits=\"userSpaceOnUse\">"
+            );
+            let _ = writeln!(
+                defs,
+                "      <rect width=\"4\" height=\"{thickness:.2}\" fill=\"{}\"/>",
+                css_rgba(*color)
+            );
+            defs.push_str("    </pattern>\n");
+            format!("url(#{pid})")
+        }
         Paint::Image { .. } => "none".to_string(),
     }
 }

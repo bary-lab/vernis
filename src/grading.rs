@@ -1,9 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::blend::{composite_canvas, BlendMode};
 use crate::canvas::Canvas;
 use crate::color::Color;
 use crate::error::{Result, VernisError};
+use crate::filter::{gaussian_blur_canvas, EdgeMode};
 
 /// Adobe / DaVinci Resolve `.cube` 3D LUT with tetrahedral interpolation.
 #[derive(Debug, Clone)]
@@ -80,6 +82,37 @@ impl Default for FilmGrainSpec {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BloomSpec {
+    /// Luminance threshold (`0.4..0.95`, typical `0.68`).
+    pub threshold: f32,
+    /// Glow blur radius in px (`8.0..80.0`).
+    pub radius: f32,
+    /// Additive/Screen bloom strength (`0.1..1.2`).
+    pub intensity: f32,
+    /// Optional optical halation tint (white for pure lens bloom, warm red-orange for Cinestill halation).
+    pub tint: Color,
+}
+
+impl Default for BloomSpec {
+    fn default() -> Self {
+        Self {
+            threshold: 0.68,
+            radius: 22.0,
+            intensity: 0.45,
+            tint: Color::WHITE,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SharpenSpec {
+    /// Unsharp mask strength (`0.1..1.5`).
+    pub amount: f32,
+    /// Unsharp blur radius in px (`0.8..3.0`).
+    pub radius: f32,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ColorGrade {
     pub exposure: f32,
@@ -91,27 +124,42 @@ pub struct ColorGrade {
     pub temperature: f32,
     pub tint: f32,
     pub hue_rotate_deg: f32,
+    pub shadow_tint: Option<(Color, f32)>,
+    pub highlight_tint: Option<(Color, f32)>,
     pub duotone: Option<(Color, Color)>,
     pub vignette: Option<VignetteSpec>,
     pub grain: Option<FilmGrainSpec>,
     pub lut: Option<(Arc<Lut3D>, f32)>,
+    pub bloom: Option<BloomSpec>,
+    /// Radial RGB chromatic aberration shift at image corners in px (`0.5..6.0`).
+    pub chromatic_aberration: f32,
+    pub sharpen: Option<SharpenSpec>,
 }
 
 impl ColorGrade {
+    pub fn has_pixel_ops(&self) -> bool {
+        self.exposure.abs() >= 1e-4
+            || self.brightness.abs() >= 1e-4
+            || self.contrast.abs() >= 1e-4
+            || self.levels.is_some()
+            || self.saturation.is_some_and(|s| (s - 1.0).abs() >= 1e-4)
+            || self.vibrance.abs() >= 1e-4
+            || self.temperature.abs() >= 1e-4
+            || self.tint.abs() >= 1e-4
+            || self.hue_rotate_deg.abs() >= 1e-4
+            || self.shadow_tint.is_some()
+            || self.highlight_tint.is_some()
+            || self.duotone.is_some()
+            || self.vignette.is_some()
+            || self.grain.is_some()
+            || self.lut.is_some()
+    }
+
     pub fn is_noop(&self) -> bool {
-        self.exposure.abs() < 1e-4
-            && self.brightness.abs() < 1e-4
-            && self.contrast.abs() < 1e-4
-            && self.levels.is_none()
-            && self.saturation.is_none_or(|s| (s - 1.0).abs() < 1e-4)
-            && self.vibrance.abs() < 1e-4
-            && self.temperature.abs() < 1e-4
-            && self.tint.abs() < 1e-4
-            && self.hue_rotate_deg.abs() < 1e-4
-            && self.duotone.is_none()
-            && self.vignette.is_none()
-            && self.grain.is_none()
-            && self.lut.is_none()
+        !self.has_pixel_ops()
+            && self.bloom.is_none()
+            && self.chromatic_aberration.abs() < 1e-3
+            && self.sharpen.is_none()
     }
 }
 
@@ -349,9 +397,34 @@ impl Lut3D {
     }
 }
 
-/// Applies the full color grading pipeline in parallel across all CPU cores.
+/// Applies the full color grading + optical studio FX pipeline in parallel across all CPU cores
+/// (with automatic GPU acceleration for the pixel grading/LUT pass when `--features gpu` is enabled).
 pub fn apply_color_grade(canvas: &mut Canvas, grade: &ColorGrade) {
     if grade.is_noop() || canvas.width == 0 || canvas.height == 0 {
+        return;
+    }
+
+    // Optical Stage A: Cinema Bloom / Halation (before film grain so grain sits authentically on top!)
+    if let Some(bloom) = &grade.bloom
+        && bloom.intensity > 1e-4
+        && bloom.radius > 0.2
+    {
+        apply_bloom(canvas, bloom);
+    }
+
+    // Optical Stage B: Radial Chromatic Aberration (subtle RGB prismatic lens dispersion)
+    if grade.chromatic_aberration.abs() > 0.05 {
+        apply_chromatic_aberration(canvas, grade.chromatic_aberration);
+    }
+
+    // Optical Stage C: Unsharp Mask Sharpening
+    if let Some(sh) = &grade.sharpen
+        && sh.amount > 1e-3
+    {
+        apply_unsharp_mask(canvas, sh);
+    }
+
+    if !grade.has_pixel_ops() {
         return;
     }
     if crate::gpu::try_color_grade(canvas, grade) {
@@ -448,6 +521,22 @@ pub fn apply_color_grade(canvas: &mut Canvas, grade: &ColorGrade) {
                 b = nb;
             }
 
+            // 5b. 3-Way Cinema Color Wheels (Shadows Lift & Highlights Gain)
+            if let Some((scol, strength)) = &grade.shadow_tint {
+                let l = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
+                let w_sh = (1.0 - l).powi(2) * strength.clamp(0.0, 1.0);
+                r += (scol.r - 0.5) * w_sh * 0.45;
+                g += (scol.g - 0.5) * w_sh * 0.45;
+                b += (scol.b - 0.5) * w_sh * 0.45;
+            }
+            if let Some((hcol, strength)) = &grade.highlight_tint {
+                let l = (0.2126 * r + 0.7152 * g + 0.0722 * b).clamp(0.0, 1.0);
+                let w_hi = l * l * strength.clamp(0.0, 1.0);
+                r += (hcol.r - 0.5) * w_hi * 0.45;
+                g += (hcol.g - 0.5) * w_hi * 0.45;
+                b += (hcol.b - 0.5) * w_hi * 0.45;
+            }
+
             r = r.clamp(0.0, 1.0);
             g = g.clamp(0.0, 1.0);
             b = b.clamp(0.0, 1.0);
@@ -509,6 +598,106 @@ pub fn apply_color_grade(canvas: &mut Canvas, grade: &ColorGrade) {
             px[0] = (r.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
             px[1] = (g.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
             px[2] = (b.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
+        }
+    });
+}
+
+/// Cinema Bloom & Halation: smooth-knee bright-pass extraction -> Kovesi blur -> tint -> Screen composite.
+fn apply_bloom(canvas: &mut Canvas, spec: &BloomSpec) {
+    let w = canvas.width;
+    let h = canvas.height;
+    let mut bright = Canvas::new(w, h);
+    let src_data = &canvas.data;
+    let thresh = spec.threshold.clamp(0.05, 0.99);
+    let knee = (1.0 - thresh).max(0.05);
+    let tr = spec.tint.r;
+    let tg = spec.tint.g;
+    let tb = spec.tint.b;
+    let row_bytes = (w as usize) * 4;
+
+    bright.parallel_rows_mut(|y, row| {
+        let srow = &src_data[y as usize * row_bytes..(y as usize + 1) * row_bytes];
+        for (dst_px, src_px) in row.chunks_exact_mut(4).zip(srow.chunks_exact(4)) {
+            let a = src_px[3];
+            if a == 0 {
+                continue;
+            }
+            let r = src_px[0] as f32 / 255.0;
+            let g = src_px[1] as f32 / 255.0;
+            let b = src_px[2] as f32 / 255.0;
+            let luma = (0.2126 * r + 0.7152 * g + 0.0722 * b).max(r.max(g).max(b) * 0.85);
+            if luma > thresh {
+                let excess = ((luma - thresh) / knee).clamp(0.0, 1.0);
+                let w_glow = excess * excess;
+                dst_px[0] = ((r * tr * w_glow * 255.0 + 0.5).clamp(0.0, 255.0)) as u8;
+                dst_px[1] = ((g * tg * w_glow * 255.0 + 0.5).clamp(0.0, 255.0)) as u8;
+                dst_px[2] = ((b * tb * w_glow * 255.0 + 0.5).clamp(0.0, 255.0)) as u8;
+                dst_px[3] = ((w_glow * a as f32 + 0.5).clamp(0.0, 255.0)) as u8;
+            }
+        }
+    });
+
+    gaussian_blur_canvas(&mut bright, spec.radius * 0.5, EdgeMode::Clamp);
+    composite_canvas(
+        canvas,
+        &bright,
+        0,
+        0,
+        spec.intensity.clamp(0.0, 1.5),
+        BlendMode::Screen,
+        None,
+    );
+}
+
+/// Radial prismatic RGB Chromatic Aberration (shifts R outward, B inward by `shift_px` at edges).
+fn apply_chromatic_aberration(canvas: &mut Canvas, shift_px: f32) {
+    let snapshot = canvas.clone();
+    let w = canvas.width as f32;
+    let h = canvas.height as f32;
+    let cx = w * 0.5;
+    let cy = h * 0.5;
+    let inv_rx = 1.0 / cx.max(1.0);
+    let inv_ry = 1.0 / cy.max(1.0);
+
+    canvas.parallel_rows_mut(|y, row| {
+        let dy = (y as f32 + 0.5 - cy) * inv_ry;
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            let dx = (x as f32 + 0.5 - cx) * inv_rx;
+            let r2 = dx * dx + dy * dy;
+            if r2 < 0.02 {
+                continue;
+            }
+            let ox = dx * r2 * shift_px;
+            let oy = dy * r2 * shift_px;
+            let pr = snapshot.sample_bilinear(x as f32 + ox, y as f32 + oy);
+            let pb = snapshot.sample_bilinear(x as f32 - ox, y as f32 - oy);
+            px[0] = (pr[0].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            px[2] = (pb[2].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+        }
+    });
+}
+
+/// Studio Unsharp Mask sharpening (`orig + amount * (orig - blurred)`).
+fn apply_unsharp_mask(canvas: &mut Canvas, spec: &SharpenSpec) {
+    let mut blurred = canvas.clone();
+    gaussian_blur_canvas(&mut blurred, spec.radius.clamp(0.4, 6.0), EdgeMode::Clamp);
+    let blur_data = &blurred.data;
+    let row_bytes = (canvas.width as usize) * 4;
+    let amt = spec.amount.clamp(0.0, 2.5);
+
+    canvas.parallel_rows_mut(|y, row| {
+        let brow = &blur_data[y as usize * row_bytes..(y as usize + 1) * row_bytes];
+        for (px, bpx) in row.chunks_exact_mut(4).zip(brow.chunks_exact(4)) {
+            let a = px[3];
+            if a == 0 {
+                continue;
+            }
+            for c in 0..3 {
+                let o = px[c] as f32;
+                let b = bpx[c] as f32;
+                let s = (o + (o - b) * amt + 0.5).clamp(0.0, a as f32);
+                px[c] = s as u8;
+            }
         }
     });
 }
@@ -599,5 +788,30 @@ mod tests {
         let center_l = c.get_pixel(32, 32).r as u32 + c.get_pixel(32, 32).g as u32;
         let corner_l = c.get_pixel(1, 1).r as u32 + c.get_pixel(1, 1).g as u32;
         assert!(center_l > corner_l);
+
+        // Optical bloom + chromatic aberration + sharpen smoke test
+        let mut glow_c = Canvas::filled(96, 96, Color::from_rgb8(10, 12, 20));
+        for y in 40..56 {
+            for x in 40..56 {
+                glow_c.set_pixel(x, y, Color::WHITE.to_premul_rgba8());
+            }
+        }
+        let fx = ColorGrade {
+            bloom: Some(BloomSpec {
+                threshold: 0.5,
+                radius: 14.0,
+                intensity: 0.7,
+                tint: Color::from_rgb8(255, 180, 120),
+            }),
+            chromatic_aberration: 1.8,
+            sharpen: Some(SharpenSpec {
+                amount: 0.25,
+                radius: 1.0,
+            }),
+            ..Default::default()
+        };
+        apply_color_grade(&mut glow_c, &fx);
+        // Halo should spill warmly outside the white square at (34, 48)
+        assert!(glow_c.get_pixel(34, 48).r > 22);
     }
 }

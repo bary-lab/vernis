@@ -74,6 +74,32 @@ pub enum Paint {
         spacing: f32,
         line_width: f32,
     },
+    /// Anisotropic brushed metal micro-streak surface texture (titanium, aluminum, audio gear).
+    BrushedMetal {
+        base: Color,
+        streak: Color,
+        angle_deg: f32,
+        contrast: f32,
+    },
+    /// Rotated editorial/risograph halftone dot screen.
+    Halftone {
+        bg: Color,
+        dot: Color,
+        spacing: f32,
+        angle_deg: f32,
+        ratio: f32,
+    },
+    /// Tactile fine-art cotton rag print paper texture.
+    PaperGrain {
+        base: Color,
+        intensity: f32,
+    },
+    /// Subtle horizontal scanlines for futuristic/retro editorial cards.
+    Scanlines {
+        color: Color,
+        spacing: f32,
+        thickness: f32,
+    },
 }
 
 /// Evaluates a `Paint` inside a target rectangle `(x, y, w, h)` with Interleaved Gradient Noise
@@ -100,6 +126,10 @@ impl<'a> PaintSampler<'a> {
                 let dy = -rad.cos();
                 let len = (w.abs() * dx.abs() + h.abs() * dy.abs()).max(1e-4);
                 (dx, dy, len)
+            }
+            Paint::BrushedMetal { angle_deg, .. } | Paint::Halftone { angle_deg, .. } => {
+                let rad = angle_deg.to_radians();
+                (rad.cos(), rad.sin(), 1.0)
             }
             _ => (1.0, 0.0, 1.0),
         };
@@ -274,8 +304,105 @@ impl<'a> PaintSampler<'a> {
                     color.mul_alpha(self.opacity * cov).to_premul_rgba8()
                 }
             }
+            Paint::BrushedMetal {
+                base,
+                streak,
+                contrast,
+                ..
+            } => {
+                // Rotate coordinates so U runs along brush direction, V runs across micro-grooves
+                let lx = px - self.x;
+                let ly = py - self.y;
+                let u = lx * self.cos_a + ly * self.sin_a;
+                let v = -lx * self.sin_a + ly * self.cos_a;
+                // Elongated anisotropic multi-frequency value noise
+                let n1 = value_noise_2d(u * 0.018, v * 1.35, 11);
+                let n2 = value_noise_2d(u * 0.065, v * 2.9, 37) * 0.5;
+                let sheen = ((u / self.w.max(1.0) - 0.5) * 2.4).cos().max(0.0) * 0.25;
+                let mix_t = ((n1 * 0.68 + n2 * 0.32 - 0.5) * contrast.clamp(0.0, 2.5) + 0.5 + sheen)
+                    .clamp(0.0, 1.0);
+                let col = base.lerp(*streak, mix_t).mul_alpha(self.opacity);
+                dither_to_premul(col, gx, gy)
+            }
+            Paint::Halftone {
+                bg,
+                dot,
+                spacing,
+                ratio,
+                ..
+            } => {
+                let sp = spacing.max(3.0);
+                let lx = px - self.x;
+                let ly = py - self.y;
+                let u = lx * self.cos_a + ly * self.sin_a;
+                let v = -lx * self.sin_a + ly * self.cos_a;
+                let cx = u.rem_euclid(sp) - sp * 0.5;
+                let cy = v.rem_euclid(sp) - sp * 0.5;
+                let r = (sp * 0.5 * ratio.clamp(0.05, 0.95)).max(0.4);
+                let d = (cx * cx + cy * cy).sqrt();
+                let cov = (r + 0.5 - d).clamp(0.0, 1.0);
+                let col = bg.lerp(*dot, cov).mul_alpha(self.opacity);
+                col.to_premul_rgba8()
+            }
+            Paint::PaperGrain { base, intensity } => {
+                let n_fine = value_noise_2d(px * 0.85, py * 0.85, 101);
+                let n_fiber = value_noise_2d(px * 0.16, py * 0.42, 211);
+                let n_macro = value_noise_2d(px * 0.04, py * 0.04, 307);
+                let delta = ((n_fine * 0.45 + n_fiber * 0.35 + n_macro * 0.20) - 0.5)
+                    * intensity.clamp(0.0, 0.5)
+                    * 2.0;
+                let col = Color::new(
+                    (base.r + delta).clamp(0.0, 1.0),
+                    (base.g + delta * 0.98).clamp(0.0, 1.0),
+                    (base.b + delta * 0.92).clamp(0.0, 1.0),
+                    base.a * self.opacity,
+                );
+                col.to_premul_rgba8()
+            }
+            Paint::Scanlines {
+                color,
+                spacing,
+                thickness,
+            } => {
+                let sp = spacing.max(2.0);
+                let ly = (py - self.y).rem_euclid(sp);
+                let cov = (thickness.max(0.5) - ly).clamp(0.0, 1.0);
+                if cov <= 0.0 {
+                    PremulRgba8::TRANSPARENT
+                } else {
+                    color.mul_alpha(self.opacity * cov).to_premul_rgba8()
+                }
+            }
         }
     }
+}
+
+#[inline]
+fn hash_2d_u01(ix: i32, iy: i32, seed: u32) -> f32 {
+    let mut h = (ix as u32)
+        .wrapping_mul(374_761_393)
+        .wrapping_add((iy as u32).wrapping_mul(668_265_263))
+        .wrapping_add(seed.wrapping_mul(1_442_695_041));
+    h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+    h ^= h >> 16;
+    (h & 0x00FF_FFFF) as f32 / 16_777_215.0
+}
+
+#[inline]
+fn value_noise_2d(x: f32, y: f32, seed: u32) -> f32 {
+    let ix = x.floor() as i32;
+    let iy = y.floor() as i32;
+    let fx = x - ix as f32;
+    let fy = y - iy as f32;
+    let ux = fx * fx * (3.0 - 2.0 * fx);
+    let uy = fy * fy * (3.0 - 2.0 * fy);
+    let n00 = hash_2d_u01(ix, iy, seed);
+    let n10 = hash_2d_u01(ix + 1, iy, seed);
+    let n01 = hash_2d_u01(ix, iy + 1, seed);
+    let n11 = hash_2d_u01(ix + 1, iy + 1, seed);
+    let a = n00 + (n10 - n00) * ux;
+    let b = n01 + (n11 - n01) * ux;
+    a + (b - a) * uy
 }
 
 #[inline]
