@@ -427,7 +427,18 @@ impl<'a> DslParser<'a> {
         let word = &rest[..idx];
         let is_node_kw = matches!(
             word,
-            "frame" | "rect" | "box" | "circle" | "ellipse" | "star" | "path" | "text" | "image" | "img"
+            "frame"
+                | "rect"
+                | "box"
+                | "circle"
+                | "ellipse"
+                | "star"
+                | "path"
+                | "text"
+                | "image"
+                | "img"
+                | "qr"
+                | "svg"
         );
         if !is_node_kw {
             return false;
@@ -462,6 +473,14 @@ impl<'a> DslParser<'a> {
                     fit: ImageFit::Cover,
                     focal: [0.5, 0.5],
                 },
+                "qr" => LayerKind::Qr {
+                    data: String::new(),
+                    dot_radius: 0.25,
+                    fg: Paint::Solid(Color::WHITE),
+                },
+                "svg" => LayerKind::Svg {
+                    source: String::new(),
+                },
                 _ => {
                     return Err(VernisError::Parse(format!(
                         "Unknown layer type '{kind_kw}'"
@@ -488,6 +507,8 @@ impl<'a> DslParser<'a> {
                 LayerKind::Text { content, .. } => *content = expanded,
                 LayerKind::Image { src, .. } => *src = expanded,
                 LayerKind::Path { d, .. } => *d = expanded,
+                LayerKind::Qr { data, .. } => *data = expanded,
+                LayerKind::Svg { source } => *source = expanded,
                 _ => {}
             }
         } else if self.bytes.get(self.pos) == Some(&b'$') {
@@ -502,6 +523,8 @@ impl<'a> DslParser<'a> {
                 LayerKind::Text { content, .. } => *content = resolved,
                 LayerKind::Image { src, .. } => *src = resolved,
                 LayerKind::Path { d, .. } => *d = resolved,
+                LayerKind::Qr { data, .. } => *data = resolved,
+                LayerKind::Svg { source } => *source = resolved,
                 _ => {}
             }
         }
@@ -799,14 +822,32 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
         }
         "fill" | "bg" | "color" => {
             let paint = parse_paint(val, base_dir)?;
-            if let LayerKind::Text { style, .. } = &mut layer.kind {
-                if key == "bg" {
-                    layer.fills.push(paint);
-                } else {
-                    style.fill = paint;
+            match &mut layer.kind {
+                LayerKind::Text { style, .. } => {
+                    if key == "bg" {
+                        layer.fills.push(paint);
+                    } else {
+                        style.fill = paint;
+                    }
                 }
-            } else {
-                layer.fills.push(paint);
+                LayerKind::Qr { fg, .. } => {
+                    if key == "bg" {
+                        layer.fills.push(paint);
+                    } else {
+                        *fg = paint;
+                    }
+                }
+                _ => layer.fills.push(paint),
+            }
+        }
+        "dot-radius" => {
+            if let LayerKind::Qr { dot_radius, .. } = &mut layer.kind {
+                *dot_radius = parse_f32(val)?.clamp(0.0, 0.48);
+            }
+        }
+        "data" => {
+            if let LayerKind::Qr { data, .. } = &mut layer.kind {
+                *data = unquote(val);
             }
         }
         "stroke" => {

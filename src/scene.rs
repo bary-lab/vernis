@@ -15,7 +15,9 @@ use crate::font::FontRegistry;
 use crate::grading::{apply_color_grade, ColorGrade};
 use crate::layout::{compute_layout, LayoutBox, LayoutStyle};
 use crate::paint::{ImageFit, Paint, PaintSampler};
+use crate::qr::QrMatrix;
 use crate::simd::{fill_solid_masked_row, lerp_masked_row};
+use crate::svg_import::{parse_svg, SvgPaint};
 use crate::text::{render_text_layout, TextStyle};
 use crate::transform::{Homography3x3, Transform2D};
 use crate::vector::{AlphaMask, FillRule, LineCap, LineJoin, Path as VPath, StrokeStyle};
@@ -164,6 +166,18 @@ pub enum LayerKind {
         src: String,
         fit: ImageFit,
         focal: [f32; 2],
+    },
+    /// Scannable ISO/IEC 18004 vector QR code (`qr#code "https://..."`).
+    Qr {
+        data: String,
+        /// Dot corner rounding ratio `0.0..=0.48` (0 = sharp classic squares, 0.35 = modern squircle dots).
+        dot_radius: f32,
+        /// Foreground paint for dark QR modules (defaults to white/dark contrasting with container `bg:`).
+        fg: Paint,
+    },
+    /// Multi-shape SVG icon/illustration from file path or inline `<svg>...</svg>` string.
+    Svg {
+        source: String,
     },
 }
 
@@ -529,7 +543,10 @@ fn render_layer_contents(
     let has_visible_children = layer.children.iter().any(|c| c.visible && !c.is_mask);
     let has_stroke = layer.stroke.as_ref().is_some_and(|s| s.width > 0.05);
     let needs_shape_mask = !layer.fills.is_empty()
-        || matches!(layer.kind, LayerKind::Image { .. })
+        || matches!(
+            layer.kind,
+            LayerKind::Image { .. } | LayerKind::Qr { .. } | LayerKind::Svg { .. }
+        )
         || !layer.shadows.is_empty()
         || (allow_backdrop_blur && layer.backdrop_blur.is_some())
         || (layer.clip_children && has_visible_children)
@@ -612,6 +629,120 @@ fn render_layer_contents(
                 let tw = (lbox.w - pad_l - pad_r).max(1.0);
                 let th = (lbox.h - pad_t - pad_b).max(1.0);
                 render_text_layout(dst, ctx.fonts, tl, style, [tx, ty, tw, th]);
+            }
+        }
+        LayerKind::Qr {
+            data,
+            dot_radius,
+            fg,
+        } => {
+            // Optional card background fill (`bg:`)
+            if let Some(mask) = &shape_mask {
+                for fill in &layer.fills {
+                    if !matches!(fill, Paint::None) {
+                        paint_mask(dst, mask, fill, lbox);
+                    }
+                }
+            }
+            if let Ok(matrix) = QrMatrix::encode(data) {
+                let pad_l = layer.layout.padding[3];
+                let pad_t = layer.layout.padding[0];
+                let pad_r = layer.layout.padding[1];
+                let pad_b = layer.layout.padding[2];
+                let qx = lbox.x + pad_l;
+                let qy = lbox.y + pad_t;
+                let qw = (lbox.w - pad_l - pad_r).max(8.0);
+                let qh = (lbox.h - pad_t - pad_b).max(8.0);
+                let qr_path = matrix.to_path(qx, qy, qw, qh, *dot_radius);
+                let qr_mask = qr_path.rasterize_mask(dst.width, dst.height, FillRule::NonZero, &mat);
+                let paint = if matches!(fg, Paint::None) {
+                    Paint::Solid(Color::WHITE)
+                } else {
+                    fg.clone()
+                };
+                paint_mask(dst, &qr_mask, &paint, lbox);
+            }
+        }
+        LayerKind::Svg { source } => {
+            let xml = if source.trim_start().starts_with('<') {
+                Some(source.clone())
+            } else {
+                let p = Path::new(source);
+                let full = if p.is_absolute() {
+                    p.to_path_buf()
+                } else {
+                    ctx.base_dir.join(p)
+                };
+                std::fs::read_to_string(full).ok()
+            };
+            if let Some(xml_str) = xml
+                && let Ok(doc) = parse_svg(&xml_str)
+            {
+                let [vx, vy, vw, vh] = doc.view_box;
+                let scale = (lbox.w / vw.max(1e-4)).min(lbox.h / vh.max(1e-4));
+                let ox = lbox.x + (lbox.w - vw * scale) * 0.5;
+                let oy = lbox.y + (lbox.h - vh * scale) * 0.5;
+                let fit_xform = mat
+                    .concat(&Transform2D::translate(ox, oy))
+                    .concat(&Transform2D::scale(scale, scale))
+                    .concat(&Transform2D::translate(-vx, -vy));
+                let default_fill = layer
+                    .fills
+                    .first()
+                    .cloned()
+                    .unwrap_or(Paint::Solid(Color::WHITE));
+                let default_stroke = layer
+                    .stroke
+                    .as_ref()
+                    .map(|s| s.paint.clone())
+                    .unwrap_or_else(|| default_fill.clone());
+
+                for sh in &doc.shapes {
+                    match sh.fill {
+                        SvgPaint::None => {}
+                        SvgPaint::Inherit => {
+                            let m = sh
+                                .path
+                                .rasterize_mask(dst.width, dst.height, sh.fill_rule, &fit_xform);
+                            paint_mask(dst, &m, &default_fill, lbox);
+                        }
+                        SvgPaint::Color(c) => {
+                            let m = sh
+                                .path
+                                .rasterize_mask(dst.width, dst.height, sh.fill_rule, &fit_xform);
+                            paint_mask(dst, &m, &Paint::Solid(c.mul_alpha(sh.opacity)), lbox);
+                        }
+                    }
+                    match sh.stroke {
+                        SvgPaint::None => {}
+                        SvgPaint::Inherit => {
+                            let s_path = sh
+                                .path
+                                .transformed(&fit_xform)
+                                .stroke_to_fill(&sh.stroke_style(scale));
+                            let m = s_path.rasterize_mask(
+                                dst.width,
+                                dst.height,
+                                FillRule::NonZero,
+                                &Transform2D::IDENTITY,
+                            );
+                            paint_mask(dst, &m, &default_stroke, lbox);
+                        }
+                        SvgPaint::Color(c) => {
+                            let s_path = sh
+                                .path
+                                .transformed(&fit_xform)
+                                .stroke_to_fill(&sh.stroke_style(scale));
+                            let m = s_path.rasterize_mask(
+                                dst.width,
+                                dst.height,
+                                FillRule::NonZero,
+                                &Transform2D::IDENTITY,
+                            );
+                            paint_mask(dst, &m, &Paint::Solid(c.mul_alpha(sh.opacity)), lbox);
+                        }
+                    }
+                }
             }
         }
         _ => {
@@ -900,7 +1031,11 @@ pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillR
         return None;
     }
     match &layer.kind {
-        LayerKind::Frame | LayerKind::Image { .. } | LayerKind::Text { .. } => Some((
+        LayerKind::Frame
+        | LayerKind::Image { .. }
+        | LayerKind::Text { .. }
+        | LayerKind::Qr { .. }
+        | LayerKind::Svg { .. } => Some((
             VPath::rounded_rect(
                 lbox.x,
                 lbox.y,
@@ -983,6 +1118,8 @@ fn record_node(
         LayerKind::Path { .. } => "path",
         LayerKind::Text { .. } => "text",
         LayerKind::Image { .. } => "image",
+        LayerKind::Qr { .. } => "qr",
+        LayerKind::Svg { .. } => "svg",
     };
     let (text_content, text_color, font_size, font_weight) = match &layer.kind {
         LayerKind::Text { content, style } => {

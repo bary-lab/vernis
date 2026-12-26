@@ -158,3 +158,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v2.7.0 — Cinema Optical FX (Bloom/Halation, Chromatic Aberration, Sharpen, 3-Way Wheels) & Studio Textures
 - Extended `src/grading.rs` & `.vrn` `|> grade` with **Cinema Bloom/Halation** (`bloom: threshold radius intensity [tint]`), **Radial RGB Chromatic Aberration** (`chromatic: shift_px`), **Unsharp Mask Sharpen** (`sharpen: amount radius`), and **3-Way Cinema Color Wheels** (`shadows` / `highlights` lift/gain tinting).
 - Added 4 procedural studio surface paints in `src/paint.rs` & `.vrn` DSL: `brushed-metal(...)` (anisotropic metallic streaks), `halftone(...)` (rotated risograph/Swiss dots), `paper-grain(...)` (multi-octave cotton rag paper), and `scanlines(...)`.
+
+## v2.8.0 — Zero-Dep ISO/IEC 18004 QR Code Vector Primitive & Multi-Shape SVG Importer
+- Built `src/qr.rs`: pure-Rust ISO/IEC 18004 Byte-mode QR encoder (Versions 1–6, Level-M GF(256) Reed-Solomon EC, BCH(15,5) format info, optimal 8-mask selection) rendering scannable analytical vector QR codes (`qr#id "https://..."`) with configurable squircle `dot-radius`, gradient fills, and container backgrounds.
+- Built `src/svg_import.rs`: zero-dep multi-shape SVG parser supporting external `.svg` files and inline `<svg>...</svg>` snippets (`viewBox`, `<path>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`, `<polygon>`, `<polyline>`, `currentColor` inheritance, and per-shape fills/strokes) via `svg#id "..."`.
