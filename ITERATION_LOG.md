@@ -149,3 +149,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v2.5.0 — True 3D Perspective Projective Transforms & Optical Specular Glass Sheen
 - Added exact 3×3 planar projective `Homography3x3` (`from_perspective_3d`, cofactor `invert`, `map_point`, `map_bounds`) in `src/transform.rs`.
 - Extended `LayerTransform`, `src/scene.rs`, and `.vrn` DSL with `rotate-x`, `rotate-y`, `perspective`, and `sheen` — supporting unified 3D perspective warping of entire container trees, exact perspective-warped `backdrop-blur` frosted glass silhouettes (`warp_mask_perspective`), and optical diagonal studio specular sheen across tilted glass cards.
+
+## v2.6.0 — True Vector Circular/Arc Curved Typography & Rich Inline Text Spans
+- Added `FontRegistry::rasterize_glyph_rotated` in `src/font.rs` to rotate actual glyph Bézier outlines prior to analytical scanline rasterization, delivering razor-sharp vector anti-aliased curved typography.
+- Implemented circular/arc text layout (`arc-radius`, `arc-angle`, `arc-inside`) in `src/text.rs` supporting both clockwise top outer arcs and readable left-to-right bottom inner arcs (vinyl record labels, watch/audio certification seals).
+- Implemented rich inline text spans (`rich: true;`) supporting `**bold**`, `[#HEX text]`, and `[#HEX bold 1.25x text]` mixed color/weight/scale emphasis inside auto-wrapped CJK+Latin paragraphs.

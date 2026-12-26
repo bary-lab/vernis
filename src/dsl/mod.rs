@@ -950,6 +950,26 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
                 style.uppercase = parse_bool(val)?;
             }
         }
+        "rich" => {
+            if let LayerKind::Text { style, .. } = &mut layer.kind {
+                style.rich = parse_bool(val)?;
+            }
+        }
+        "arc-radius" => {
+            if let LayerKind::Text { style, .. } = &mut layer.kind {
+                style.arc_radius = Some(parse_f32(val)?);
+            }
+        }
+        "arc-angle" => {
+            if let LayerKind::Text { style, .. } = &mut layer.kind {
+                style.arc_angle_deg = parse_f32(val)?;
+            }
+        }
+        "arc-inside" => {
+            if let LayerKind::Text { style, .. } = &mut layer.kind {
+                style.arc_inside = parse_bool(val)?;
+            }
+        }
         "text-stroke" => {
             if let LayerKind::Text { style, .. } = &mut layer.kind {
                 let st = parse_layer_stroke(val, base_dir)?;

@@ -799,6 +799,88 @@ impl FontRegistry {
         }
         Some(result)
     }
+
+    /// Analytically rasterizes a glyph rotated around its baseline midpoint `(advance * 0.5, 0)`
+    /// by `angle_rad` — yields razor-sharp vector quality for circular/arc curved typography!
+    #[allow(clippy::too_many_arguments)]
+    pub fn rasterize_glyph_rotated(
+        &self,
+        font_id: usize,
+        glyph_id: GlyphId,
+        font_size: f32,
+        weight: u16,
+        stroke_width: f32,
+        angle_rad: f32,
+        advance: f32,
+    ) -> Option<RasterGlyph> {
+        let entry = self.faces.get(font_id)?;
+        let bytes = self.load_file_bytes(&entry.path).ok()?;
+        let mut face = Face::parse(&bytes, entry.face_index).ok()?;
+        if entry.is_variable_weight {
+            let _ = face.set_variation(Tag::from_bytes(b"wght"), weight as f32);
+        }
+        let upem = face.units_per_em().max(1) as f32;
+        let scale = font_size / upem;
+
+        let mut collector = GlyphOutlineCollector {
+            path: VPath::new(),
+            scale,
+            min_x: f32::INFINITY,
+            min_y: f32::INFINITY,
+            max_x: f32::NEG_INFINITY,
+            max_y: f32::NEG_INFINITY,
+        };
+        let _bbox = face.outline_glyph(glyph_id, &mut collector)?;
+        if collector.path.cmds.is_empty() {
+            return None;
+        }
+
+        let path_to_raster = if stroke_width > 0.05 {
+            collector.path.stroke_to_fill(&StrokeStyle {
+                width: stroke_width,
+                cap: crate::vector::LineCap::Round,
+                join: crate::vector::LineJoin::Round,
+                ..Default::default()
+            })
+        } else {
+            collector.path
+        };
+
+        // Center glyph horizontally around baseline origin (0, 0), then rotate by angle_rad
+        let rot = Transform2D::rotate_deg(angle_rad.to_degrees())
+            .concat(&Transform2D::translate(-advance * 0.5, 0.0));
+        let pad = (stroke_width * 0.5).ceil() + 3.0;
+        let (rx, ry, rw, rh) = rot.map_bounds(
+            collector.min_x - pad,
+            collector.min_y - pad,
+            (collector.max_x - collector.min_x) + pad * 2.0,
+            (collector.max_y - collector.min_y) + pad * 2.0,
+        );
+        let x0 = rx.floor() as i32;
+        let y0 = ry.floor() as i32;
+        let gw = (rw.ceil() as i32 + 2).max(1) as u32;
+        let gh = (rh.ceil() as i32 + 2).max(1) as u32;
+
+        let full_xform = Transform2D::translate(-x0 as f32, -y0 as f32).concat(&rot);
+        let mut mask = path_to_raster.rasterize_mask(gw, gh, FillRule::NonZero, &full_xform);
+
+        if font_size <= 28.0 && stroke_width <= 0.05 {
+            for v in &mut mask.data {
+                if *v > 0 && *v < 255 {
+                    let f = *v as f32 / 255.0;
+                    *v = (f.powf(0.88) * 255.0 + 0.5).min(255.0) as u8;
+                }
+            }
+        }
+
+        let offset_x = x0 + mask.x;
+        let offset_y = y0 + mask.y;
+        Some(RasterGlyph {
+            mask,
+            offset_x,
+            offset_y,
+        })
+    }
 }
 
 struct GlyphOutlineCollector {

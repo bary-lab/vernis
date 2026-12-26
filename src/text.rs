@@ -31,6 +31,14 @@ pub struct TextStyle {
     pub ellipsis: bool,
     pub uppercase: bool,
     pub opacity: f32,
+    /// Enables inline rich markup (`**bold**`, `[#38BDF8 text]`, `[#38BDF8 bold 1.2x text]`).
+    pub rich: bool,
+    /// Optional circular arc radius in px for curved typography (vinyl labels, luxury seals).
+    pub arc_radius: Option<f32>,
+    /// Center angle of the circular text arc in degrees (`-90.0` = top 12 o'clock, `90.0` = bottom 6 o'clock).
+    pub arc_angle_deg: f32,
+    /// When `true`, curves text along the bottom inner arc left-to-right (right-side-up!).
+    pub arc_inside: bool,
 }
 
 impl Default for TextStyle {
@@ -51,8 +59,20 @@ impl Default for TextStyle {
             ellipsis: true,
             uppercase: false,
             opacity: 1.0,
+            rich: false,
+            arc_radius: None,
+            arc_angle_deg: -90.0,
+            arc_inside: false,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct StyledChar {
+    ch: char,
+    color: Option<Color>,
+    weight: Option<u16>,
+    size_scale: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -63,6 +83,9 @@ pub struct PositionedGlyph {
     pub x: f32,
     pub baseline_y: f32,
     pub advance: f32,
+    pub color_override: Option<Color>,
+    pub weight_override: Option<u16>,
+    pub size_scale: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -84,7 +107,184 @@ pub struct TextLayout {
     pub overflow_chars: usize,
 }
 
-/// Shapes and wraps mixed CJK + Latin text with kerning, kinsoku line-breaking, and ellipsis truncation.
+/// Parses optional inline rich text spans when `style.rich == true`:
+/// - `**bold text**`
+/// - `[#38BDF8 colored text]`
+/// - `[#38BDF8 bold 1.25x emphasized text]`
+/// - `[0.65x #94A3B8 subtext]`
+fn parse_styled_chars(raw: &str, style: &TextStyle) -> Vec<StyledChar> {
+    if !style.rich {
+        let s = if style.uppercase {
+            raw.to_uppercase()
+        } else {
+            raw.to_string()
+        };
+        return s
+            .chars()
+            .map(|ch| StyledChar {
+                ch,
+                color: None,
+                weight: None,
+                size_scale: 1.0,
+            })
+            .collect();
+    }
+
+    let mut out = Vec::with_capacity(raw.len());
+    let chars: Vec<char> = raw.chars().collect();
+    let n = chars.len();
+    let mut i = 0usize;
+
+    let push_run = |out: &mut Vec<StyledChar>,
+                    slice: &str,
+                    color: Option<Color>,
+                    weight: Option<u16>,
+                    scale: f32| {
+        let s = if style.uppercase {
+            slice.to_uppercase()
+        } else {
+            slice.to_string()
+        };
+        for ch in s.chars() {
+            out.push(StyledChar {
+                ch,
+                color,
+                weight,
+                size_scale: scale,
+            });
+        }
+    };
+
+    while i < n {
+        // Check `**bold**`
+        if i + 1 < n && chars[i] == '*' && chars[i + 1] == '*' {
+            if let Some(end) = find_double_star(&chars, i + 2) {
+                let inner: String = chars[i + 2..end].iter().collect();
+                let bold_w = style.weight.max(700);
+                push_run(&mut out, &inner, None, Some(bold_w), 1.0);
+                i = end + 2;
+                continue;
+            }
+        }
+
+        // Check `[attrs... text]`
+        if chars[i] == '[' {
+            if let Some(close) = find_char(&chars, i + 1, ']') {
+                let inside: String = chars[i + 1..close].iter().collect();
+                if let Some((color, weight, scale, body)) = parse_bracket_span(&inside, style.weight)
+                {
+                    push_run(&mut out, body, color, weight, scale);
+                    i = close + 1;
+                    continue;
+                }
+            }
+        }
+
+        let mut single = [0u8; 4];
+        let s = chars[i].encode_utf8(&mut single);
+        push_run(&mut out, s, None, None, 1.0);
+        i += 1;
+    }
+
+    out
+}
+
+fn find_double_star(chars: &[char], from: usize) -> Option<usize> {
+    let mut j = from;
+    while j + 1 < chars.len() {
+        if chars[j] == '*' && chars[j + 1] == '*' {
+            return Some(j);
+        }
+        j += 1;
+    }
+    None
+}
+
+fn find_char(chars: &[char], from: usize, target: char) -> Option<usize> {
+    (from..chars.len()).find(|&j| chars[j] == target)
+}
+
+fn parse_bracket_span(
+    inside: &str,
+    base_weight: u16,
+) -> Option<(Option<Color>, Option<u16>, f32, &str)> {
+    let trimmed = inside.trim_start();
+    let mut color: Option<Color> = None;
+    let mut weight: Option<u16> = None;
+    let mut scale: f32 = 1.0;
+    let mut consumed = 0usize;
+    let mut matched_any = false;
+
+    let mut rest = trimmed;
+    while let Some(ws_pos) = rest.find(char::is_whitespace) {
+        let tok = &rest[..ws_pos];
+        let mut is_attr = false;
+        if (tok.starts_with('#') || tok.starts_with("rgb"))
+            && let Ok(c) = Color::parse(tok)
+        {
+            color = Some(c);
+            is_attr = true;
+        } else if let Some(num_s) = tok.strip_suffix('x').or_else(|| tok.strip_suffix('X'))
+            && let Ok(sc) = num_s.parse::<f32>()
+            && (0.2..=4.0).contains(&sc)
+        {
+            scale = sc;
+            is_attr = true;
+        } else {
+            match tok.to_ascii_lowercase().as_str() {
+                "bold" | "b" => {
+                    weight = Some(base_weight.max(700));
+                    is_attr = true;
+                }
+                "semibold" | "semi" => {
+                    weight = Some(600);
+                    is_attr = true;
+                }
+                "heavy" | "black" => {
+                    weight = Some(800);
+                    is_attr = true;
+                }
+                "medium" => {
+                    weight = Some(500);
+                    is_attr = true;
+                }
+                "light" => {
+                    weight = Some(300);
+                    is_attr = true;
+                }
+                "regular" | "normal" => {
+                    weight = Some(400);
+                    is_attr = true;
+                }
+                _ => {
+                    if let Ok(w) = tok.parse::<u16>()
+                        && (100..=950).contains(&w)
+                    {
+                        weight = Some(w);
+                        is_attr = true;
+                    }
+                }
+            }
+        }
+        if !is_attr {
+            break;
+        }
+        matched_any = true;
+        let after = &rest[ws_pos..];
+        let trimmed_after = after.trim_start();
+        consumed += rest.len() - trimmed_after.len();
+        rest = trimmed_after;
+    }
+
+    if !matched_any || rest.is_empty() {
+        return None;
+    }
+    let _ = consumed;
+    Some((color, weight, scale, rest))
+}
+
+/// Shapes and wraps mixed CJK + Latin text with kerning, kinsoku line-breaking,
+/// rich inline spans, curved arc sizing, and ellipsis truncation.
 pub fn layout_text(
     fonts: &FontRegistry,
     raw_text: &str,
@@ -92,18 +292,17 @@ pub fn layout_text(
     max_width: Option<f32>,
     max_height: Option<f32>,
 ) -> TextLayout {
-    let text = if style.uppercase {
-        raw_text.to_uppercase()
-    } else {
-        raw_text.to_string()
-    };
+    let styled_all = parse_styled_chars(raw_text, style);
 
     let primary_id = fonts
         .resolve(&style.font_family, style.weight, style.italic, false)
         .unwrap_or(0);
     let cjk_family_name = style.cjk_family.as_deref().unwrap_or_else(|| {
         let fl = style.font_family.to_ascii_lowercase();
-        if fl.contains("serif") || fl.contains("didot") || fl.contains("editorial") || fl.contains("song")
+        if fl.contains("serif")
+            || fl.contains("didot")
+            || fl.contains("editorial")
+            || fl.contains("song")
         {
             "cjk-serif"
         } else {
@@ -113,13 +312,22 @@ pub fn layout_text(
     let cjk_id = fonts.resolve(cjk_family_name, style.weight, style.italic, true);
 
     let (asc, desc, _gap) = fonts.font_metrics(primary_id, style.font_size);
-    let ascender = if asc > 1.0 { asc } else { style.font_size * 0.82 };
-    let descender = if desc < -0.5 { -desc } else { style.font_size * 0.18 };
+    let ascender = if asc > 1.0 {
+        asc
+    } else {
+        style.font_size * 0.82
+    };
+    let descender = if desc < -0.5 {
+        -desc
+    } else {
+        style.font_size * 0.18
+    };
     let line_step = (style.font_size * style.line_height).max(ascender + descender);
 
     // Compute effective line limit from `max_lines` and `max_height`
     let mut line_limit = style.max_lines;
-    if let Some(mh) = max_height
+    if style.arc_radius.is_none()
+        && let Some(mh) = max_height
         && mh > 0.0
     {
         let fit = ((mh + (line_step - (ascender + descender)).max(0.0)) / line_step)
@@ -129,35 +337,38 @@ pub fn layout_text(
     }
 
     // Wrap each hard paragraph (`\n`) into visual lines
-    let mut all_lines: Vec<Vec<char>> = Vec::new();
-    let max_w = max_width.filter(|&w| w > 1.0);
+    let mut all_lines: Vec<Vec<StyledChar>> = Vec::new();
+    let max_w = if style.arc_radius.is_some() {
+        None
+    } else {
+        max_width.filter(|&w| w > 1.0)
+    };
 
-    for para in text.split('\n') {
+    for para in split_styled_paragraphs(&styled_all) {
         if para.is_empty() {
             all_lines.push(Vec::new());
             continue;
         }
         if let Some(limit_w) = max_w {
-            let tokens = tokenize_cjk_latin(para);
-            let mut cur_line: Vec<char> = Vec::new();
+            let tokens = tokenize_cjk_latin_styled(para);
+            let mut cur_line: Vec<StyledChar> = Vec::new();
 
             for tok in tokens {
-                let is_ws = tok.iter().all(|c| c.is_whitespace());
+                let is_ws = tok.iter().all(|c| c.ch.is_whitespace());
                 if is_ws && cur_line.is_empty() {
                     continue;
                 }
                 if cur_line.is_empty() {
-                    let tok_w = measure_chars(fonts, primary_id, cjk_id, &tok, style);
+                    let tok_w = measure_styled(fonts, primary_id, cjk_id, &tok, style);
                     if tok_w > limit_w + 1.0 && tok.len() > 1 {
-                        // Emergency char-by-char wrap for very long unbroken Latin words/URLs
-                        for ch in tok {
+                        for sc in tok {
                             let mut cand = cur_line.clone();
-                            cand.push(ch);
-                            let cw = measure_chars(fonts, primary_id, cjk_id, &cand, style);
+                            cand.push(sc);
+                            let cw = measure_styled(fonts, primary_id, cjk_id, &cand, style);
                             if !cur_line.is_empty() && cw > limit_w + 1.0 {
                                 all_lines.push(std::mem::take(&mut cur_line));
                             }
-                            cur_line.push(ch);
+                            cur_line.push(sc);
                         }
                     } else {
                         cur_line.extend_from_slice(&tok);
@@ -166,39 +377,39 @@ pub fn layout_text(
                 }
                 let mut cand = cur_line.clone();
                 cand.extend_from_slice(&tok);
-                let cand_w = measure_chars(fonts, primary_id, cjk_id, &cand, style);
+                let cand_w = measure_styled(fonts, primary_id, cjk_id, &cand, style);
                 if cand_w <= limit_w + 1.0 {
                     cur_line = cand;
                 } else if is_ws {
-                    trim_trailing_spaces(&mut cur_line);
+                    trim_trailing_spaces_styled(&mut cur_line);
                     all_lines.push(std::mem::take(&mut cur_line));
                 } else {
-                    let tok_w = measure_chars(fonts, primary_id, cjk_id, &tok, style);
+                    let tok_w = measure_styled(fonts, primary_id, cjk_id, &tok, style);
                     if tok_w > limit_w + 1.0 && tok.len() > 1 {
-                        trim_trailing_spaces(&mut cur_line);
+                        trim_trailing_spaces_styled(&mut cur_line);
                         all_lines.push(std::mem::take(&mut cur_line));
-                        for ch in tok {
+                        for sc in tok {
                             let mut c2 = cur_line.clone();
-                            c2.push(ch);
-                            let cw = measure_chars(fonts, primary_id, cjk_id, &c2, style);
+                            c2.push(sc);
+                            let cw = measure_styled(fonts, primary_id, cjk_id, &c2, style);
                             if !cur_line.is_empty() && cw > limit_w + 1.0 {
                                 all_lines.push(std::mem::take(&mut cur_line));
                             }
-                            cur_line.push(ch);
+                            cur_line.push(sc);
                         }
                     } else {
-                        trim_trailing_spaces(&mut cur_line);
+                        trim_trailing_spaces_styled(&mut cur_line);
                         all_lines.push(std::mem::take(&mut cur_line));
                         cur_line.extend_from_slice(&tok);
                     }
                 }
             }
             if !cur_line.is_empty() {
-                trim_trailing_spaces(&mut cur_line);
+                trim_trailing_spaces_styled(&mut cur_line);
                 all_lines.push(cur_line);
             }
         } else {
-            all_lines.push(para.chars().collect());
+            all_lines.push(para.to_vec());
         }
     }
 
@@ -216,21 +427,26 @@ pub fn layout_text(
         if style.ellipsis
             && let Some(last) = all_lines.last_mut()
         {
-            let ell = ['…'];
-            let ell_w = measure_chars(fonts, primary_id, cjk_id, &ell, style);
+            let ell = [StyledChar {
+                ch: '…',
+                color: None,
+                weight: None,
+                size_scale: 1.0,
+            }];
+            let ell_w = measure_styled(fonts, primary_id, cjk_id, &ell, style);
             if let Some(limit_w) = max_w {
                 while !last.is_empty()
-                    && measure_chars(fonts, primary_id, cjk_id, last, style) + ell_w > limit_w
+                    && measure_styled(fonts, primary_id, cjk_id, last, style) + ell_w > limit_w
                 {
                     last.pop();
                     overflow_chars += 1;
                 }
             }
-            last.push('…');
+            last.push(ell[0]);
         }
     }
 
-    // Position glyphs on each line with kerning + optical vertical centering within line_step
+    // Position glyphs on each line with kerning + per-span weight/scale resolution
     let leading_top = ((line_step - (ascender + descender)) * 0.5).max(0.0);
     let mut positioned_lines: Vec<TextLine> = Vec::with_capacity(all_lines.len());
     let mut max_line_w = 0.0f32;
@@ -239,31 +455,48 @@ pub fn layout_text(
         let baseline_y = (line_idx as f32) * line_step + leading_top + ascender;
         let mut glyphs = Vec::with_capacity(chars.len());
         let mut pen_x = 0.0f32;
-        let mut prev: Option<(usize, GlyphId)> = None;
+        let mut prev: Option<(usize, GlyphId, f32)> = None;
 
-        for (ci, &ch) in chars.iter().enumerate() {
-            if let Some((fid, gid)) = fonts.resolve_char_face(primary_id, cjk_id, ch) {
-                if let Some((pfid, pgid)) = prev
+        for (ci, sc) in chars.iter().enumerate() {
+            let eff_w = sc.weight.unwrap_or(style.weight);
+            let eff_fs = style.font_size * sc.size_scale;
+            let (p_id, c_id) = if sc.weight.is_some() {
+                (
+                    fonts
+                        .resolve(&style.font_family, eff_w, style.italic, false)
+                        .unwrap_or(primary_id),
+                    fonts.resolve(cjk_family_name, eff_w, style.italic, true).or(cjk_id),
+                )
+            } else {
+                (primary_id, cjk_id)
+            };
+
+            if let Some((fid, gid)) = fonts.resolve_char_face(p_id, c_id, sc.ch) {
+                if let Some((pfid, pgid, pfs)) = prev
                     && pfid == fid
+                    && (pfs - eff_fs).abs() < 0.1
                 {
-                    pen_x += fonts.kerning(fid, pgid, gid, style.font_size);
+                    pen_x += fonts.kerning(fid, pgid, gid, eff_fs);
                 }
-                let adv = fonts.glyph_advance(fid, gid, style.font_size, style.weight);
+                let adv = fonts.glyph_advance(fid, gid, eff_fs, eff_w);
                 glyphs.push(PositionedGlyph {
-                    ch,
+                    ch: sc.ch,
                     font_id: fid,
                     glyph_id: gid,
                     x: pen_x,
                     baseline_y,
                     advance: adv,
+                    color_override: sc.color,
+                    weight_override: sc.weight,
+                    size_scale: sc.size_scale,
                 });
                 pen_x += adv;
                 if ci + 1 < chars.len() {
                     pen_x += style.letter_spacing;
                 }
-                prev = Some((fid, gid));
+                prev = Some((fid, gid, eff_fs));
             } else {
-                pen_x += style.font_size * 0.5;
+                pen_x += eff_fs * 0.5;
                 prev = None;
             }
         }
@@ -273,6 +506,19 @@ pub fn layout_text(
             width: pen_x,
             baseline_y,
         });
+    }
+
+    if let Some(radius) = style.arc_radius {
+        let diam = (radius.abs() + style.font_size * 1.2) * 2.0;
+        return TextLayout {
+            lines: positioned_lines,
+            width: diam,
+            height: diam,
+            line_step,
+            ascender,
+            truncated,
+            overflow_chars,
+        };
     }
 
     let total_w = max_w.unwrap_or(max_line_w).max(max_line_w);
@@ -308,7 +554,7 @@ pub fn layout_text(
 }
 
 /// Renders a laid-out `TextLayout` inside `rect = [x, y, w, h]` onto `canvas` with shadows,
-/// stroked outlines, and solid or gradient fills.
+/// stroked outlines, rich span color/weight overrides, circular arc curvature, and gradient fills.
 pub fn render_text_layout(
     canvas: &mut Canvas,
     fonts: &FontRegistry,
@@ -321,15 +567,22 @@ pub fn render_text_layout(
         return;
     }
 
+    if let Some(radius) = style.arc_radius
+        && radius.abs() > 4.0
+    {
+        render_curved_arc_text(canvas, fonts, layout, style, rect, radius.abs());
+        return;
+    }
+
     let paint_w = box_w.max(layout.width).max(1.0);
     let paint_h = box_h.max(layout.height).max(1.0);
 
-    // 1. Render text shadows (composited into tight alpha buffer -> Gaussian blurred -> tinted!)
+    // 1. Render text shadows
     if !style.shadows.is_empty() {
         render_text_shadows(canvas, fonts, layout, style, origin_x, origin_y);
     }
 
-    // 2. Render optional stroked outline behind the fill for ultra-crisp poster headlines
+    // 2. Render optional stroked outline behind the fill
     if let Some((stroke_paint, stroke_w)) = &style.stroke
         && *stroke_w > 0.05
     {
@@ -346,13 +599,11 @@ pub fn render_text_layout(
                 if g.ch.is_whitespace() {
                     continue;
                 }
-                if let Some(rg) = fonts.rasterize_glyph(
-                    g.font_id,
-                    g.glyph_id,
-                    style.font_size,
-                    style.weight,
-                    *stroke_w,
-                ) {
+                let eff_fs = style.font_size * g.size_scale;
+                let eff_w = g.weight_override.unwrap_or(style.weight);
+                if let Some(rg) =
+                    fonts.rasterize_glyph(g.font_id, g.glyph_id, eff_fs, eff_w, *stroke_w)
+                {
                     blit_glyph(
                         canvas,
                         &rg.mask,
@@ -365,8 +616,8 @@ pub fn render_text_layout(
         }
     }
 
-    // 3. Render main glyph fill (solid or gradient!)
-    let sampler = PaintSampler::new(
+    // 3. Render main glyph fill (supports solid, gradient, AND per-glyph rich color overrides!)
+    let base_sampler = PaintSampler::new(
         &style.fill,
         origin_x,
         origin_y,
@@ -379,16 +630,132 @@ pub fn render_text_layout(
             if g.ch.is_whitespace() {
                 continue;
             }
-            if let Some(rg) =
-                fonts.rasterize_glyph(g.font_id, g.glyph_id, style.font_size, style.weight, 0.0)
-            {
-                blit_glyph(
-                    canvas,
-                    &rg.mask,
-                    (origin_x + g.x).round() as i32 + rg.offset_x,
-                    (origin_y + g.baseline_y).round() as i32 + rg.offset_y,
-                    &sampler,
+            let eff_fs = style.font_size * g.size_scale;
+            let eff_w = g.weight_override.unwrap_or(style.weight);
+            if let Some(rg) = fonts.rasterize_glyph(g.font_id, g.glyph_id, eff_fs, eff_w, 0.0) {
+                let gx = (origin_x + g.x).round() as i32 + rg.offset_x;
+                let gy = (origin_y + g.baseline_y).round() as i32 + rg.offset_y;
+                if let Some(col) = g.color_override {
+                    let solid = Paint::Solid(col);
+                    let ov_sampler =
+                        PaintSampler::new(&solid, origin_x, origin_y, paint_w, paint_h, style.opacity);
+                    blit_glyph(canvas, &rg.mask, gx, gy, &ov_sampler);
+                } else {
+                    blit_glyph(canvas, &rg.mask, gx, gy, &base_sampler);
+                }
+            }
+        }
+    }
+}
+
+/// Renders true vector-rotated circular/arc typography centered inside `rect`.
+fn render_curved_arc_text(
+    canvas: &mut Canvas,
+    fonts: &FontRegistry,
+    layout: &TextLayout,
+    style: &TextStyle,
+    rect: [f32; 4],
+    radius: f32,
+) {
+    let [origin_x, origin_y, box_w, box_h] = rect;
+    let cx = origin_x + box_w * 0.5;
+    let cy = origin_y + box_h * 0.5;
+    let center_rad = style.arc_angle_deg.to_radians();
+    let base_sampler = PaintSampler::new(
+        &style.fill,
+        origin_x,
+        origin_y,
+        box_w.max(1.0),
+        box_h.max(1.0),
+        style.opacity,
+    );
+
+    let Some(line) = layout.lines.first() else {
+        return;
+    };
+    let total_w = line.width.max(1.0);
+    // Offset radius slightly so optical cap-center rides cleanly on `radius`
+    let eff_r = if style.arc_inside {
+        radius + style.font_size * 0.32
+    } else {
+        (radius - style.font_size * 0.28).max(8.0)
+    };
+    let total_theta = total_w / eff_r;
+
+    for g in &line.glyphs {
+        if g.ch.is_whitespace() {
+            continue;
+        }
+        let eff_fs = style.font_size * g.size_scale;
+        let eff_w = g.weight_override.unwrap_or(style.weight);
+        let mid_s = g.x + g.advance * 0.5;
+
+        let (theta, rot_rad) = if style.arc_inside {
+            // Readable left-to-right along bottom inner arc!
+            let t = center_rad + total_theta * 0.5 - mid_s / eff_r;
+            (t, t - std::f32::consts::FRAC_PI_2)
+        } else {
+            // Readable clockwise along top outer arc!
+            let t = center_rad - total_theta * 0.5 + mid_s / eff_r;
+            (t, t + std::f32::consts::FRAC_PI_2)
+        };
+
+        let px = cx + eff_r * theta.cos();
+        let py = cy + eff_r * theta.sin();
+
+        if let Some((stroke_paint, stroke_w)) = &style.stroke
+            && *stroke_w > 0.05
+            && let Some(rg) = fonts.rasterize_glyph_rotated(
+                g.font_id,
+                g.glyph_id,
+                eff_fs,
+                eff_w,
+                *stroke_w,
+                rot_rad,
+                g.advance,
+            )
+        {
+            let ss = PaintSampler::new(
+                stroke_paint,
+                origin_x,
+                origin_y,
+                box_w.max(1.0),
+                box_h.max(1.0),
+                style.opacity,
+            );
+            blit_glyph(
+                canvas,
+                &rg.mask,
+                px.round() as i32 + rg.offset_x,
+                py.round() as i32 + rg.offset_y,
+                &ss,
+            );
+        }
+
+        if let Some(rg) = fonts.rasterize_glyph_rotated(
+            g.font_id,
+            g.glyph_id,
+            eff_fs,
+            eff_w,
+            0.0,
+            rot_rad,
+            g.advance,
+        ) {
+            let gx = px.round() as i32 + rg.offset_x;
+            let gy = py.round() as i32 + rg.offset_y;
+            if let Some(col) = g.color_override {
+                let solid = Paint::Solid(col);
+                let ov = PaintSampler::new(
+                    &solid,
+                    origin_x,
+                    origin_y,
+                    box_w.max(1.0),
+                    box_h.max(1.0),
+                    style.opacity,
                 );
+                blit_glyph(canvas, &rg.mask, gx, gy, &ov);
+            } else {
+                blit_glyph(canvas, &rg.mask, gx, gy, &base_sampler);
             }
         }
     }
@@ -402,7 +769,6 @@ fn render_text_shadows(
     origin_x: f32,
     origin_y: f32,
 ) {
-    // Compute combined tight glyph bounding box
     let mut min_x = i32::MAX;
     let mut min_y = i32::MAX;
     let mut max_x = i32::MIN;
@@ -414,9 +780,9 @@ fn render_text_shadows(
             if g.ch.is_whitespace() {
                 continue;
             }
-            if let Some(rg) =
-                fonts.rasterize_glyph(g.font_id, g.glyph_id, style.font_size, style.weight, 0.0)
-            {
+            let eff_fs = style.font_size * g.size_scale;
+            let eff_w = g.weight_override.unwrap_or(style.weight);
+            if let Some(rg) = fonts.rasterize_glyph(g.font_id, g.glyph_id, eff_fs, eff_w, 0.0) {
                 let gx = (origin_x + g.x).round() as i32 + rg.offset_x;
                 let gy = (origin_y + g.baseline_y).round() as i32 + rg.offset_y;
                 min_x = min_x.min(gx);
@@ -513,46 +879,56 @@ fn blit_glyph(
     }
 }
 
-/// Tokenizes text for CJK + Latin line wrapping with Kinsoku punctuation binding.
-fn tokenize_cjk_latin(s: &str) -> Vec<Vec<char>> {
-    let chars: Vec<char> = s.chars().collect();
-    let mut tokens: Vec<Vec<char>> = Vec::new();
+fn split_styled_paragraphs(chars: &[StyledChar]) -> Vec<&[StyledChar]> {
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    for (i, sc) in chars.iter().enumerate() {
+        if sc.ch == '\n' {
+            out.push(&chars[start..i]);
+            start = i + 1;
+        }
+    }
+    out.push(&chars[start..]);
+    out
+}
+
+/// Tokenizes styled text for CJK + Latin line wrapping with Kinsoku punctuation binding.
+fn tokenize_cjk_latin_styled(chars: &[StyledChar]) -> Vec<Vec<StyledChar>> {
+    let mut tokens: Vec<Vec<StyledChar>> = Vec::new();
     let mut i = 0usize;
 
     while i < chars.len() {
-        let ch = chars[i];
+        let ch = chars[i].ch;
         if ch.is_whitespace() {
             let mut ws = Vec::new();
-            while i < chars.len() && chars[i].is_whitespace() {
+            while i < chars.len() && chars[i].ch.is_whitespace() {
                 ws.push(chars[i]);
                 i += 1;
             }
             tokens.push(ws);
         } else if is_cjk_char(ch) {
-            let mut tok = vec![ch];
+            let mut tok = vec![chars[i]];
             i += 1;
-            // Bind following kinsoku line-start-forbidden punctuation to this CJK character
-            while i < chars.len() && is_kinsoku_no_start(chars[i]) {
+            while i < chars.len() && is_kinsoku_no_start(chars[i].ch) {
                 tok.push(chars[i]);
                 i += 1;
             }
-            // If this char is an opening bracket (no-line-end), bind the next character too
-            if is_kinsoku_no_end(ch) && i < chars.len() && !chars[i].is_whitespace() {
+            if is_kinsoku_no_end(ch) && i < chars.len() && !chars[i].ch.is_whitespace() {
                 tok.push(chars[i]);
                 i += 1;
             }
             tokens.push(tok);
         } else {
             let mut word = Vec::new();
-            while i < chars.len() && !chars[i].is_whitespace() && !is_cjk_char(chars[i]) {
+            while i < chars.len() && !chars[i].ch.is_whitespace() && !is_cjk_char(chars[i].ch) {
                 word.push(chars[i]);
-                let broke = chars[i] == '-' || chars[i] == '/';
+                let broke = chars[i].ch == '-' || chars[i].ch == '/';
                 i += 1;
                 if broke {
                     break;
                 }
             }
-            while i < chars.len() && is_kinsoku_no_start(chars[i]) {
+            while i < chars.len() && is_kinsoku_no_start(chars[i].ch) {
                 word.push(chars[i]);
                 i += 1;
             }
@@ -574,35 +950,38 @@ fn is_kinsoku_no_end(ch: char) -> bool {
     matches!(ch, '（' | '《' | '「' | '『' | '【' | '(' | '[')
 }
 
-fn trim_trailing_spaces(line: &mut Vec<char>) {
-    while line.last().is_some_and(|c| c.is_whitespace()) {
+fn trim_trailing_spaces_styled(line: &mut Vec<StyledChar>) {
+    while line.last().is_some_and(|c| c.ch.is_whitespace()) {
         line.pop();
     }
 }
 
-fn measure_chars(
+fn measure_styled(
     fonts: &FontRegistry,
     primary_id: usize,
     cjk_id: Option<usize>,
-    chars: &[char],
+    chars: &[StyledChar],
     style: &TextStyle,
 ) -> f32 {
     let mut w = 0.0f32;
-    let mut prev: Option<(usize, GlyphId)> = None;
-    for (i, &ch) in chars.iter().enumerate() {
-        if let Some((fid, gid)) = fonts.resolve_char_face(primary_id, cjk_id, ch) {
-            if let Some((pfid, pgid)) = prev
+    let mut prev: Option<(usize, GlyphId, f32)> = None;
+    for (i, sc) in chars.iter().enumerate() {
+        let eff_w = sc.weight.unwrap_or(style.weight);
+        let eff_fs = style.font_size * sc.size_scale;
+        if let Some((fid, gid)) = fonts.resolve_char_face(primary_id, cjk_id, sc.ch) {
+            if let Some((pfid, pgid, pfs)) = prev
                 && pfid == fid
+                && (pfs - eff_fs).abs() < 0.1
             {
-                w += fonts.kerning(fid, pgid, gid, style.font_size);
+                w += fonts.kerning(fid, pgid, gid, eff_fs);
             }
-            w += fonts.glyph_advance(fid, gid, style.font_size, style.weight);
+            w += fonts.glyph_advance(fid, gid, eff_fs, eff_w);
             if i + 1 < chars.len() {
                 w += style.letter_spacing;
             }
-            prev = Some((fid, gid));
+            prev = Some((fid, gid, eff_fs));
         } else {
-            w += style.font_size * 0.5;
+            w += eff_fs * 0.5;
             prev = None;
         }
     }
@@ -649,12 +1028,59 @@ mod tests {
 
         let mut canvas = Canvas::filled(420, 140, Color::parse("#0B1020").unwrap());
         render_text_layout(&mut canvas, &fonts, &layout, &style, [20.0, 20.0, 360.0, 100.0]);
-        // Verify colored pixels were rendered
         let bright_pixels = canvas
             .data
             .chunks_exact(4)
             .filter(|px| px[0] > 80 || px[2] > 180)
             .count();
         assert!(bright_pixels > 400);
+    }
+
+    #[test]
+    fn test_rich_inline_spans_and_curved_arc_text() {
+        let fonts = FontRegistry::new_system();
+        let rich_style = TextStyle {
+            font_family: "sans".into(),
+            font_size: 32.0,
+            weight: 400,
+            rich: true,
+            ..Default::default()
+        };
+        let layout = layout_text(
+            &fonts,
+            "Hello [#38BDF8 bold 1.2x Vernis] and **Studio**!",
+            &rich_style,
+            Some(600.0),
+            None,
+        );
+        let colored = layout.lines[0]
+            .glyphs
+            .iter()
+            .filter(|g| g.color_override.is_some())
+            .count();
+        let bolded = layout.lines[0]
+            .glyphs
+            .iter()
+            .filter(|g| g.weight_override == Some(700))
+            .count();
+        assert_eq!(colored, 6); // "Vernis"
+        assert_eq!(bolded, 12); // "Vernis" + "Studio"
+
+        // Curved arc text (top outer arc)
+        let arc_style = TextStyle {
+            font_family: "sans".into(),
+            font_size: 16.0,
+            weight: 700,
+            letter_spacing: 2.0,
+            arc_radius: Some(72.0),
+            arc_angle_deg: -90.0,
+            arc_inside: false,
+            ..Default::default()
+        };
+        let arc_layout = layout_text(&fonts, "SIDE A · 33 RPM", &arc_style, None, None);
+        let mut c = Canvas::filled(200, 200, Color::BLACK);
+        render_text_layout(&mut c, &fonts, &arc_layout, &arc_style, [0.0, 0.0, 200.0, 200.0]);
+        let lit = c.data.chunks_exact(4).filter(|px| px[0] > 80).count();
+        assert!(lit > 150, "Curved arc text should render crisp glyphs, got {lit} px");
     }
 }
