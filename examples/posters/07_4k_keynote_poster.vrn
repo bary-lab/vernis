@@ -1,0 +1,89 @@
+// Vernis 4K UHD (3840x2160) & Giant Blur Kernel (140px) GPU Stress Showcase
+
+canvas 3840x2160 {
+  bg: mesh(#050712,
+    (0.18 0.22 0.52 rgba(56,189,248,0.34)),
+    (0.82 0.28 0.56 rgba(139,92,246,0.42)),
+    (0.75 0.80 0.52 rgba(244,63,94,0.30)),
+    (0.35 0.84 0.48 rgba(16,185,129,0.22))
+  );
+
+  |> grade {
+    lut: "kodak-portra" 0.38;
+    contrast: 0.06;
+    vignette: 0.36 0.64 0.46 #020308;
+    grain: 0.022 1.2 mono;
+  }
+
+  circle#giant_orb_1 {
+    position: absolute; x: 2240; y: -120; w: 1200; h: 1200;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.88), rgba(56,189,248,0.0));
+    blend: screen;
+    blur: 140;
+    role: "decor";
+  }
+
+  circle#giant_orb_2 {
+    position: absolute; x: 2560; y: 920; w: 1320; h: 1320;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.84), rgba(168,85,247,0.0));
+    blend: screen;
+    blur: 150;
+    role: "decor";
+  }
+
+  frame#uhd_glass_card {
+    position: absolute;
+    anchor: center;
+    w: 3200; h: 1620;
+    radius: 84; smooth: 0.6;
+    padding: 130 150;
+    fill: linear(145deg, rgba(255,255,255,0.12), rgba(10,14,26,0.48));
+    stroke: 4 inside linear(145deg, rgba(255,255,255,0.48), rgba(255,255,255,0.06) 55%, rgba(56,189,248,0.34));
+    backdrop-blur: 120 saturate(1.5) brightness(1.05);
+    shadow: 0 72 180 rgba(0,0,0,0.62);
+    display: flex-col;
+    justify: space-between;
+
+    text#kicker "VERNIS GPU TIER  ·  4K UHD 3840×2160  ·  120PX BACKDROP BLUR" {
+      font: "mono" 38 700; tracking: 5.0; fill: #7DD3FC;
+    }
+
+    frame#uhd_copy {
+      display: flex-col; gap: 38;
+      text#uhd_title "4K / 8K 极速光影合成" {
+        font: "pingfang" 196 600;
+        tracking: 4.0;
+        fill: linear(95deg, #FFFFFF 0%, #E0F2FE 55%, #38BDF8 100%);
+      }
+      text#uhd_sub "WGSL Compute Shaders · Separable Giant Blur · Tetrahedral 3D LUT · < 2.0 MB Binary" {
+        font: "display" 58 500;
+        fill: #CBD5E1;
+      }
+    }
+
+    frame#uhd_stats {
+      display: flex-row; gap: 48;
+      frame#s1 {
+        padding: 36 52; radius: 32; smooth: 0.6;
+        fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.22);
+        display: flex-col; gap: 8;
+        text#s1v "1.94 MB" { font: "display" 74 800; fill: #FFFFFF; }
+        text#s1l "Full wgpu Binary" { font: "sans" 30 500; fill: #94A3B8; }
+      }
+      frame#s2 {
+        padding: 36 52; radius: 32; smooth: 0.6;
+        fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.22);
+        display: flex-col; gap: 8;
+        text#s2v "140 px" { font: "display" 74 800; fill: #7DD3FC; }
+        text#s2l "GPU Blur Kernel" { font: "sans" 30 500; fill: #94A3B8; }
+      }
+      frame#s3 {
+        padding: 36 52; radius: 32; smooth: 0.6;
+        fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.22);
+        display: flex-col; gap: 8;
+        text#s3v "8.3M px" { font: "display" 74 800; fill: #34D399; }
+        text#s3l "4K Tetrahedral LUT" { font: "sans" 30 500; fill: #94A3B8; }
+      }
+    }
+  }
+}

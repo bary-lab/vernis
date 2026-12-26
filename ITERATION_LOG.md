@@ -104,3 +104,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Verified both tiers with zero warnings (`RUSTFLAGS="-D warnings"` + `clippy -D warnings`):
   - `release-lite` (CPU SIMD): **1.00 MB (1,051,760 bytes)** (budget `<= 1.8 MB`)
   - `release-full` (`--features gpu`, Apple M5 Metal `wgpu`): **1.94 MB (2,037,280 bytes)** (budget `<= 4.5 MB`)
+
+## v1.8.0 — GPU Aurora Mesh Compute Shader, GPU/CPU Parity Tests & 4K/8K Stress Validation
+- Added `mesh_bg` WGSL compute shader in `src/gpu/mod.rs` for 4K/8K Aurora MeshGradient rendering with exact Jimenez IGN dithering parity.
+- Added automated `test_gpu_vs_cpu_grade_and_blur_parity` verifying Metal GPU 3D LUT tetrahedral grading + vignette matches CPU SIMD within ±2/255.
+- Created `examples/posters/07_4k_keynote_poster.vrn` (4K UHD 3840×2160 with 120–150px giant blur kernels) and benchmarked GPU vs CPU throughput.

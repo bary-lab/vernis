@@ -282,8 +282,12 @@ pub fn render_scene(scene: &Scene, fonts: &FontRegistry) -> Result<RenderOutput>
     let ctx = RenderContext::new(fonts, &scene.base_dir);
     let mut canvas = Canvas::new(scene.width, scene.height);
 
-    // 1. Paint scene background across all CPU cores
-    if !matches!(scene.background, Paint::None) {
+    // 1. Paint scene background (GPU compute fast path for 4K/8K MeshGradient, else multi-core CPU)
+    if let Paint::MeshGradient { base, points } = &scene.background
+        && crate::gpu::try_render_mesh_bg(&mut canvas, *base, points)
+    {
+        // Rendered directly on GPU!
+    } else if !matches!(scene.background, Paint::None) {
         let sampler = PaintSampler::new(
             &scene.background,
             0.0,
