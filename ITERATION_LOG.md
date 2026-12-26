@@ -33,3 +33,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Implemented `src/grading.rs` with Adobe/DaVinci `.cube` 3D LUT parser/serializer and tetrahedral interpolation.
 - Added 6 built-in curated designer LUT presets (`kodak-portra`, `cinestill-800t`, `teal-orange`, `fuji-velvia`, `editorial-matte`, `noir-silver`).
 - Implemented multi-core color grading pipeline: Exposure, Brightness/Contrast, Photoshop Levels, Temperature/Tint, Saturation, Smart Vibrance, Hue Rotate, Duotone Gradient Map, Smooth Optical Vignette, and midtone-weighted triangular Film Grain.
+
+## v0.7.0 — CJK + Latin Typography & OpenType Variable Font Engine
+- Integrated zero-dep `ttf-parser` (`src/font.rs`) with `.ttf`/`.otf`/`.ttc` TrueType Collection indexing, macOS `PingFang.ttc` + `SFNS.ttf` + `NewYork.ttf` + `Didot.ttc` + `Songti.ttc` discovery, OpenType Variable Font `wght` axis evaluation, kerning, and cached analytical glyph rasterization.
+- Built `src/text.rs`: mixed CJK + Latin automatic per-character font fallback, Kinsoku line-breaking, `max_lines` + ellipsis truncation tracking (feeding visual audit), gradient text fills, stroked/outlined text, and multi-layer blurred text shadows.

@@ -1,0 +1,705 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
+
+use crate::error::Result;
+use crate::transform::Transform2D;
+use crate::vector::{AlphaMask, FillRule, Path as VPath, StrokeStyle};
+
+/// Metadata describing a single font face inside a `.ttf`, `.otf`, or `.ttc` file.
+#[derive(Debug, Clone)]
+pub struct FontFaceEntry {
+    pub id: usize,
+    pub path: PathBuf,
+    pub face_index: u32,
+    pub family: String,
+    pub subfamily: String,
+    pub weight: u16,
+    pub italic: bool,
+    pub is_variable_weight: bool,
+    pub supports_cjk: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct RasterGlyph {
+    pub mask: AlphaMask,
+    /// Offset from glyph origin `(pen_x, baseline_y)` to top-left of `mask`.
+    pub offset_x: i32,
+    pub offset_y: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct GlyphCacheKey {
+    font_id: usize,
+    glyph_id: u16,
+    size_tenths: u32,
+    weight: u16,
+    stroke_tenths: u32,
+}
+
+/// Manages system and custom font discovery (`.ttf`, `.otf`, `.ttc`), variable weight selection,
+/// CJK/Latin fallback resolution, kerning, and cached analytical glyph rasterization.
+pub struct FontRegistry {
+    faces: Vec<FontFaceEntry>,
+    file_cache: Mutex<HashMap<PathBuf, Arc<Vec<u8>>>>,
+    glyph_cache: Mutex<HashMap<GlyphCacheKey, Arc<RasterGlyph>>>,
+}
+
+impl Default for FontRegistry {
+    fn default() -> Self {
+        Self::new_system()
+    }
+}
+
+impl FontRegistry {
+    pub fn empty() -> Self {
+        Self {
+            faces: Vec::new(),
+            file_cache: Mutex::new(HashMap::new()),
+            glyph_cache: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Discovers curated + system fonts rapidly without blocking cold starts.
+    pub fn new_system() -> Self {
+        let mut reg = Self::empty();
+        reg.discover_system_fonts();
+        reg
+    }
+
+    pub fn faces(&self) -> &[FontFaceEntry] {
+        &self.faces
+    }
+
+    /// Registers a single `.ttf`, `.otf`, or `.ttc` file (all faces inside collections).
+    pub fn register_file(&mut self, path: &Path) -> Result<usize> {
+        let bytes = self.load_file_bytes(path)?;
+        let count = ttf_parser::fonts_in_collection(&bytes).unwrap_or(1);
+        let mut added = 0usize;
+        for idx in 0..count {
+            if let Ok(face) = Face::parse(&bytes, idx) {
+                let family = extract_name(&face, ttf_parser::name_id::TYPOGRAPHIC_FAMILY)
+                    .or_else(|| extract_name(&face, ttf_parser::name_id::FAMILY))
+                    .unwrap_or_else(|| {
+                        path.file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("Unknown")
+                            .to_string()
+                    });
+                let subfamily = extract_name(&face, ttf_parser::name_id::TYPOGRAPHIC_SUBFAMILY)
+                    .or_else(|| extract_name(&face, ttf_parser::name_id::SUBFAMILY))
+                    .unwrap_or_default();
+                let weight = face.weight().to_number();
+                let italic = face.is_italic() || face.is_oblique();
+                let is_variable_weight = face
+                    .variation_axes()
+                    .into_iter()
+                    .any(|ax| ax.tag == Tag::from_bytes(b"wght"));
+                // Quick CJK capability probe: check common Chinese characters '的' (U+7684) and '中' (U+4E2D)
+                let supports_cjk =
+                    face.glyph_index('中').is_some() && face.glyph_index('的').is_some();
+
+                let id = self.faces.len();
+                self.faces.push(FontFaceEntry {
+                    id,
+                    path: path.to_path_buf(),
+                    face_index: idx,
+                    family,
+                    subfamily,
+                    weight,
+                    italic,
+                    is_variable_weight,
+                    supports_cjk,
+                });
+                added += 1;
+            }
+        }
+        Ok(added)
+    }
+
+    pub fn register_dir(&mut self, dir: &Path) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file() && is_font_path(&p) {
+                let _ = self.register_file(&p);
+            }
+        }
+    }
+
+    fn discover_system_fonts(&mut self) {
+        #[cfg(target_os = "macos")]
+        {
+            // Prioritize crisp flagship macOS design fonts first for instant cold-start loading
+            let priority_files = [
+                "/System/Library/Fonts/SFNS.ttf",
+                "/System/Library/Fonts/SFNSItalic.ttf",
+                "/System/Library/Fonts/SFNSRounded.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf",
+                "/System/Library/Fonts/NewYork.ttf",
+                "/System/Library/Fonts/NewYorkItalic.ttf",
+                "/System/Library/Fonts/Avenir Next.ttc",
+                "/System/Library/Fonts/Avenir Next Condensed.ttc",
+                "/System/Library/Fonts/HelveticaNeue.ttc",
+                "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                "/System/Library/Fonts/STHeiti Medium.ttc",
+                "/System/Library/Fonts/STHeiti Light.ttc",
+                "/System/Library/Fonts/Menlo.ttc",
+                "/System/Library/Fonts/Optima.ttc",
+                "/System/Library/Fonts/Supplemental/Didot.ttc",
+                "/System/Library/Fonts/Supplemental/Futura.ttc",
+                "/System/Library/Fonts/Supplemental/Songti.ttc",
+                "/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf",
+                "/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf",
+                "/System/Library/Fonts/Supplemental/Georgia.ttf",
+                "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+                "/System/Library/Fonts/Supplemental/Georgia Italic.ttf",
+                "/System/Library/Fonts/Supplemental/Bodoni 72.ttc",
+                "/System/Library/Fonts/Supplemental/Arial.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            ];
+            for p in priority_files {
+                let path = Path::new(p);
+                if path.exists() {
+                    let _ = self.register_file(path);
+                }
+            }
+            // Locate PingFang.ttc inside Apple MobileAsset Font bundles (Sequoia / Tahoe+)
+            let assets_root = Path::new("/System/Library/AssetsV2");
+            if let Ok(dirs) = std::fs::read_dir(assets_root) {
+                for entry in dirs.flatten() {
+                    let name = entry.file_name();
+                    let name_s = name.to_string_lossy();
+                    if name_s.contains("MobileAsset_Font") {
+                        self.scan_macos_asset_fonts(&entry.path());
+                    }
+                }
+            }
+            if let Ok(home) = std::env::var("HOME") {
+                self.register_dir(&PathBuf::from(home).join("Library/Fonts"));
+            }
+            self.register_dir(Path::new("/Library/Fonts"));
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            for dir in [
+                "/usr/share/fonts",
+                "/usr/local/share/fonts",
+                "/usr/share/fonts/truetype",
+                "/usr/share/fonts/opentype",
+            ] {
+                self.register_dir_recursive(Path::new(dir), 3);
+            }
+            if let Ok(home) = std::env::var("HOME") {
+                self.register_dir_recursive(&PathBuf::from(home).join(".local/share/fonts"), 3);
+            }
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            self.register_dir(Path::new("C:\\Windows\\Fonts"));
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn scan_macos_asset_fonts(&mut self, dir: &Path) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let asset_data = entry.path().join("AssetData");
+            if !asset_data.is_dir() {
+                continue;
+            }
+            let Ok(files) = std::fs::read_dir(&asset_data) else {
+                continue;
+            };
+            for f in files.flatten() {
+                let fp = f.path();
+                let fname = fp.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                // Load flagship Chinese/CJK typography assets selectively to keep startup fast
+                if matches!(
+                    fname,
+                    "PingFang.ttc"
+                        | "WeibeiSC-Bold.otf"
+                        | "Kaiti.ttc"
+                        | "YuMincho.ttc"
+                        | "YuGothic-Medium.otf"
+                        | "SimSong.ttc"
+                ) {
+                    let _ = self.register_file(&fp);
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn register_dir_recursive(&mut self, dir: &Path, depth: u8) {
+        if depth == 0 {
+            return;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                self.register_dir_recursive(&p, depth - 1);
+            } else if p.is_file() && is_font_path(&p) {
+                let _ = self.register_file(&p);
+            }
+        }
+    }
+
+    fn load_file_bytes(&self, path: &Path) -> Result<Arc<Vec<u8>>> {
+        if let Ok(guard) = self.file_cache.lock()
+            && let Some(cached) = guard.get(path)
+        {
+            return Ok(Arc::clone(cached));
+        }
+        let bytes = Arc::new(std::fs::read(path)?);
+        if let Ok(mut guard) = self.file_cache.lock() {
+            guard.insert(path.to_path_buf(), Arc::clone(&bytes));
+        }
+        Ok(bytes)
+    }
+
+    /// Resolves a semantic or exact font family name + weight + italic into a `FontFaceEntry` id.
+    pub fn resolve(&self, family: &str, weight: u16, italic: bool, prefer_cjk: bool) -> Option<usize> {
+        if self.faces.is_empty() {
+            return None;
+        }
+        let key = family.trim().to_ascii_lowercase();
+        let candidates: Vec<&str> = match key.as_str() {
+            "" | "sans" | "system" | "sf" | "sf-pro" | "sf pro" | "inter" => {
+                if prefer_cjk {
+                    vec!["pingfang sc", "hiragino sans gb", "heiti sc", "noto sans cjk"]
+                } else {
+                    vec![
+                        "sf pro",
+                        ".sf ns",
+                        "avenir next",
+                        "helvetica neue",
+                        "arial",
+                        "dejavu sans",
+                    ]
+                }
+            }
+            "display" | "avenir" | "avenir next" => {
+                vec!["avenir next", "sf pro", ".sf ns", "helvetica neue", "futura"]
+            }
+            "rounded" | "sf-rounded" => vec!["sf pro rounded", ".sf ns rounded", "avenir next"],
+            "serif" | "editorial" | "new-york" | "new york" => {
+                if prefer_cjk {
+                    vec!["songti sc", "yu mincho", "pingfang sc"]
+                } else {
+                    vec!["new york", ".new york", "didot", "bodoni 72", "georgia", "times"]
+                }
+            }
+            "didot" => vec!["didot", "bodoni 72", "new york", "georgia"],
+            "futura" | "geometric" => vec!["futura", "avenir next", "sf pro"],
+            "condensed" | "din" | "din-condensed" => {
+                vec!["din condensed", "avenir next condensed", "din alternate", "helvetica neue"]
+            }
+            "mono" | "monospace" | "code" => {
+                vec!["sf mono", ".sf ns mono", "menlo", "courier", "dejavu sans mono"]
+            }
+            "cjk" | "cjk-sans" | "pingfang" | "pingfang sc" | "hei" => {
+                vec!["pingfang sc", "hiragino sans gb", "heiti sc", "stxihei"]
+            }
+            "cjk-serif" | "songti" | "songti sc" | "song" => {
+                vec!["songti sc", "stsong", "yumincho", "pingfang sc"]
+            }
+            "kaiti" | "brush" | "weibei" => {
+                vec!["weibei sc", "kaiti sc", "songti sc", "pingfang sc"]
+            }
+            _ => vec![key.as_str()],
+        };
+
+        for target in candidates {
+            if let Some(id) = self.best_face_matching(target, weight, italic, prefer_cjk) {
+                return Some(id);
+            }
+        }
+
+        // Fallback: if CJK is requested, pick any CJK-capable face closest to requested weight
+        if prefer_cjk {
+            if let Some(id) = self.best_cjk_fallback(weight) {
+                return Some(id);
+            }
+        }
+
+        // Ultimate fallback: first face matching closest weight
+        self.faces
+            .iter()
+            .min_by_key(|f| (f.weight as i32 - weight as i32).abs() + if f.italic == italic { 0 } else { 200 })
+            .map(|f| f.id)
+    }
+
+    fn best_face_matching(
+        &self,
+        needle: &str,
+        weight: u16,
+        italic: bool,
+        require_cjk: bool,
+    ) -> Option<usize> {
+        let mut best: Option<(i32, usize)> = None;
+        for f in &self.faces {
+            if require_cjk && !f.supports_cjk {
+                continue;
+            }
+            let fam_l = f.family.to_ascii_lowercase();
+            let sub_l = f.subfamily.to_ascii_lowercase();
+            let exact = fam_l == needle;
+            let contains = fam_l.contains(needle) || sub_l.contains(needle);
+            if !exact && !contains {
+                continue;
+            }
+            let mut score = if exact { 0 } else { 80 };
+            if f.italic != italic {
+                score += 500;
+            }
+            if f.is_variable_weight {
+                // Variable font supports every requested weight continuously!
+                score += 5;
+            } else {
+                score += (f.weight as i32 - weight as i32).abs();
+            }
+            // Prefer Simplified Chinese (SC) over HK/TC/MO for PingFang/Songti when ambiguous
+            if fam_l.contains(" sc") {
+                score -= 20;
+            }
+            if best.is_none_or(|(bs, _)| score < bs) {
+                best = Some((score, f.id));
+            }
+        }
+        best.map(|(_, id)| id)
+    }
+
+    fn best_cjk_fallback(&self, weight: u16) -> Option<usize> {
+        self.faces
+            .iter()
+            .filter(|f| f.supports_cjk)
+            .min_by_key(|f| {
+                let mut s = (f.weight as i32 - weight as i32).abs();
+                let fl = f.family.to_ascii_lowercase();
+                if fl.contains("pingfang sc") {
+                    s -= 300;
+                } else if fl.contains("hiragino sans gb") {
+                    s -= 150;
+                }
+                s
+            })
+            .map(|f| f.id)
+    }
+
+    /// Resolves which face to use for a specific character `ch` (primary face -> CJK fallback -> any face containing glyph).
+    pub fn resolve_char_face(
+        &self,
+        primary_id: usize,
+        cjk_id: Option<usize>,
+        ch: char,
+    ) -> Option<(usize, GlyphId)> {
+        if let Some(gid) = self.glyph_index(primary_id, ch) {
+            return Some((primary_id, gid));
+        }
+        if let Some(cid) = cjk_id
+            && let Some(gid) = self.glyph_index(cid, ch)
+        {
+            return Some((cid, gid));
+        }
+        // Fallback scan across CJK faces first, then all faces
+        for f in self.faces.iter().filter(|f| f.supports_cjk) {
+            if let Some(gid) = self.glyph_index(f.id, ch) {
+                return Some((f.id, gid));
+            }
+        }
+        for f in &self.faces {
+            if let Some(gid) = self.glyph_index(f.id, ch) {
+                return Some((f.id, gid));
+            }
+        }
+        None
+    }
+
+    pub fn glyph_index(&self, font_id: usize, ch: char) -> Option<GlyphId> {
+        let entry = self.faces.get(font_id)?;
+        let bytes = self.load_file_bytes(&entry.path).ok()?;
+        let face = Face::parse(&bytes, entry.face_index).ok()?;
+        face.glyph_index(ch).filter(|g| g.0 != 0)
+    }
+
+    /// Returns `(ascender, descender, line_gap, units_per_em)` scaled to `font_size`.
+    pub fn font_metrics(&self, font_id: usize, font_size: f32) -> (f32, f32, f32) {
+        let Some(entry) = self.faces.get(font_id) else {
+            return (font_size * 0.82, -font_size * 0.18, font_size * 0.2);
+        };
+        let Ok(bytes) = self.load_file_bytes(&entry.path) else {
+            return (font_size * 0.82, -font_size * 0.18, font_size * 0.2);
+        };
+        let Ok(face) = Face::parse(&bytes, entry.face_index) else {
+            return (font_size * 0.82, -font_size * 0.18, font_size * 0.2);
+        };
+        let upem = face.units_per_em().max(1) as f32;
+        let scale = font_size / upem;
+        (
+            face.ascender() as f32 * scale,
+            face.descender() as f32 * scale,
+            face.line_gap() as f32 * scale,
+        )
+    }
+
+    /// Returns horizontal advance width in pixels (with variable weight applied).
+    pub fn glyph_advance(&self, font_id: usize, glyph_id: GlyphId, font_size: f32, weight: u16) -> f32 {
+        let Some(entry) = self.faces.get(font_id) else {
+            return font_size * 0.5;
+        };
+        let Ok(bytes) = self.load_file_bytes(&entry.path) else {
+            return font_size * 0.5;
+        };
+        let Ok(mut face) = Face::parse(&bytes, entry.face_index) else {
+            return font_size * 0.5;
+        };
+        if entry.is_variable_weight {
+            let _ = face.set_variation(Tag::from_bytes(b"wght"), weight as f32);
+        }
+        let upem = face.units_per_em().max(1) as f32;
+        let adv = face.glyph_hor_advance(glyph_id).unwrap_or(upem as u16 / 2) as f32;
+        adv * (font_size / upem)
+    }
+
+    /// Kerning adjustment in pixels between two adjacent glyphs in the same face.
+    pub fn kerning(&self, font_id: usize, left: GlyphId, right: GlyphId, font_size: f32) -> f32 {
+        let Some(entry) = self.faces.get(font_id) else {
+            return 0.0;
+        };
+        let Ok(bytes) = self.load_file_bytes(&entry.path) else {
+            return 0.0;
+        };
+        let Ok(face) = Face::parse(&bytes, entry.face_index) else {
+            return 0.0;
+        };
+        let Some(kern) = face.tables().kern else {
+            return 0.0;
+        };
+        let upem = face.units_per_em().max(1) as f32;
+        for sub in kern.subtables {
+            if sub.horizontal && !sub.variable
+                && let Some(k) = sub.glyphs_kerning(left, right)
+            {
+                return (k as f32) * (font_size / upem);
+            }
+        }
+        0.0
+    }
+
+    /// Extracts and caches an analytically anti-aliased glyph bitmap (fill or stroked outline).
+    pub fn rasterize_glyph(
+        &self,
+        font_id: usize,
+        glyph_id: GlyphId,
+        font_size: f32,
+        weight: u16,
+        stroke_width: f32,
+    ) -> Option<Arc<RasterGlyph>> {
+        let key = GlyphCacheKey {
+            font_id,
+            glyph_id: glyph_id.0,
+            size_tenths: (font_size * 10.0).round() as u32,
+            weight,
+            stroke_tenths: (stroke_width * 10.0).round() as u32,
+        };
+        if let Ok(guard) = self.glyph_cache.lock()
+            && let Some(hit) = guard.get(&key)
+        {
+            return Some(Arc::clone(hit));
+        }
+
+        let entry = self.faces.get(font_id)?;
+        let bytes = self.load_file_bytes(&entry.path).ok()?;
+        let mut face = Face::parse(&bytes, entry.face_index).ok()?;
+        if entry.is_variable_weight {
+            let _ = face.set_variation(Tag::from_bytes(b"wght"), weight as f32);
+        }
+        let upem = face.units_per_em().max(1) as f32;
+        let scale = font_size / upem;
+
+        let mut collector = GlyphOutlineCollector {
+            path: VPath::new(),
+            scale,
+            min_x: f32::INFINITY,
+            min_y: f32::INFINITY,
+            max_x: f32::NEG_INFINITY,
+            max_y: f32::NEG_INFINITY,
+        };
+        let bbox = face.outline_glyph(glyph_id, &mut collector)?;
+        if collector.path.cmds.is_empty() {
+            return None;
+        }
+
+        let path_to_raster = if stroke_width > 0.05 {
+            collector.path.stroke_to_fill(&StrokeStyle {
+                width: stroke_width,
+                cap: crate::vector::LineCap::Round,
+                join: crate::vector::LineJoin::Round,
+                ..Default::default()
+            })
+        } else {
+            collector.path
+        };
+
+        let pad = (stroke_width * 0.5).ceil() as i32 + 2;
+        let x0 = ((bbox.x_min as f32 * scale).floor() as i32) - pad;
+        let y0 = ((-bbox.y_max as f32 * scale).floor() as i32) - pad;
+        let x1 = ((bbox.x_max as f32 * scale).ceil() as i32) + pad;
+        let y1 = ((-bbox.y_min as f32 * scale).ceil() as i32) + pad;
+        let gw = (x1 - x0).max(1) as u32;
+        let gh = (y1 - y0).max(1) as u32;
+
+        let shift = Transform2D::translate(-x0 as f32, -y0 as f32);
+        let mut mask = path_to_raster.rasterize_mask(gw, gh, FillRule::NonZero, &shift);
+
+        // Subtle optical stem-darkening gamma curve for small sizes (<= 24px) to match macOS CoreText crispness
+        if font_size <= 28.0 && stroke_width <= 0.05 {
+            for v in &mut mask.data {
+                if *v > 0 && *v < 255 {
+                    let f = *v as f32 / 255.0;
+                    *v = (f.powf(0.88) * 255.0 + 0.5).min(255.0) as u8;
+                }
+            }
+        }
+
+        let offset_x = x0 + mask.x;
+        let offset_y = y0 + mask.y;
+        let result = Arc::new(RasterGlyph {
+            mask,
+            offset_x,
+            offset_y,
+        });
+        if let Ok(mut guard) = self.glyph_cache.lock() {
+            guard.insert(key, Arc::clone(&result));
+        }
+        Some(result)
+    }
+}
+
+struct GlyphOutlineCollector {
+    path: VPath,
+    scale: f32,
+    min_x: f32,
+    min_y: f32,
+    max_x: f32,
+    max_y: f32,
+}
+
+impl GlyphOutlineCollector {
+    #[inline]
+    fn track(&mut self, x: f32, y: f32) {
+        self.min_x = self.min_x.min(x);
+        self.min_y = self.min_y.min(y);
+        self.max_x = self.max_x.max(x);
+        self.max_y = self.max_y.max(y);
+    }
+}
+
+impl OutlineBuilder for GlyphOutlineCollector {
+    fn move_to(&mut self, x: f32, y: f32) {
+        let sx = x * self.scale;
+        let sy = -y * self.scale; // Font Y-up -> Canvas Y-down
+        self.track(sx, sy);
+        self.path.move_to(sx, sy);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        let sx = x * self.scale;
+        let sy = -y * self.scale;
+        self.track(sx, sy);
+        self.path.line_to(sx, sy);
+    }
+
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        let sx1 = x1 * self.scale;
+        let sy1 = -y1 * self.scale;
+        let sx = x * self.scale;
+        let sy = -y * self.scale;
+        self.track(sx, sy);
+        self.path.quad_to(sx1, sy1, sx, sy);
+    }
+
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        let sx1 = x1 * self.scale;
+        let sy1 = -y1 * self.scale;
+        let sx2 = x2 * self.scale;
+        let sy2 = -y2 * self.scale;
+        let sx = x * self.scale;
+        let sy = -y * self.scale;
+        self.track(sx, sy);
+        self.path.cubic_to(sx1, sy1, sx2, sy2, sx, sy);
+    }
+
+    fn close(&mut self) {
+        self.path.close();
+    }
+}
+
+fn extract_name(face: &Face<'_>, name_id: u16) -> Option<String> {
+    // Prefer English/Unicode platform records
+    for name in face.names() {
+        if name.name_id == name_id && name.is_unicode()
+            && let Some(s) = name.to_string()
+            && !s.trim().is_empty()
+        {
+            return Some(s);
+        }
+    }
+    None
+}
+
+fn is_font_path(p: &Path) -> bool {
+    matches!(
+        p.extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
+        Some("ttf" | "otf" | "ttc")
+    )
+}
+
+#[inline]
+pub fn is_cjk_char(ch: char) -> bool {
+    let cp = ch as u32;
+    matches!(
+        cp,
+        0x2E80..=0x2FFF
+            | 0x3000..=0x303F
+            | 0x3040..=0x30FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xF900..=0xFAFF
+            | 0xFF00..=0xFFEF
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_system_font_discovery_and_cjk() {
+        let reg = FontRegistry::new_system();
+        assert!(!reg.faces().is_empty(), "Expected system fonts on macOS");
+        let sans = reg.resolve("sans", 700, false, false).unwrap();
+        let cjk = reg.resolve("cjk-sans", 600, false, true).unwrap();
+        let (fid_a, gid_a) = reg.resolve_char_face(sans, Some(cjk), 'A').unwrap();
+        let (fid_zh, gid_zh) = reg.resolve_char_face(sans, Some(cjk), '设').unwrap();
+        let ra = reg.rasterize_glyph(fid_a, gid_a, 48.0, 700, 0.0).unwrap();
+        let rzh = reg.rasterize_glyph(fid_zh, gid_zh, 48.0, 600, 0.0).unwrap();
+        assert!(ra.mask.width > 10 && ra.mask.height > 10);
+        assert!(rzh.mask.width > 15 && rzh.mask.height > 15);
+    }
+}
