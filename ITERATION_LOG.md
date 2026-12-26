@@ -45,3 +45,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.9.0 — Pipeline Layer Compositing DSL (`.vrn`) & Zero-Dep JSON/CSV Engine
 - Built zero-dep RFC 8259 JSON parser/serializer (`src/dsl/json.rs`) and RFC 4180 CSV/JSONL batch dataset loader (`src/dsl/csv.rs`).
 - Built full `.vrn` Pipeline DSL (`src/dsl/mod.rs`): `$variables`, `{{param | default}}` batch template interpolation, `alpha()`/`lighten()`/`darken()` color expressions, `@style` mixins with `use(...)`, `|> grade` / `|> blur` / `|> blend` pipeline stages, stacked fills, gradient specular strokes, backdrop blur, shadows, and Flexbox/Grid/Anchor properties.
+
+## v0.10.0 — SVG Vector Export, Multi-Core Batch Engine & Full CLI
+- Built `src/codec/svg_export.rs`: clean SVG 1.1/2.0 export with `<linearGradient>`, `<radialGradient>`, `<clipPath>`, `<filter>` (`feGaussianBlur`, `feDropShadow`), `mix-blend-mode`, vector `<path>`, and multi-line `<tspan>` typography.
+- Built `src/batch.rs`: parallel multi-core batch renderer sharing a single warmed `FontRegistry` & glyph cache, with automatic contact-sheet generator.
+- Wired full zero-dep CLI (`vernis render`, `vernis batch`, `vernis inspect fonts|lut|scene`).

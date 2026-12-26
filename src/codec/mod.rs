@@ -1,5 +1,6 @@
 pub mod jpeg;
 pub mod png;
+pub mod svg_export;
 pub mod webp;
 
 use std::path::Path;

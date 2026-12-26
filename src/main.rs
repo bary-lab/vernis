@@ -1,9 +1,16 @@
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
-use vernis::canvas::Canvas;
-use vernis::codec::save_canvas;
-use vernis::color::Color;
+use vernis::batch::{run_batch, BatchConfig};
+use vernis::codec::svg_export::export_svg;
+use vernis::codec::{save_canvas, ImageFormat};
+use vernis::dsl::parse_scene;
+use vernis::error::{Result, VernisError};
+use vernis::font::FontRegistry;
+use vernis::grading::Lut3D;
+use vernis::scene::render_scene;
 use vernis::VERSION;
 
 fn print_help() {
@@ -12,14 +19,14 @@ fn print_help() {
 USAGE:\n\
   vernis <COMMAND> [OPTIONS]\n\n\
 COMMANDS:\n\
-  render <scene.vrn> -o <out.png|jpg|webp|svg>   Render a scene to raster or SVG\n\
-  batch  <tmpl.vrn> --data <file> --out-dir <d>  Batch-render parameterized variants\n\
-  eval   <scene.vrn> [--autofix]                 Audit typography, WCAG contrast & occlusion\n\
-  inspect <fonts|lut|scene> [arg]                Inspect system fonts, LUTs, or scene tree\n\
-  mcp                                            Start slim 5-tool MCP server over stdio\n\
-  smoke  -o <out.png>                            Emit a quick diagnostic gradient PNG\n\
-  --version | -V                                 Print version info\n\
-  --help    | -h                                 Print help"
+  render <scene.vrn> -o <out.png|jpg|webp|svg> [--param k=v] [--quality 92] [--font-dir DIR]\n\
+  batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg]\n\
+         [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5] [--quality 90]\n\
+  inspect fonts [filter]            List discovered system/custom fonts\n\
+  inspect lut <preset|file.cube>    Inspect a 3D LUT preset or .cube file\n\
+  inspect scene <scene.vrn>         Dump layout bounding boxes for a scene\n\
+  --version | -V                    Print version and engine tier\n\
+  --help    | -h                    Print help"
     );
 }
 
@@ -30,48 +37,293 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if args[0] == "-V" || args[0] == "--version" {
-        let tier = if cfg!(feature = "gpu") { "full-gpu" } else { "lite-cpu" };
+        let tier = if cfg!(feature = "gpu") {
+            "full-gpu"
+        } else {
+            "lite-cpu"
+        };
         println!("vernis {VERSION} ({tier})");
         return ExitCode::SUCCESS;
     }
 
-    match args[0].as_str() {
-        "smoke" => {
-            let mut out = PathBuf::from("smoke.png");
-            let mut i = 1;
-            while i < args.len() {
-                if (args[i] == "-o" || args[i] == "--out") && i + 1 < args.len() {
-                    out = PathBuf::from(&args[i + 1]);
-                    i += 2;
-                } else {
-                    i += 1;
-                }
-            }
-            let mut canvas = Canvas::new(640, 360);
-            canvas.parallel_rows_mut(|y, row| {
-                let fy = y as f32 / 360.0;
-                for x in 0..640u32 {
-                    let fx = x as f32 / 640.0;
-                    let c = Color::new(0.05 + 0.45 * fx, 0.08 + 0.55 * fy, 0.25 + 0.7 * (1.0 - fx), 1.0);
-                    let p = c.to_premul_rgba8().to_bytes();
-                    let off = (x as usize) * 4;
-                    row[off..off + 4].copy_from_slice(&p);
-                }
-            });
-            match save_canvas(&canvas, &out, 92) {
-                Ok(()) => {
-                    println!("Rendered smoke gradient to {}", out.display());
-                    ExitCode::SUCCESS
-                }
-                Err(e) => {
-                    eprintln!("Error: {e}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        other => {
-            eprintln!("Unknown or unimplemented command: '{other}'");
+    let res = match args[0].as_str() {
+        "render" => cmd_render(&args[1..]),
+        "batch" => cmd_batch(&args[1..]),
+        "inspect" => cmd_inspect(&args[1..]),
+        other => Err(VernisError::Cli(format!(
+            "Unknown command '{other}'. Run `vernis --help`."
+        ))),
+    };
+
+    match res {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn cmd_render(args: &[String]) -> Result<()> {
+    let t0 = Instant::now();
+    let mut input: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut quality: u8 = 92;
+    let mut params: HashMap<String, String> = HashMap::new();
+    let mut font_dirs: Vec<PathBuf> = Vec::new();
+    let mut stats = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out" | "--output" => {
+                i += 1;
+                output = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after -o/--out".into())
+                })?));
+            }
+            "-q" | "--quality" => {
+                i += 1;
+                quality = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --quality".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --quality (1..=100)".into()))?;
+            }
+            "-p" | "--param" => {
+                i += 1;
+                let kv = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing key=val after --param".into()))?;
+                let (k, v) = kv.split_once('=').ok_or_else(|| {
+                    VernisError::Cli(format!("--param expects key=value, got '{kv}'"))
+                })?;
+                params.insert(k.to_string(), v.to_string());
+            }
+            "--font-dir" => {
+                i += 1;
+                font_dirs.push(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing directory after --font-dir".into())
+                })?));
+            }
+            "--stats" => stats = true,
+            s if !s.starts_with('-') && input.is_none() => {
+                input = Some(PathBuf::from(s));
+            }
+            other => {
+                return Err(VernisError::Cli(format!("Unknown render option '{other}'")));
+            }
+        }
+        i += 1;
+    }
+
+    let in_path =
+        input.ok_or_else(|| VernisError::Cli("Usage: vernis render <scene.vrn> -o <out>".into()))?;
+    let out_path = output.unwrap_or_else(|| in_path.with_extension("png"));
+
+    let src = std::fs::read_to_string(&in_path)?;
+    let base_dir = in_path.parent().unwrap_or_else(|| Path::new("."));
+    let scene = parse_scene(&src, &params, base_dir)?;
+
+    let mut fonts = FontRegistry::new_system();
+    for dir in &font_dirs {
+        fonts.register_dir(dir);
+    }
+
+    let fmt = ImageFormat::from_path(&out_path).unwrap_or(ImageFormat::Png);
+    if fmt == ImageFormat::Svg {
+        let svg = export_svg(&scene, &fonts);
+        if let Some(p) = out_path.parent()
+            && !p.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(p)?;
+        }
+        std::fs::write(&out_path, svg)?;
+    } else {
+        let rendered = render_scene(&scene, &fonts)?;
+        save_canvas(&rendered.canvas, &out_path, quality)?;
+    }
+
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    if stats {
+        println!(
+            "Rendered {}x{} -> {} in {:.2} ms",
+            scene.width,
+            scene.height,
+            out_path.display(),
+            ms
+        );
+    } else {
+        println!("OK {} ({}x{}, {:.1} ms)", out_path.display(), scene.width, scene.height, ms);
+    }
+    Ok(())
+}
+
+fn cmd_batch(args: &[String]) -> Result<()> {
+    let mut tmpl: Option<PathBuf> = None;
+    let mut data: Option<PathBuf> = None;
+    let mut out_dir: Option<PathBuf> = None;
+    let mut format = ImageFormat::Png;
+    let mut quality: u8 = 90;
+    let mut pattern = "{{id | {{index}}}}".to_string();
+    let mut contact_sheet: Option<PathBuf> = None;
+    let mut cols: u32 = 5;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--data" | "-d" => {
+                i += 1;
+                data = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --data".into())
+                })?));
+            }
+            "--out-dir" | "-o" => {
+                i += 1;
+                out_dir = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing dir after --out-dir".into())
+                })?));
+            }
+            "--format" | "-f" => {
+                i += 1;
+                let f = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --format".into()))?
+                    .to_ascii_lowercase();
+                format = match f.as_str() {
+                    "png" => ImageFormat::Png,
+                    "jpg" | "jpeg" => ImageFormat::Jpeg,
+                    "webp" => ImageFormat::Webp,
+                    "svg" => ImageFormat::Svg,
+                    _ => return Err(VernisError::Cli(format!("Unsupported format '{f}'"))),
+                };
+            }
+            "--quality" | "-q" => {
+                i += 1;
+                quality = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --quality".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid quality".into()))?;
+            }
+            "--pattern" => {
+                i += 1;
+                pattern = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing pattern".into()))?
+                    .clone();
+            }
+            "--contact-sheet" => {
+                i += 1;
+                contact_sheet = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --contact-sheet".into())
+                })?));
+            }
+            "--cols" => {
+                i += 1;
+                cols = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --cols".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --cols".into()))?;
+            }
+            s if !s.starts_with('-') && tmpl.is_none() => tmpl = Some(PathBuf::from(s)),
+            other => return Err(VernisError::Cli(format!("Unknown batch option '{other}'"))),
+        }
+        i += 1;
+    }
+
+    let cfg = BatchConfig {
+        template_path: tmpl
+            .ok_or_else(|| VernisError::Cli("Missing template .vrn path".into()))?,
+        data_path: data.ok_or_else(|| VernisError::Cli("Missing --data path".into()))?,
+        out_dir: out_dir.unwrap_or_else(|| PathBuf::from("batch_out")),
+        format,
+        quality,
+        filename_pattern: pattern,
+        contact_sheet,
+        contact_cols: cols,
+    };
+
+    let fonts = FontRegistry::new_system();
+    let summary = run_batch(&cfg, &fonts)?;
+    println!(
+        "Batch complete: {}/{} rendered in {:.1} ms ({:.1} img/s)",
+        summary.rendered, summary.total, summary.elapsed_ms, summary.throughput_per_sec
+    );
+    if let Some(sheet) = summary.contact_sheet {
+        println!("Contact sheet: {}", sheet.display());
+    }
+    Ok(())
+}
+
+fn cmd_inspect(args: &[String]) -> Result<()> {
+    let sub = args
+        .first()
+        .ok_or_else(|| VernisError::Cli("Usage: vernis inspect <fonts|lut|scene> [arg]".into()))?;
+    match sub.as_str() {
+        "fonts" => {
+            let filter = args.get(1).map(|s| s.to_ascii_lowercase());
+            let fonts = FontRegistry::new_system();
+            let mut count = 0usize;
+            for f in fonts.faces() {
+                if let Some(flt) = &filter
+                    && !f.family.to_ascii_lowercase().contains(flt)
+                    && !f.subfamily.to_ascii_lowercase().contains(flt)
+                {
+                    continue;
+                }
+                println!(
+                    "[{:3}] {:<26} {:<16} w={} var={} cjk={} ({})",
+                    f.id,
+                    f.family,
+                    f.subfamily,
+                    f.weight,
+                    if f.is_variable_weight { "Y" } else { "N" },
+                    if f.supports_cjk { "Y" } else { "N" },
+                    f.path.file_name().and_then(|s| s.to_str()).unwrap_or("")
+                );
+                count += 1;
+            }
+            println!("Total matching font faces: {count}");
+            Ok(())
+        }
+        "lut" => {
+            let arg = args
+                .get(1)
+                .ok_or_else(|| VernisError::Cli("Usage: vernis inspect lut <preset|file.cube>".into()))?;
+            let lut = if arg.ends_with(".cube") {
+                Lut3D::from_cube_file(Path::new(arg))?
+            } else {
+                Lut3D::from_preset(arg)?
+            };
+            println!(
+                "LUT '{}' | size: {}^3 ({} entries) | midgray(0.5) -> {:?}",
+                lut.title,
+                lut.size,
+                lut.table.len(),
+                lut.sample_tetrahedral([0.5, 0.5, 0.5])
+            );
+            Ok(())
+        }
+        "scene" => {
+            let path = args
+                .get(1)
+                .ok_or_else(|| VernisError::Cli("Usage: vernis inspect scene <scene.vrn>".into()))?;
+            let p = Path::new(path);
+            let src = std::fs::read_to_string(p)?;
+            let scene = parse_scene(&src, &HashMap::new(), p.parent().unwrap_or(Path::new(".")))?;
+            let fonts = FontRegistry::new_system();
+            let out = render_scene(&scene, &fonts)?;
+            println!("Scene {}x{} ({} nodes):", scene.width, scene.height, out.nodes.len());
+            for n in &out.nodes {
+                println!(
+                    "  #{:<18} {:<8} rect=[{:.0}, {:.0}, {:.0}, {:.0}] trunc={}",
+                    n.id, n.kind_tag, n.rect[0], n.rect[1], n.rect[2], n.rect[3], n.truncated
+                );
+            }
+            Ok(())
+        }
+        other => Err(VernisError::Cli(format!("Unknown inspect target '{other}'"))),
     }
 }
