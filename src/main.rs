@@ -4,10 +4,14 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use vernis::batch::{run_batch, BatchConfig};
+use vernis::blend::{composite_canvas, BlendMode};
+use vernis::canvas::Canvas;
 use vernis::codec::svg_export::export_svg;
 use vernis::codec::{save_canvas, ImageFormat};
+use vernis::color::Color;
 use vernis::dsl::parse_scene;
 use vernis::error::{Result, VernisError};
+use vernis::eval::{autofix_scene, evaluate_scene, render_debug_overlay};
 use vernis::font::FontRegistry;
 use vernis::grading::Lut3D;
 use vernis::scene::render_scene;
@@ -22,6 +26,8 @@ COMMANDS:\n\
   render <scene.vrn> -o <out.png|jpg|webp|svg> [--param k=v] [--quality 92] [--font-dir DIR]\n\
   batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg]\n\
          [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5] [--quality 90]\n\
+  eval   <scene.vrn> [--autofix] [--render <out.png>] [--debug-overlay <dbg.png>]\n\
+         [--before-after <cmp.png>] [--json]\n\
   inspect fonts [filter]            List discovered system/custom fonts\n\
   inspect lut <preset|file.cube>    Inspect a 3D LUT preset or .cube file\n\
   inspect scene <scene.vrn>         Dump layout bounding boxes for a scene\n\
@@ -49,6 +55,7 @@ fn main() -> ExitCode {
     let res = match args[0].as_str() {
         "render" => cmd_render(&args[1..]),
         "batch" => cmd_batch(&args[1..]),
+        "eval" => cmd_eval(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
         other => Err(VernisError::Cli(format!(
             "Unknown command '{other}'. Run `vernis --help`."
@@ -253,6 +260,151 @@ fn cmd_batch(args: &[String]) -> Result<()> {
     );
     if let Some(sheet) = summary.contact_sheet {
         println!("Contact sheet: {}", sheet.display());
+    }
+    Ok(())
+}
+
+fn cmd_eval(args: &[String]) -> Result<()> {
+    let mut input: Option<PathBuf> = None;
+    let mut autofix = false;
+    let mut json_out = false;
+    let mut render_out: Option<PathBuf> = None;
+    let mut debug_out: Option<PathBuf> = None;
+    let mut cmp_out: Option<PathBuf> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--autofix" => autofix = true,
+            "--json" => json_out = true,
+            "--render" | "-o" | "--out" => {
+                i += 1;
+                render_out = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --render".into())
+                })?));
+            }
+            "--debug-overlay" => {
+                i += 1;
+                debug_out = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --debug-overlay".into())
+                })?));
+            }
+            "--before-after" => {
+                i += 1;
+                cmp_out = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --before-after".into())
+                })?));
+            }
+            s if !s.starts_with('-') && input.is_none() => input = Some(PathBuf::from(s)),
+            other => return Err(VernisError::Cli(format!("Unknown eval option '{other}'"))),
+        }
+        i += 1;
+    }
+
+    let in_path =
+        input.ok_or_else(|| VernisError::Cli("Usage: vernis eval <scene.vrn> [--autofix]".into()))?;
+    let src = std::fs::read_to_string(&in_path)?;
+    let base_dir = in_path.parent().unwrap_or_else(|| Path::new("."));
+    let scene = parse_scene(&src, &HashMap::new(), base_dir)?;
+    let fonts = FontRegistry::new_system();
+
+    if autofix {
+        let (before_rep, before_render) = evaluate_scene(&scene, &fonts)?;
+        let res = autofix_scene(&scene, &fonts)?;
+        if let Some(p) = &render_out {
+            save_canvas(&res.rendered.canvas, p, 92)?;
+        }
+        if let Some(p) = &debug_out {
+            let dbg = render_debug_overlay(&res.rendered.canvas, &res.after);
+            save_canvas(&dbg, p, 92)?;
+        }
+        if let Some(p) = &cmp_out {
+            let before_dbg = render_debug_overlay(&before_render.canvas, &before_rep);
+            let gap = 24u32;
+            let pad = 24u32;
+            let w = scene.width * 2 + gap + pad * 2;
+            let h = scene.height + pad * 2;
+            let mut side = Canvas::filled(w, h, Color::from_rgb8(12, 14, 22));
+            composite_canvas(
+                &mut side,
+                &before_dbg,
+                pad as i32,
+                pad as i32,
+                1.0,
+                BlendMode::Normal,
+                None,
+            );
+            composite_canvas(
+                &mut side,
+                &res.rendered.canvas,
+                (pad + scene.width + gap) as i32,
+                pad as i32,
+                1.0,
+                BlendMode::Normal,
+                None,
+            );
+            save_canvas(&side, p, 92)?;
+        }
+        if json_out {
+            let mut m = std::collections::BTreeMap::new();
+            m.insert("before".into(), res.before.to_json());
+            m.insert("after".into(), res.after.to_json());
+            m.insert(
+                "actions_applied".into(),
+                vernis::dsl::json::JsonValue::Number(res.actions.len() as f64),
+            );
+            println!(
+                "{}",
+                vernis::dsl::json::JsonValue::Object(m).to_pretty_string()
+            );
+        } else {
+            println!(
+                "Autofix: score {} -> {} | passed: {} -> {} ({} actions)",
+                res.before.score,
+                res.after.score,
+                res.before.passed,
+                res.after.passed,
+                res.actions.len()
+            );
+            for a in &res.actions {
+                println!("  [pass {}] #{}: {}", a.pass, a.node_id, a.action);
+            }
+            for iss in &res.after.issues {
+                println!("  [remaining {:?}] {}", iss.severity, iss.message);
+            }
+        }
+    } else {
+        let (report, rendered) = evaluate_scene(&scene, &fonts)?;
+        if let Some(p) = &debug_out {
+            let dbg = render_debug_overlay(&rendered.canvas, &report);
+            save_canvas(&dbg, p, 92)?;
+        }
+        if let Some(p) = &render_out {
+            save_canvas(&rendered.canvas, p, 92)?;
+        }
+        if json_out {
+            println!("{}", report.to_json().to_pretty_string());
+        } else {
+            println!(
+                "Audit score: {}/100 | passed: {} | issues: {}",
+                report.score,
+                report.passed,
+                report.issues.len()
+            );
+            for c in &report.contrast_checks {
+                println!(
+                    "  [WCAG {}] #{:<16} ratio={:.2}:1 (worst {:.2}:1, req {:.1}:1)",
+                    if c.passes_aa { "PASS" } else { "FAIL" },
+                    c.node_id,
+                    c.contrast_ratio,
+                    c.worst_contrast_ratio,
+                    c.required_aa
+                );
+            }
+            for iss in &report.issues {
+                println!("  [{:<7}] {}", iss.severity.as_str(), iss.message);
+            }
+        }
     }
     Ok(())
 }

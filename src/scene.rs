@@ -235,6 +235,7 @@ pub struct ComputedNode {
     pub is_mask: bool,
 }
 
+#[derive(Debug, Clone)]
 pub struct RenderOutput {
     pub canvas: Canvas,
     pub layout: LayoutBox,

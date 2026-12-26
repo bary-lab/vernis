@@ -5,7 +5,11 @@ use crate::color::Color;
 use crate::dsl::json::JsonValue;
 use crate::error::Result;
 use crate::font::FontRegistry;
-use crate::scene::{render_scene, ComputedNode, Layer, LayerKind, RenderOutput, Scene};
+use crate::filter::{BackdropBlurSpec, ShadowSpec};
+use crate::grading::VignetteSpec;
+use crate::layout::Dim;
+use crate::paint::Paint;
+use crate::scene::{render_scene, ComputedNode, Layer, LayerKind, LayerStroke, RenderOutput, Scene, StrokeAlign};
 use crate::transform::Transform2D;
 use crate::vector::{FillRule, LineCap, LineJoin, Path as VPath, StrokeStyle};
 
@@ -413,6 +417,258 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
     ))
 }
 
+#[derive(Debug, Clone)]
+pub struct AutofixAction {
+    pub pass: usize,
+    pub node_id: String,
+    pub issue: IssueKind,
+    pub action: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct AutofixResult {
+    pub before: AuditReport,
+    pub after: AuditReport,
+    pub fixed_scene: Scene,
+    pub rendered: RenderOutput,
+    pub actions: Vec<AutofixAction>,
+}
+
+/// Iteratively audits and self-heals a `Scene` (up to 4 passes):
+/// - Fixes low WCAG contrast by injecting frosted-glass scrims (`backdrop_blur` + translucent pill + specular border) & vignette
+/// - Fixes text truncation/overflow by scaling font size / relaxing box height
+/// - Fixes out-of-bounds clipping by nudging inside 24px safe margins
+/// - Fixes sibling text overlaps by separating vertical coordinates / flex gaps
+/// - Fixes subject/face occlusion by relocating text into the clearest safe band above/below the focal region
+pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResult> {
+    let (before, mut last_render) = evaluate_scene(scene, fonts)?;
+    let mut working = scene.clone();
+    let mut actions = Vec::new();
+    let mut current_report = before.clone();
+
+    for pass in 1..=4 {
+        if current_report.issues.is_empty() {
+            break;
+        }
+        let mut changed = false;
+        let cw = working.width as f32;
+        let ch = working.height as f32;
+        let low_contrast_count = current_report
+            .issues
+            .iter()
+            .filter(|i| i.kind == IssueKind::LowWcagContrast)
+            .count();
+
+        // If 2+ text nodes fail contrast against the scene background, add a tasteful edge vignette too
+        if low_contrast_count >= 2 && working.grade.vignette.is_none() {
+            working.grade.vignette = Some(VignetteSpec {
+                strength: 0.42,
+                radius: 0.48,
+                softness: 0.50,
+                color: Color::from_rgb8(6, 8, 16),
+            });
+            actions.push(AutofixAction {
+                pass,
+                node_id: "root".into(),
+                issue: IssueKind::LowWcagContrast,
+                action: "Injected protective edge vignette (strength=0.42) to elevate contrast".into(),
+            });
+            changed = true;
+        }
+
+        for iss in &current_report.issues {
+            match iss.kind {
+                IssueKind::LowWcagContrast => {
+                    if let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id) {
+                        let fg = match &layer.kind {
+                            LayerKind::Text { style, .. } => match &style.fill {
+                                Paint::Solid(c) => *c,
+                                _ => Color::WHITE,
+                            },
+                            _ => Color::WHITE,
+                        };
+                        let fg_light = fg.relative_luminance() >= 0.35;
+                        let scrim = if fg_light {
+                            Color::from_rgba8(8, 11, 20, 188)
+                        } else {
+                            Color::from_rgba8(248, 250, 252, 224)
+                        };
+                        let border = if fg_light {
+                            Color::from_rgba8(255, 255, 255, 58)
+                        } else {
+                            Color::from_rgba8(15, 23, 42, 42)
+                        };
+
+                        layer.fills = vec![Paint::Solid(scrim)];
+                        layer.backdrop_blur = Some(BackdropBlurSpec {
+                            radius: 22.0,
+                            saturate: 1.35,
+                            brightness: if fg_light { 0.92 } else { 1.05 },
+                            frost_noise: 0.015,
+                        });
+                        layer.corner_radii = [14.0; 4];
+                        layer.corner_smoothing = 0.6;
+                        layer.stroke = Some(LayerStroke {
+                            paint: Paint::Solid(border),
+                            width: 1.2,
+                            align: StrokeAlign::Inside,
+                            ..Default::default()
+                        });
+                        if layer.layout.padding == [0.0; 4] {
+                            layer.layout.padding = [10.0, 16.0, 10.0, 16.0];
+                        }
+                        if fg_light
+                            && let LayerKind::Text { style, .. } = &mut layer.kind
+                            && style.shadows.is_empty()
+                        {
+                            style.shadows.push(ShadowSpec {
+                                offset_x: 0.0,
+                                offset_y: 2.0,
+                                blur: 8.0,
+                                spread: 0.0,
+                                color: Color::from_rgba8(0, 0, 0, 130),
+                                inset: false,
+                            });
+                        }
+                        actions.push(AutofixAction {
+                            pass,
+                            node_id: iss.node_id.clone(),
+                            issue: iss.kind,
+                            action: format!(
+                                "Injected frosted-glass backdrop scrim ({}) + 1.2px specular border",
+                                scrim.to_hex()
+                            ),
+                        });
+                        changed = true;
+                    }
+                }
+                IssueKind::TextTruncated | IssueKind::TextOverflowBox => {
+                    if let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id) {
+                        if let LayerKind::Text { style, .. } = &mut layer.kind {
+                            let old = style.font_size;
+                            let next = (old * 0.84).max(12.0);
+                            style.font_size = next;
+                            if pass >= 2
+                                && let Some(ml) = style.max_lines
+                            {
+                                style.max_lines = Some(ml + 1);
+                            }
+                            if layer.layout.height != Dim::Auto {
+                                layer.layout.height = Dim::Auto;
+                            }
+                            actions.push(AutofixAction {
+                                pass,
+                                node_id: iss.node_id.clone(),
+                                issue: iss.kind,
+                                action: format!(
+                                    "Scaled font-size {:.1}px -> {:.1}px and relaxed line bounds",
+                                    old, next
+                                ),
+                            });
+                            changed = true;
+                        }
+                    }
+                }
+                IssueKind::OutOfBounds => {
+                    if let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id) {
+                        let [x, y, w, h] = iss.rect;
+                        let margin = 24.0;
+                        let mut dx = 0.0f32;
+                        let mut dy = 0.0f32;
+                        if x < margin {
+                            dx = margin - x;
+                        } else if x + w > cw - margin {
+                            dx = (cw - margin) - (x + w);
+                        }
+                        if y < margin {
+                            dy = margin - y;
+                        } else if y + h > ch - margin {
+                            dy = (ch - margin) - (y + h);
+                        }
+                        layer.layout.x += dx;
+                        layer.layout.y += dy;
+                        if w > cw - margin * 2.0 {
+                            layer.layout.width = Dim::Px(cw - margin * 2.0);
+                        }
+                        actions.push(AutofixAction {
+                            pass,
+                            node_id: iss.node_id.clone(),
+                            issue: iss.kind,
+                            action: format!("Clamped into safe margin (dx={dx:+.0}, dy={dy:+.0})"),
+                        });
+                        changed = true;
+                    }
+                }
+                IssueKind::SiblingOverlap => {
+                    let target_id = iss.other_id.as_deref().unwrap_or(&iss.node_id);
+                    if let Some(layer) = find_layer_mut(&mut working.root, target_id) {
+                        let shift = (iss.rect[3] * 0.65).max(28.0);
+                        layer.layout.y += shift;
+                        actions.push(AutofixAction {
+                            pass,
+                            node_id: target_id.to_string(),
+                            issue: iss.kind,
+                            action: format!("Shifted overlapping layer by +{shift:.0}px"),
+                        });
+                        changed = true;
+                    }
+                }
+                IssueKind::SubjectOcclusion => {
+                    if let Some([_fx, fy, _fw, fh]) = current_report.focal_region
+                        && let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id)
+                    {
+                        let space_above = fy;
+                        let space_below = (ch - (fy + fh)).max(0.0);
+                        let target_y = if space_below >= space_above {
+                            (fy + fh + 20.0).min((ch - iss.rect[3] - 24.0).max(24.0))
+                        } else {
+                            24.0f32.min((fy - iss.rect[3] - 16.0).max(16.0))
+                        };
+                        let dy = target_y - iss.rect[1];
+                        layer.layout.y += dy;
+                        actions.push(AutofixAction {
+                            pass,
+                            node_id: iss.node_id.clone(),
+                            issue: iss.kind,
+                            action: format!(
+                                "Relocated away from subject/face focal zone (dy={dy:+.0}px)"
+                            ),
+                        });
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        if !changed {
+            break;
+        }
+        let (next_report, next_render) = evaluate_scene(&working, fonts)?;
+        current_report = next_report;
+        last_render = next_render;
+    }
+
+    Ok(AutofixResult {
+        before,
+        after: current_report,
+        fixed_scene: working,
+        rendered: last_render,
+        actions,
+    })
+}
+
+fn find_layer_mut<'a>(layer: &'a mut Layer, id: &str) -> Option<&'a mut Layer> {
+    if layer.id == id {
+        return Some(layer);
+    }
+    for ch in &mut layer.children {
+        if let Some(found) = find_layer_mut(ch, id) {
+            return Some(found);
+        }
+    }
+    None
+}
+
 /// Renders an annotated visual debug overlay showing WCAG-passing boxes (green),
 /// detected focal/subject region (cyan dashed), and failing issues (red/amber).
 pub fn render_debug_overlay(canvas: &Canvas, report: &AuditReport) -> Canvas {
@@ -470,9 +726,9 @@ fn draw_box(canvas: &mut Canvas, rect: [f32; 4], color: Color, width: f32) {
 }
 
 fn hide_text_layers(layer: &mut Layer) {
-    if matches!(layer.kind, LayerKind::Text { .. }) {
-        layer.visible = false;
-        return;
+    if let LayerKind::Text { style, .. } = &mut layer.kind {
+        // Hide only glyph ink while preserving layout geometry and any frosted glass / scrim fills on the text box!
+        style.opacity = 0.0;
     }
     for ch in &mut layer.children {
         hide_text_layers(ch);
@@ -639,5 +895,18 @@ mod tests {
         assert!(report.issues.iter().any(|i| i.kind == IssueKind::LowWcagContrast));
         assert!(report.issues.iter().any(|i| i.kind == IssueKind::TextTruncated));
         assert!(report.issues.iter().any(|i| i.kind == IssueKind::OutOfBounds));
+
+        let fixed = autofix_scene(&scene, &fonts).unwrap();
+        assert!(
+            fixed.after.score > fixed.before.score,
+            "Expected autofix to raise visual score ({} -> {})",
+            fixed.before.score,
+            fixed.after.score
+        );
+        assert!(
+            fixed.after.passed,
+            "Expected autofix to resolve all errors, remaining: {:?}",
+            fixed.after.issues
+        );
     }
 }

@@ -54,3 +54,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.11.0 — Canonical System Font Discovery & AI Visual Audit Engine (`vernis eval`)
 - Fixed `extract_name` in `src/font.rs` to prefer canonical English US font family names so `PingFang SC`, `Songti SC`, `Hiragino Sans GB`, and `Didot` resolve cleanly by both semantic and exact family names.
 - Built `src/eval.rs`: pixel-accurate WCAG 2.1 contrast auditor (background-only pass + 15th-percentile worst-case contrast), text truncation/overflow detector, canvas out-of-bounds detector, text overlap detector, YCbCr skin-tone portrait + explicit subject occlusion detector, 0..100 visual score, JSON report, and annotated debug overlay renderer.
+
+## v0.12.0 — Autonomous Self-Healing Layout & Scrim Engine (`vernis eval --autofix`)
+- Added multi-pass `autofix_scene` in `src/eval.rs`: automatically injects frosted-glass backdrop scrims & edge vignette for WCAG failures, auto-fits truncated/overflowing text, clamps OOB elements inside 24px safe margins, separates colliding text blocks, and relocates text off detected face/subject focal zones.
+- Wired `vernis eval <scene.vrn> [--autofix] [--render] [--debug-overlay] [--before-after] [--json]` into the CLI.
