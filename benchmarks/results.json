@@ -1,66 +1,66 @@
 {
   "sizes_mb": {
-    "vernis_lite": 1.0,
-    "vernis_full_gpu": 1.96,
+    "vernis_lite": 1.05,
+    "vernis_full_gpu": 2.01,
     "imagemagick_7": 30.0,
     "google_chrome_app": 1504.4
   },
   "cold_start_ms": {
-    "vernis_lite": 2.23,
-    "vernis_full_gpu": 14.85,
-    "imagemagick_7": 4.65,
-    "headless_chrome": 489.93
+    "vernis_lite": 1.98,
+    "vernis_full_gpu": 29.49,
+    "imagemagick_7": 6.17,
+    "headless_chrome": 538.95
   },
   "single_1200x630": {
     "vernis_lite_png": {
-      "median_ms": 209.9,
-      "min_ms": 196.4,
-      "peak_rss_mb": 22.7
+      "median_ms": 113.3,
+      "min_ms": 110.4,
+      "peak_rss_mb": 28.4
     },
     "vernis_lite_jpg": {
-      "median_ms": 145.0,
-      "min_ms": 136.2,
-      "peak_rss_mb": 22.7
+      "median_ms": 96.4,
+      "min_ms": 94.8,
+      "peak_rss_mb": 28.4
     },
     "vernis_full_gpu_png": {
-      "median_ms": 227.2,
-      "min_ms": 225.3,
-      "peak_rss_mb": 38.6
+      "median_ms": 123.9,
+      "min_ms": 115.1,
+      "peak_rss_mb": 33.0
     },
     "imagemagick_7_png": {
-      "median_ms": 3814.9,
-      "min_ms": 3379.8,
+      "median_ms": 3156.8,
+      "min_ms": 3115.5,
       "peak_rss_mb": 91.8
     },
     "headless_chrome_png": {
-      "median_ms": 719.2,
-      "min_ms": 658.2,
-      "peak_rss_mb": 207.5
+      "median_ms": 1071.4,
+      "min_ms": 720.1,
+      "peak_rss_mb": 208.1
     }
   },
   "batch_50_1200x630": {
     "vernis_lite_png": {
-      "total_ms": 1932.2,
-      "img_per_sec": 25.9,
-      "peak_rss_mb": 140.8
+      "total_ms": 1174.6,
+      "img_per_sec": 42.6,
+      "peak_rss_mb": 130.8
     },
     "vernis_lite_jpg": {
-      "total_ms": 1444.8,
-      "img_per_sec": 34.6,
-      "peak_rss_mb": 137.4
+      "total_ms": 961.2,
+      "img_per_sec": 52.0,
+      "peak_rss_mb": 105.0
     },
     "imagemagick_7_10proc_png": {
-      "total_ms": 32413.5,
-      "img_per_sec": 1.5
+      "total_ms": 23615.0,
+      "img_per_sec": 2.1
     },
     "headless_chrome_5proc_png": {
-      "measured_20_ms": 8447.1,
-      "normalized_50_ms": 21117.7,
-      "img_per_sec": 2.37
+      "measured_20_ms": 5972.8,
+      "normalized_50_ms": 14931.9,
+      "img_per_sec": 3.35
     }
   },
   "gpu_microbench": {
-    "4k": "=== Vernis Warm Kernel Microbenchmark: 4K UHD (3840x2160, 8.3M px) ===\nGPU Adapter: Apple M5\n  [CPU ] mesh=  49.9 ms | blur(120px)= 110.4 ms | 3D-LUT+grain=  61.9 ms | total= 222.1 ms\n  [GPU ] mesh=  12.5 ms | blur(120px)=  63.7 ms | 3D-LUT+grain=  10.7 ms | total=  86.9 ms",
-    "8k": "=== Vernis Warm Kernel Microbenchmark: 8K UHD (7680x4320, 33.2M px) ===\nGPU Adapter: Apple M5\n  [CPU ] mesh= 174.1 ms | blur(120px)= 418.7 ms | 3D-LUT+grain= 315.7 ms | total= 908.4 ms\n  [GPU ] mesh=  27.4 ms | blur(120px)= 216.0 ms | 3D-LUT+grain=  46.3 ms | total= 289.7 ms"
+    "4k": "=== Vernis Warm Kernel Microbenchmark: 4K UHD (3840x2160, 8.3M px) ===\nGPU Adapter: Apple M5\n  [CPU ] mesh= 102.6 ms | blur(120px)=  56.2 ms | 3D-LUT+grain=  45.6 ms | total= 204.4 ms\n  [GPU ] mesh=   8.8 ms | blur(120px)=  21.6 ms | 3D-LUT+grain=   7.6 ms | total=  38.0 ms",
+    "8k": "=== Vernis Warm Kernel Microbenchmark: 8K UHD (7680x4320, 33.2M px) ===\nGPU Adapter: Apple M5\n  [CPU ] mesh=  96.1 ms | blur(120px)= 159.1 ms | 3D-LUT+grain= 186.9 ms | total= 442.0 ms\n  [GPU ] mesh=  24.8 ms | blur(120px)=  53.2 ms | 3D-LUT+grain=  20.9 ms | total=  98.9 ms"
   }
 }

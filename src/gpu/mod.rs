@@ -653,7 +653,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             return false;
         }
         let pixels = (canvas.width as usize) * (canvas.height as usize);
-        if mode == super::BackendMode::Auto && pixels < 600_000 && sigma < 24.0 {
+        // Below ~2.5M px (e.g. 1200x630 OG), v2.3+ 2-transpose NEON CPU blur completes in <4 ms
+        // without GPU upload/init overhead; 2K/4K/8K canvases dispatch automatically to Metal/Vulkan/DX12!
+        if mode == super::BackendMode::Auto && pixels < 2_500_000 {
             return false;
         }
         let Some(eng) = get_engine() else {
@@ -804,7 +806,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             return false;
         }
         let pixels = (canvas.width as usize) * (canvas.height as usize);
-        if mode == super::BackendMode::Auto && pixels < 1_200_000 {
+        if mode == super::BackendMode::Auto && pixels < 2_500_000 {
             return false;
         }
         let Some(eng) = get_engine() else {
@@ -939,7 +941,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             return false;
         }
         let pixels = (canvas.width as usize) * (canvas.height as usize);
-        if mode == super::BackendMode::Auto && pixels < 1_500_000 {
+        if mode == super::BackendMode::Auto && pixels < 2_500_000 {
             return false;
         }
         let Some(eng) = get_engine() else {

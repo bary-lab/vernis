@@ -184,22 +184,26 @@ def main():
             f.result()
     im_batch_ms = (time.perf_counter() - t0) * 1000.0
 
-    # 4d. Headless Chrome (10 posters x 5 parallel workers -> scaled or full 20-poster real batch extrapolated transparently; let's run 20 real posters with 5 parallel workers and report both actual 20 and normalized 50!)
+    # 4d. Headless Chrome (20 real posters across 4 parallel workers, retry once on macOS Chrome SIGABRT)
     b_ch_dir = tmp / "batch_ch"
     b_ch_dir.mkdir(exist_ok=True)
     chrome_count = 20
-    t0 = time.perf_counter()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
-        futs = []
-        for idx in range(chrome_count):
-            prof = tmp / f"ch_b_{idx}"
-            futs.append(
-                ex.submit(
-                    subprocess.run,
-                    chrome_og_cmd(str(b_ch_dir / f"c_{idx:02d}.png"), OG_HTML.as_uri(), str(prof)),
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
+
+    def run_one_chrome(idx: int):
+        for attempt in range(3):
+            prof = tmp / f"ch_b_{idx}_{attempt}"
+            res = subprocess.run(
+                chrome_og_cmd(str(b_ch_dir / f"c_{idx:02d}.png"), OG_HTML.as_uri(), str(prof)),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
+            if res.returncode == 0:
+                return
+        raise RuntimeError(f"Chrome failed after 3 attempts on idx {idx}")
+
+    t0 = time.perf_counter()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        futs = [ex.submit(run_one_chrome, idx) for idx in range(chrome_count)]
         for f in futs:
             f.result()
     ch_20_ms = (time.perf_counter() - t0) * 1000.0

@@ -175,3 +175,12 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
   - `03_podcast_album_cover.vrn`: Authentic circular curved vinyl center-label typography (`SIDE A · 33⅓ RPM · STEREO` / `VRN-042 · TOKYO — SHANGHAI`), CineStill 800T halation bloom, and risograph halftone corner accent.
   - `04_appstore_mockup.vrn`: Brushed titanium iPhone bezel, diagonal OLED screen glare sweep, crisp multi-path SVG vector icons across bottom iOS tab bar & floating callout pills.
 - Created 8th flagship showcase `08_swiss_exhibition_3d.vrn` (light-mode cotton rag `paper-grain`, Multiply halftone vermilion/cobalt overprint, 3D perspective frosted architectural pass card, circular curved exhibition seal, rich mixed-color headline, and scannable ISO QR ticket — **100/100 PASS**), locked into `tests/integration.rs`.
+
+## v3.1.0 — Auto 2.5 MP GPU Crossover Tuning & Full v3 Same-Machine Benchmark Re-Verification
+- Tuned `BackendMode::Auto` GPU dispatch crossover in `src/gpu/mod.rs` to `>= 2.5 MP`, dropping Vernis Full GPU single 1200×630 render time from `415.3 → 123.9 ms` while keeping 4K/8K posters on Metal GPU (`38.0 ms` 4K / `98.9 ms` 8K).
+- Re-ran full same-machine benchmark suite (`benchmarks/run_benchmarks.py`) against ImageMagick 7.1.2-38 & Headless Google Chrome:
+  - Cold start: **1.98 ms** (**272× faster than Chrome**)
+  - Single 1200×630 poster (v3 3D + Bloom): **96.4 ms JPG / 113.3 ms PNG** (**27.9×–32.7× faster than IM · 9.5×–11.1× faster than Chrome**)
+  - 50-poster batch: **0.96 s JPG (`52.0 img/s`, 105 MB RSS) / 1.17 s PNG (`42.6 img/s`, 131 MB RSS)** (**20.1×–24.6× faster than IM · 12.7×–15.5× faster than Chrome**)
+  - 4K/8K Metal GPU: **38.0 ms (4K, 5.4× vs CPU)** and **98.9 ms (8K, 4.5× vs CPU, 8.9× LUT)**.
+- Updated `BENCHMARK_REPORT.md` and re-rendered `examples/outputs/benchmark_comparison.png` (**100/100 eval**).
