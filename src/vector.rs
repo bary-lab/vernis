@@ -86,6 +86,74 @@ impl AlphaMask {
         }
     }
 
+    /// Exact subpixel anti-aliased `AlphaMask` for an axis-aligned rectangle without edge rasterization.
+    pub fn from_axis_aligned_rect(
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        clip_w: u32,
+        clip_h: u32,
+    ) -> Self {
+        if w <= 0.0 || h <= 0.0 || clip_w == 0 || clip_h == 0 {
+            return Self::empty();
+        }
+        let rx0 = x;
+        let ry0 = y;
+        let rx1 = x + w;
+        let ry1 = y + h;
+        let bx0 = (rx0.floor() as i32).clamp(0, clip_w as i32);
+        let by0 = (ry0.floor() as i32).clamp(0, clip_h as i32);
+        let bx1 = (rx1.ceil() as i32).clamp(0, clip_w as i32);
+        let by1 = (ry1.ceil() as i32).clamp(0, clip_h as i32);
+        if bx1 <= bx0 || by1 <= by0 {
+            return Self::empty();
+        }
+        let mw = (bx1 - bx0) as usize;
+        let mh = (by1 - by0) as usize;
+        let mut data = vec![255u8; mw * mh];
+
+        let left_cov = ((bx0 as f32 + 1.0).min(rx1) - rx0.max(bx0 as f32)).clamp(0.0, 1.0);
+        let right_cov = (rx1.min(bx1 as f32) - (bx1 as f32 - 1.0).max(rx0)).clamp(0.0, 1.0);
+        let top_cov = ((by0 as f32 + 1.0).min(ry1) - ry0.max(by0 as f32)).clamp(0.0, 1.0);
+        let bot_cov = (ry1.min(by1 as f32) - (by1 as f32 - 1.0).max(ry0)).clamp(0.0, 1.0);
+
+        for ly in 0..mh {
+            let cy = if mh == 1 {
+                (ry1.min(by1 as f32) - ry0.max(by0 as f32)).clamp(0.0, 1.0)
+            } else if ly == 0 {
+                top_cov
+            } else if ly == mh - 1 {
+                bot_cov
+            } else {
+                1.0
+            };
+            let row_off = ly * mw;
+            if cy < 0.999 {
+                let c8 = (cy * 255.0 + 0.5) as u8;
+                data[row_off..row_off + mw].fill(c8);
+            }
+            if mw == 1 {
+                let cx = (rx1.min(bx1 as f32) - rx0.max(bx0 as f32)).clamp(0.0, 1.0);
+                data[row_off] = (cx * cy * 255.0 + 0.5) as u8;
+            } else {
+                if left_cov < 0.999 {
+                    data[row_off] = (left_cov * cy * 255.0 + 0.5) as u8;
+                }
+                if right_cov < 0.999 {
+                    data[row_off + mw - 1] = (right_cov * cy * 255.0 + 0.5) as u8;
+                }
+            }
+        }
+        Self {
+            x: bx0,
+            y: by0,
+            width: mw as u32,
+            height: mh as u32,
+            data,
+        }
+    }
+
     #[inline]
     pub fn sample(&self, gx: i32, gy: i32) -> u8 {
         let lx = gx - self.x;

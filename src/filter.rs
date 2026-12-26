@@ -1,5 +1,6 @@
 use crate::canvas::{num_threads, Canvas};
 use crate::color::Color;
+use crate::simd::{fill_solid_masked_row, lerp_masked_row};
 use crate::vector::AlphaMask;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,14 +82,52 @@ pub fn gaussian_blur_canvas(canvas: &mut Canvas, sigma: f32, edge: EdgeMode) {
     }
 
     let boxes = boxes_for_gauss(sigma, 3);
+    let radii: Vec<usize> = boxes
+        .into_iter()
+        .map(|bw| (bw - 1) / 2)
+        .filter(|&r| r > 0)
+        .collect();
+    if radii.is_empty() {
+        return;
+    }
+
+    // Separable Kovesi optimization: H1 -> H2 -> H3 -> Transpose -> V1 -> V2 -> V3 -> Transpose.
+    // Cuts full-canvas transposes from 6 down to 2 and heap allocations from 6 down to 1!
     let mut tmp = vec![0u8; w * h * 4];
-    for bw in boxes {
-        let r = (bw - 1) / 2;
-        if r == 0 {
-            continue;
+    let mut in_data = true;
+    for &r in &radii {
+        if in_data {
+            box_blur_h_rgba(&canvas.data, &mut tmp, w, h, r, edge);
+        } else {
+            box_blur_h_rgba(&tmp, &mut canvas.data, w, h, r, edge);
         }
-        box_blur_h_rgba(&canvas.data, &mut tmp, w, h, r, edge);
-        box_blur_v_rgba(&tmp, &mut canvas.data, w, h, r, edge);
+        in_data = !in_data;
+    }
+
+    // Transpose (w x h) -> (h x w) so vertical passes run 100% cache-sequentially across all cores
+    if in_data {
+        transpose_rgba_parallel(&canvas.data, &mut tmp, w, h);
+        in_data = false;
+    } else {
+        transpose_rgba_parallel(&tmp, &mut canvas.data, w, h);
+        in_data = true;
+    }
+
+    for &r in &radii {
+        if in_data {
+            box_blur_h_rgba(&canvas.data, &mut tmp, h, w, r, edge);
+        } else {
+            box_blur_h_rgba(&tmp, &mut canvas.data, h, w, r, edge);
+        }
+        in_data = !in_data;
+    }
+
+    // Transpose back (h x w) -> (w x h) directly into `canvas.data`
+    if in_data {
+        transpose_rgba_parallel(&canvas.data, &mut tmp, h, w);
+        canvas.data.copy_from_slice(&tmp);
+    } else {
+        transpose_rgba_parallel(&tmp, &mut canvas.data, h, w);
     }
 }
 
@@ -107,14 +146,52 @@ pub fn gaussian_blur_alpha(data: &mut [u8], w: usize, h: usize, sigma: f32, edge
     }
 
     let boxes = boxes_for_gauss(sigma, 3);
+    let radii: Vec<usize> = boxes
+        .into_iter()
+        .map(|bw| (bw - 1) / 2)
+        .filter(|&r| r > 0)
+        .collect();
+    if radii.is_empty() {
+        return;
+    }
+
     let mut tmp = vec![0u8; w * h];
-    for bw in boxes {
-        let r = (bw - 1) / 2;
-        if r == 0 {
-            continue;
+    if w * h >= 16_384 && num_threads() > 1 {
+        let mut in_data = true;
+        for &r in &radii {
+            if in_data {
+                box_blur_h_alpha(data, &mut tmp, w, h, r, edge);
+            } else {
+                box_blur_h_alpha(&tmp, data, w, h, r, edge);
+            }
+            in_data = !in_data;
         }
-        box_blur_h_alpha(data, &mut tmp, w, h, r, edge);
-        box_blur_v_alpha(&tmp, data, w, h, r, edge);
+        if in_data {
+            transpose_alpha_parallel(data, &mut tmp, w, h);
+            in_data = false;
+        } else {
+            transpose_alpha_parallel(&tmp, data, w, h);
+            in_data = true;
+        }
+        for &r in &radii {
+            if in_data {
+                box_blur_h_alpha(data, &mut tmp, h, w, r, edge);
+            } else {
+                box_blur_h_alpha(&tmp, data, h, w, r, edge);
+            }
+            in_data = !in_data;
+        }
+        if in_data {
+            transpose_alpha_parallel(data, &mut tmp, h, w);
+            data.copy_from_slice(&tmp);
+        } else {
+            transpose_alpha_parallel(&tmp, data, h, w);
+        }
+    } else {
+        for &r in &radii {
+            box_blur_h_alpha(data, &mut tmp, w, h, r, edge);
+            box_blur_v_alpha(&tmp, data, w, h, r, edge);
+        }
     }
 }
 
@@ -148,82 +225,73 @@ pub fn apply_backdrop_blur(dst: &mut Canvas, mask: &AlphaMask, spec: &BackdropBl
     let do_bri = (spec.brightness - 1.0).abs() > 1e-3;
     let do_noise = spec.frost_noise > 1e-4;
     if do_sat || do_bri || do_noise {
-        let pw = patch.width as usize;
-        for y in 0..patch.height as usize {
-            for x in 0..pw {
-                let off = (y * pw + x) * 4;
-                let a = patch.data[off + 3];
+        let sat = spec.saturate;
+        let bri = spec.brightness;
+        let noise = spec.frost_noise;
+        patch.parallel_rows_mut(|y, row| {
+            let gy = sy0 + y as i32;
+            for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                let a = px[3];
                 if a == 0 {
                     continue;
                 }
                 let af = a as f32 / 255.0;
                 let inv_a = 1.0 / af;
-                let mut r = (patch.data[off] as f32 / 255.0) * inv_a;
-                let mut g = (patch.data[off + 1] as f32 / 255.0) * inv_a;
-                let mut b = (patch.data[off + 2] as f32 / 255.0) * inv_a;
+                let mut r = (px[0] as f32 / 255.0) * inv_a;
+                let mut g = (px[1] as f32 / 255.0) * inv_a;
+                let mut b = (px[2] as f32 / 255.0) * inv_a;
 
                 if do_sat {
                     let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                    r = l + (r - l) * spec.saturate;
-                    g = l + (g - l) * spec.saturate;
-                    b = l + (b - l) * spec.saturate;
+                    r = l + (r - l) * sat;
+                    g = l + (g - l) * sat;
+                    b = l + (b - l) * sat;
                 }
                 if do_bri {
-                    r *= spec.brightness;
-                    g *= spec.brightness;
-                    b *= spec.brightness;
+                    r *= bri;
+                    g *= bri;
+                    b *= bri;
                 }
                 if do_noise {
                     let gx = sx0 + x as i32;
-                    let gy = sy0 + y as i32;
-                    let n = hash_noise_signed(gx, gy) * spec.frost_noise;
+                    let n = hash_noise_signed(gx, gy) * noise;
                     r += n;
                     g += n;
                     b += n;
                 }
-                patch.data[off] = (r.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
-                patch.data[off + 1] = (g.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
-                patch.data[off + 2] = (b.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
+                px[0] = (r.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
+                px[1] = (g.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
+                px[2] = (b.clamp(0.0, 1.0) * af * 255.0 + 0.5) as u8;
             }
-        }
+        });
     }
 
-    // Write blurred patch back into dst using mask coverage as linear blend factor
-    // (replaces underlying backdrop cleanly rather than double-blending!).
+    // Write blurred patch back into dst using NEON SIMD masked lerp!
     let dw = dst.width as usize;
     let pw = patch.width as usize;
-    for ly in 0..mask.height {
+    let mw = mask.width as usize;
+    let lx0 = (sx0 - mask.x).max(0) as usize;
+    let lx1 = (sx1 - mask.x).min(mask.width as i32).max(0) as usize;
+    if lx1 <= lx0 {
+        return;
+    }
+    let span = lx1 - lx0;
+    let gx0 = (mask.x + lx0 as i32) as usize;
+    let px0 = (gx0 as i32 - sx0) as usize;
+    for ly in 0..mask.height as usize {
         let gy = mask.y + ly as i32;
         if gy < sy0 || gy >= sy1 {
             continue;
         }
         let py = (gy - sy0) as usize;
-        let m_row = (ly as usize) * (mask.width as usize);
-        for lx in 0..mask.width {
-            let cov = mask.data[m_row + lx as usize];
-            if cov == 0 {
-                continue;
-            }
-            let gx = mask.x + lx as i32;
-            if gx < sx0 || gx >= sx1 {
-                continue;
-            }
-            let px = (gx - sx0) as usize;
-            let p_off = (py * pw + px) * 4;
-            let d_off = (gy as usize * dw + gx as usize) * 4;
-            if cov == 255 {
-                dst.data[d_off..d_off + 4].copy_from_slice(&patch.data[p_off..p_off + 4]);
-            } else {
-                let c = cov as u32;
-                let inv = 255 - c;
-                for ch in 0..4 {
-                    dst.data[d_off + ch] = ((patch.data[p_off + ch] as u32 * c
-                        + dst.data[d_off + ch] as u32 * inv
-                        + 127)
-                        / 255) as u8;
-                }
-            }
-        }
+        let m_slice = &mask.data[ly * mw + lx0..ly * mw + lx1];
+        let p_off = (py * pw + px0) * 4;
+        let d_off = (gy as usize * dw + gx0) * 4;
+        lerp_masked_row(
+            &mut dst.data[d_off..d_off + span * 4],
+            &patch.data[p_off..p_off + span * 4],
+            m_slice,
+        );
     }
 }
 
@@ -257,25 +325,24 @@ pub fn render_drop_shadow(dst: &mut Canvas, mask: &AlphaMask, shadow: &ShadowSpe
 
     let ox = mask.x - pad + shadow.offset_x.round() as i32;
     let oy = mask.y - pad + shadow.offset_y.round() as i32;
-    let col = shadow.color.to_premul_rgba8();
+    let col = shadow.color.to_premul_rgba8().to_bytes();
 
-    for y in 0..bh {
-        let gy = oy + y as i32;
-        if gy < 0 || gy >= dst.height as i32 {
-            continue;
-        }
-        let row_off = y * bw;
-        for x in 0..bw {
-            let a = alpha[row_off + x];
-            if a == 0 {
-                continue;
-            }
-            let gx = ox + x as i32;
-            if gx < 0 || gx >= dst.width as i32 {
-                continue;
-            }
-            dst.blend_pixel_over(gx as u32, gy as u32, col, a);
-        }
+    let gx0 = ox.max(0);
+    let gx1 = (ox + bw as i32).min(dst.width as i32);
+    let gy0 = oy.max(0);
+    let gy1 = (oy + bh as i32).min(dst.height as i32);
+    if gx1 <= gx0 || gy1 <= gy0 {
+        return;
+    }
+    let sx0 = (gx0 - ox) as usize;
+    let span = (gx1 - gx0) as usize;
+    let dw = dst.width as usize;
+
+    for gy in gy0..gy1 {
+        let sy = (gy - oy) as usize;
+        let a_slice = &alpha[sy * bw + sx0..sy * bw + sx0 + span];
+        let d_off = (gy as usize * dw + gx0 as usize) * 4;
+        fill_solid_masked_row(&mut dst.data[d_off..d_off + span * 4], col, a_slice);
     }
 }
 
@@ -561,9 +628,12 @@ fn convolve_v_alpha(
 }
 
 /// O(1)-per-pixel horizontal sliding-window box blur across all cores.
+/// Uses 24-bit fixed-point reciprocal + branchless interior span for peak throughput.
 fn box_blur_h_rgba(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, edge: EdgeMode) {
     let row_bytes = w * 4;
-    let inv = 1.0 / (2 * r + 1) as f32;
+    let win = (2 * r + 1) as u64;
+    // Fixed-point 1 / (2*r + 1) in Q24 format (exact for window sizes up to 32767)
+    let inv_fp: u64 = ((1u64 << 24) + (win / 2)) / win;
     let threads = num_threads();
     let rows_per_chunk = h.div_ceil(threads).max(16);
 
@@ -576,7 +646,12 @@ fn box_blur_h_rgba(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, edg
                     let srow = &src[(y0 + dy) * row_bytes..(y0 + dy + 1) * row_bytes];
                     let drow = &mut band[dy * row_bytes..(dy + 1) * row_bytes];
                     let first = match edge {
-                        EdgeMode::Clamp => [srow[0] as u32, srow[1] as u32, srow[2] as u32, srow[3] as u32],
+                        EdgeMode::Clamp => [
+                            srow[0] as u32,
+                            srow[1] as u32,
+                            srow[2] as u32,
+                            srow[3] as u32,
+                        ],
                         EdgeMode::Zero => [0; 4],
                     };
                     let last = match edge {
@@ -588,50 +663,100 @@ fn box_blur_h_rgba(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, edg
                         ],
                         EdgeMode::Zero => [0; 4],
                     };
-                    let mut sum = [0u32; 4];
-                    // Initial window [-r ..= r] centered at x = 0
-                    for c in 0..4 {
-                        sum[c] += first[c] * (r as u32);
-                    }
+                    let mut sum0 = first[0] * (r as u32);
+                    let mut sum1 = first[1] * (r as u32);
+                    let mut sum2 = first[2] * (r as u32);
+                    let mut sum3 = first[3] * (r as u32);
+
                     for ix in 0..=r {
-                        let px = if ix < w {
-                            [
-                                srow[ix * 4] as u32,
-                                srow[ix * 4 + 1] as u32,
-                                srow[ix * 4 + 2] as u32,
-                                srow[ix * 4 + 3] as u32,
-                            ]
+                        if ix < w {
+                            let o = ix * 4;
+                            sum0 += srow[o] as u32;
+                            sum1 += srow[o + 1] as u32;
+                            sum2 += srow[o + 2] as u32;
+                            sum3 += srow[o + 3] as u32;
                         } else {
-                            last
-                        };
-                        for c in 0..4 {
-                            sum[c] += px[c];
+                            sum0 += last[0];
+                            sum1 += last[1];
+                            sum2 += last[2];
+                            sum3 += last[3];
                         }
                     }
 
-                    for x in 0..w {
-                        let off = x * 4;
-                        drow[off] = (sum[0] as f32 * inv + 0.5).min(255.0) as u8;
-                        drow[off + 1] = (sum[1] as f32 * inv + 0.5).min(255.0) as u8;
-                        drow[off + 2] = (sum[2] as f32 * inv + 0.5).min(255.0) as u8;
-                        drow[off + 3] = (sum[3] as f32 * inv + 0.5).min(255.0) as u8;
+                    let mid_start = r.min(w);
+                    let mid_end = w.saturating_sub(r + 1).max(mid_start);
 
+                    // Left border [0 .. mid_start]
+                    for x in 0..mid_start {
+                        let off = x * 4;
+                        drow[off] = (((sum0 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 1] = (((sum1 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 2] = (((sum2 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 3] = (((sum3 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
                         let add_x = x + r + 1;
-                        let add_px = if add_x < w {
-                            let o = add_x * 4;
-                            [srow[o] as u32, srow[o + 1] as u32, srow[o + 2] as u32, srow[o + 3] as u32]
+                        if add_x < w {
+                            let ao = add_x * 4;
+                            sum0 = sum0 + srow[ao] as u32 - first[0];
+                            sum1 = sum1 + srow[ao + 1] as u32 - first[1];
+                            sum2 = sum2 + srow[ao + 2] as u32 - first[2];
+                            sum3 = sum3 + srow[ao + 3] as u32 - first[3];
                         } else {
-                            last
-                        };
-                        let rem_px = if x >= r {
-                            let o = (x - r) * 4;
-                            [srow[o] as u32, srow[o + 1] as u32, srow[o + 2] as u32, srow[o + 3] as u32]
-                        } else {
-                            first
-                        };
-                        for c in 0..4 {
-                            sum[c] = sum[c] + add_px[c] - rem_px[c];
+                            sum0 = sum0 + last[0] - first[0];
+                            sum1 = sum1 + last[1] - first[1];
+                            sum2 = sum2 + last[2] - first[2];
+                            sum3 = sum3 + last[3] - first[3];
                         }
+                    }
+
+                    // Hot interior [mid_start .. mid_end]: zero branches!
+                    for x in mid_start..mid_end {
+                        let off = x * 4;
+                        drow[off] = (((sum0 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 1] = (((sum1 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 2] = (((sum2 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 3] = (((sum3 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        let ao = (x + r + 1) * 4;
+                        let ro = (x - r) * 4;
+                        sum0 = sum0 + srow[ao] as u32 - srow[ro] as u32;
+                        sum1 = sum1 + srow[ao + 1] as u32 - srow[ro + 1] as u32;
+                        sum2 = sum2 + srow[ao + 2] as u32 - srow[ro + 2] as u32;
+                        sum3 = sum3 + srow[ao + 3] as u32 - srow[ro + 3] as u32;
+                    }
+
+                    // Right border [mid_end .. w]
+                    for x in mid_end..w {
+                        let off = x * 4;
+                        drow[off] = (((sum0 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 1] = (((sum1 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 2] = (((sum2 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        drow[off + 3] = (((sum3 as u64 * inv_fp + (1 << 23)) >> 24).min(255)) as u8;
+                        let add_x = x + r + 1;
+                        let (a0, a1, a2, a3) = if add_x < w {
+                            let ao = add_x * 4;
+                            (
+                                srow[ao] as u32,
+                                srow[ao + 1] as u32,
+                                srow[ao + 2] as u32,
+                                srow[ao + 3] as u32,
+                            )
+                        } else {
+                            (last[0], last[1], last[2], last[3])
+                        };
+                        let (r0, r1, r2, r3) = if x >= r {
+                            let ro = (x - r) * 4;
+                            (
+                                srow[ro] as u32,
+                                srow[ro + 1] as u32,
+                                srow[ro + 2] as u32,
+                                srow[ro + 3] as u32,
+                            )
+                        } else {
+                            (first[0], first[1], first[2], first[3])
+                        };
+                        sum0 = sum0 + a0 - r0;
+                        sum1 = sum1 + a1 - r1;
+                        sum2 = sum2 + a2 - r2;
+                        sum3 = sum3 + a3 - r3;
                     }
                 }
             });
@@ -639,98 +764,36 @@ fn box_blur_h_rgba(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, edg
     });
 }
 
-/// O(1)-per-pixel vertical sliding-window box blur across column strips in parallel.
-fn box_blur_v_rgba(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, edge: EdgeMode) {
-    let row_bytes = w * 4;
-    let inv = 1.0 / (2 * r + 1) as f32;
+/// Cache-blocked multi-core single-channel alpha transpose `(w x h) -> (h x w)`.
+fn transpose_alpha_parallel(src: &[u8], dst: &mut [u8], w: usize, h: usize) {
     let threads = num_threads();
+    let dst_rows_per_chunk = w.div_ceil(threads).max(16);
 
-    // Process row-wise by maintaining a running sum slice of width `w * 4`!
-    // Wait: splitting columns into independent vertical strips gives perfect cache locality + multi-core scaling.
-    if threads <= 1 || w < 64 {
-        box_blur_v_rgba_strip(src, dst, w, h, 0, w, r, inv, edge, row_bytes);
-        return;
-    }
-
-    // Parallelize by computing disjoint output column buffers and copying or splitting transpose-free:
-    // Actually vertical pass with a full-row running sum is super cache-friendly (sequential memory reads!)
-    // AND we can split into bands of columns using disjoint `Vec` strips or transpose!
-    // Wait: let's benchmark the cache-friendly row-streaming version — sequential reads across rows are
-    // often 4x faster than strided column access AND zero unsafe! Let's parallelize vertical blur across
-    // `threads` column tiles writing into temporary narrow buffers or transpose-blur-transpose!
-    // Even cleaner: transpose is tiny & cache-blocked, OR let's use row-streaming for single pass and
-    // parallel column tiles into `dst` via disjoint chunks? Rust slices are row-major, so transpose-blur-transpose
-    // with `box_blur_h_rgba` runs 100% cache-sequential AND 100% multi-core!
-    let mut trans_src = vec![0u8; w * h * 4];
-    transpose_rgba_parallel(src, &mut trans_src, w, h);
-    let mut trans_dst = vec![0u8; w * h * 4];
-    box_blur_h_rgba(&trans_src, &mut trans_dst, h, w, r, edge);
-    transpose_rgba_parallel(&trans_dst, dst, h, w);
-}
-
-#[allow(clippy::too_many_arguments)]
-fn box_blur_v_rgba_strip(
-    src: &[u8],
-    dst: &mut [u8],
-    _w: usize,
-    h: usize,
-    x0: usize,
-    x1: usize,
-    r: usize,
-    inv: f32,
-    edge: EdgeMode,
-    row_bytes: usize,
-) {
-    let span = (x1 - x0) * 4;
-    let mut sums = vec![0u32; span];
-    let byte_x0 = x0 * 4;
-
-    // Seed initial window [-r..=r]
-    for i in 0..span {
-        let first = match edge {
-            EdgeMode::Clamp => src[byte_x0 + i] as u32,
-            EdgeMode::Zero => 0,
-        };
-        sums[i] = first * (r as u32);
-    }
-    let last_row_off = (h - 1) * row_bytes + byte_x0;
-    for iy in 0..=r {
-        let off = if iy < h {
-            iy * row_bytes + byte_x0
-        } else {
-            last_row_off
-        };
-        if iy < h || edge == EdgeMode::Clamp {
-            for i in 0..span {
-                sums[i] += src[off + i] as u32;
-            }
+    std::thread::scope(|s| {
+        for (chunk_idx, band) in dst.chunks_mut(dst_rows_per_chunk * h).enumerate() {
+            let x0 = chunk_idx * dst_rows_per_chunk;
+            let band_w = band.len() / h;
+            s.spawn(move || {
+                const TILE: usize = 32;
+                let mut ty = 0;
+                while ty < h {
+                    let ty_end = (ty + TILE).min(h);
+                    let mut lx = 0;
+                    while lx < band_w {
+                        let lx_end = (lx + TILE).min(band_w);
+                        for y in ty..ty_end {
+                            let s_row = y * w;
+                            for dx in lx..lx_end {
+                                band[dx * h + y] = src[s_row + x0 + dx];
+                            }
+                        }
+                        lx = lx_end;
+                    }
+                    ty = ty_end;
+                }
+            });
         }
-    }
-
-    for y in 0..h {
-        let doff = y * row_bytes + byte_x0;
-        for i in 0..span {
-            dst[doff + i] = (sums[i] as f32 * inv + 0.5).min(255.0) as u8;
-        }
-        let add_y = y + r + 1;
-        let has_add = add_y < h || edge == EdgeMode::Clamp;
-        let add_off = if add_y < h {
-            add_y * row_bytes + byte_x0
-        } else {
-            last_row_off
-        };
-        let has_rem = y >= r || edge == EdgeMode::Clamp;
-        let rem_off = if y >= r {
-            (y - r) * row_bytes + byte_x0
-        } else {
-            byte_x0
-        };
-        for i in 0..span {
-            let a = if has_add { src[add_off + i] as u32 } else { 0 };
-            let b = if has_rem { src[rem_off + i] as u32 } else { 0 };
-            sums[i] = sums[i] + a - b;
-        }
-    }
+    });
 }
 
 /// Cache-blocked multi-core RGBA transpose `(w x h) -> (h x w)` so vertical blur runs at full L1 cache speed.

@@ -10,62 +10,71 @@ pub fn encode_png(canvas: &Canvas) -> Result<Vec<u8>> {
     if w == 0 || h == 0 {
         return Err(VernisError::Codec("Cannot encode 0-sized PNG".into()));
     }
-    let straight = canvas.to_straight_rgba8();
+    // Fast path: when completely opaque (a == 255), premultiplied == straight RGBA8!
+    let opaque = canvas.data.chunks_exact(4).all(|px| px[3] == 255);
+    let straight_buf: Option<Vec<u8>> = if opaque {
+        None
+    } else {
+        Some(canvas.to_straight_rgba8())
+    };
+    let pixels: &[u8] = straight_buf.as_deref().unwrap_or(&canvas.data);
 
-    // Check if image is completely opaque to emit 24-bit RGB (smaller files, faster write!)
-    let opaque = straight.chunks_exact(4).all(|px| px[3] == 255);
     let (color_type, bpp): (u8, usize) = if opaque { (2, 3) } else { (6, 4) };
     let stride = (w as usize) * bpp;
+    let out_row_len = stride + 1;
+    let mut raw = vec![0u8; out_row_len * (h as usize)];
 
-    let mut raw = Vec::with_capacity((stride + 1) * (h as usize));
-    let mut prev_row = vec![0u8; stride];
-    let mut cur_row = vec![0u8; stride];
-    let mut cand = vec![0u8; stride];
-    let mut best_line = vec![0u8; stride];
+    // Parallel multi-core PNG scanline conversion + adaptive Sub(1) vs Paeth(4) filtering!
+    let threads = crate::canvas::num_threads();
+    let rows_per_chunk = (h as usize).div_ceil(threads).max(16);
+    std::thread::scope(|s| {
+        for (chunk_idx, out_band) in raw.chunks_mut(rows_per_chunk * out_row_len).enumerate() {
+            let y0 = chunk_idx * rows_per_chunk;
+            let band_rows = out_band.len() / out_row_len;
+            s.spawn(move || {
+                let mut prev_row = vec![0u8; stride];
+                let mut cur_row = vec![0u8; stride];
+                let mut sub_line = vec![0u8; stride];
+                let mut paeth_line = vec![0u8; stride];
 
-    for y in 0..(h as usize) {
-        if opaque {
-            let src_off = y * (w as usize) * 4;
-            for x in 0..(w as usize) {
-                cur_row[x * 3] = straight[src_off + x * 4];
-                cur_row[x * 3 + 1] = straight[src_off + x * 4 + 1];
-                cur_row[x * 3 + 2] = straight[src_off + x * 4 + 2];
-            }
-        } else {
-            let src_off = y * stride;
-            cur_row.copy_from_slice(&straight[src_off..src_off + stride]);
+                if y0 > 0 {
+                    fill_scanline(pixels, w as usize, y0 - 1, opaque, &mut prev_row);
+                }
+
+                for dy in 0..band_rows {
+                    let y = y0 + dy;
+                    fill_scanline(pixels, w as usize, y, opaque, &mut cur_row);
+
+                    let mut score_sub = 0usize;
+                    let mut score_paeth = 0usize;
+                    for i in 0..stride {
+                        let c = cur_row[i];
+                        let a = if i >= bpp { cur_row[i - bpp] } else { 0 };
+                        let b = prev_row[i];
+                        let ul = if i >= bpp { prev_row[i - bpp] } else { 0 };
+                        let vs = c.wrapping_sub(a);
+                        let vp = c.wrapping_sub(paeth_predictor(a, b, ul));
+                        sub_line[i] = vs;
+                        paeth_line[i] = vp;
+                        score_sub += (vs as i8).unsigned_abs() as usize;
+                        score_paeth += (vp as i8).unsigned_abs() as usize;
+                    }
+
+                    let dst = &mut out_band[dy * out_row_len..(dy + 1) * out_row_len];
+                    if score_paeth < score_sub {
+                        dst[0] = 4;
+                        dst[1..].copy_from_slice(&paeth_line);
+                    } else {
+                        dst[0] = 1;
+                        dst[1..].copy_from_slice(&sub_line);
+                    }
+                    std::mem::swap(&mut prev_row, &mut cur_row);
+                }
+            });
         }
+    });
 
-        // Fast adaptive filter selection: Sub(1) vs Paeth(4) (reusing pre-allocated buffers!)
-        let mut best_filter = 1u8;
-        let mut score1 = 0usize;
-        for i in 0..stride {
-            let a = if i >= bpp { cur_row[i - bpp] } else { 0 };
-            let v = cur_row[i].wrapping_sub(a);
-            best_line[i] = v;
-            score1 += (v as i8).unsigned_abs() as usize;
-        }
-
-        let mut score4 = 0usize;
-        for i in 0..stride {
-            let a = if i >= bpp { cur_row[i - bpp] } else { 0 };
-            let b = prev_row[i];
-            let c = if i >= bpp { prev_row[i - bpp] } else { 0 };
-            let v = cur_row[i].wrapping_sub(paeth_predictor(a, b, c));
-            cand[i] = v;
-            score4 += (v as i8).unsigned_abs() as usize;
-        }
-        if score4 < score1 {
-            best_filter = 4;
-            best_line.copy_from_slice(&cand);
-        }
-
-        raw.push(best_filter);
-        raw.extend_from_slice(&best_line);
-        prev_row.copy_from_slice(&cur_row);
-    }
-
-    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 4);
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 2);
 
     let mut out = Vec::with_capacity(compressed.len() + 128);
     out.extend_from_slice(&PNG_SIG);
@@ -83,6 +92,21 @@ pub fn encode_png(canvas: &Canvas) -> Result<Vec<u8>> {
     write_chunk(&mut out, *b"IDAT", &compressed);
     write_chunk(&mut out, *b"IEND", &[]);
     Ok(out)
+}
+
+#[inline]
+fn fill_scanline(pixels: &[u8], w: usize, y: usize, opaque: bool, out: &mut [u8]) {
+    let src_off = y * w * 4;
+    if opaque {
+        let s = &pixels[src_off..src_off + w * 4];
+        for (dst_px, src_px) in out.chunks_exact_mut(3).zip(s.chunks_exact(4)) {
+            dst_px[0] = src_px[0];
+            dst_px[1] = src_px[1];
+            dst_px[2] = src_px[2];
+        }
+    } else {
+        out.copy_from_slice(&pixels[src_off..src_off + w * 4]);
+    }
 }
 
 /// Decodes a PNG byte stream (RGBA, RGB, Gray, GrayAlpha, Indexed, 8/16-bit, Adam7) into a premultiplied `Canvas`.

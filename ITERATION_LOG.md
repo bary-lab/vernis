@@ -131,3 +131,10 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v2.2.0 — Bilingual Documentation, DSL Reference & Final Two-Tier Production Release
 - Authored full bilingual documentation (`README.md` & `README_CN.md`) featuring the 7-poster visual gallery, same-machine benchmark summaries, MCP client configuration, and architecture map, plus complete `.vrn` grammar reference (`DSL_REFERENCE.md`).
 - Rebuilt final `v2.2.0` `release-lite` (pure CPU SIMD) and `release-full` (`--features gpu`, Metal `wgpu`) single binaries and re-verified all CPU tests, GPU parity tests, integration regression gates, and strict `-D warnings` Clippy passes.
+
+## v2.3.0 — Deep NEON SIMD Expansion, 2-Transpose Kovesi Blur, Tight-ROI Clip & Parallel PNG
+- Expanded `src/simd.rs` with full `aarch64` NEON kernels for translucent SourceOver (`opacity < 255`), exact premultiplied `Screen`, `PlusLighter`, `fill_solid_masked_row`, `lerp_masked_row`, and `apply_mask_row`.
+- Refactored `src/filter.rs` Kovesi Gaussian blur to `H1->H2->H3 -> Transpose -> V1->V2->V3 -> Transpose` (cutting full-canvas transposes 6→2 and heap allocations 6→1), added parallel cache-blocked alpha transpose for drop/inner shadows, and switched horizontal box blur to branchless Q24 fixed-point sliding windows.
+- Eliminated unused `AlphaMask` rasterization on pure layout `frame` nodes in `src/scene.rs`, added zero-edge fast path `AlphaMask::from_axis_aligned_rect`, parallelized large `paint_mask` fills, and replaced full-canvas `clip_children` cloning with tight-ROI sub-canvas cropping.
+- Parallelized PNG scanline filtering across all cores and eliminated redundant premul→straight buffer copy on opaque canvases.
+- Measured gains (`release-lite` 1.02 MB): 1200×630 OG PNG `226→107 ms` (**2.1×**), App Store long PNG `708→262 ms` (**2.7×**), 4K Keynote JPG `1039→440 ms` (**2.4×**), 50-poster batch **1.13 s JPG (`44.1 img/s`) / 1.37 s PNG (`36.4 img/s`)**.

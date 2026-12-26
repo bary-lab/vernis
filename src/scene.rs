@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use crate::blend::{apply_alpha_mask, apply_canvas_mask, composite_canvas, BlendMode};
-use crate::canvas::Canvas;
+use crate::canvas::{num_threads, Canvas};
 use crate::codec::load_image;
 use crate::color::Color;
 use crate::error::Result;
@@ -15,6 +15,7 @@ use crate::font::FontRegistry;
 use crate::grading::{apply_color_grade, ColorGrade};
 use crate::layout::{compute_layout, LayoutBox, LayoutStyle};
 use crate::paint::{ImageFit, Paint, PaintSampler};
+use crate::simd::{fill_solid_masked_row, lerp_masked_row};
 use crate::text::{render_text_layout, TextStyle};
 use crate::transform::Transform2D;
 use crate::vector::{AlphaMask, FillRule, LineCap, LineJoin, Path as VPath, StrokeStyle};
@@ -322,6 +323,7 @@ pub fn render_scene(scene: &Scene, fonts: &FontRegistry) -> Result<RenderOutput>
         &mut canvas,
         &ctx,
         "",
+        (0.0, 0.0),
         &mut nodes,
     )?;
 
@@ -341,13 +343,14 @@ fn render_layer(
     dst: &mut Canvas,
     ctx: &RenderContext<'_>,
     parent_id: &str,
+    record_off: (f32, f32),
     nodes: &mut Vec<ComputedNode>,
 ) -> Result<()> {
     if !layer.visible || layer.opacity <= 1e-4 {
         return Ok(());
     }
 
-    record_node(layer, lbox, parent_id, nodes);
+    record_node(layer, lbox, parent_id, record_off, nodes);
 
     let needs_group_transform = !layer.transform.is_identity() && !layer.children.is_empty();
     let needs_isolated = layer.blend_mode != BlendMode::Normal
@@ -381,7 +384,15 @@ fn render_layer(
             let mut shifted_box = lbox.clone();
             shifted_box.x -= x0 as f32;
             shifted_box.y -= y0 as f32;
-            render_layer_contents(layer, &shifted_box, &mut roi, ctx, nodes, false)?;
+            render_layer_contents(
+                layer,
+                &shifted_box,
+                &mut roi,
+                ctx,
+                (record_off.0 + x0 as f32, record_off.1 + y0 as f32),
+                nodes,
+                false,
+            )?;
             if layer.blur > 0.1 {
                 gaussian_blur_canvas(&mut roi, layer.blur * 0.5, EdgeMode::Zero);
             }
@@ -404,11 +415,11 @@ fn render_layer(
             // Render layer + children un-transformed into `isolated`, then warp the whole group together!
             let mut local_layer = layer.clone();
             local_layer.transform = LayerTransform::identity();
-            render_layer_contents(&local_layer, lbox, &mut isolated, ctx, nodes, false)?;
+            render_layer_contents(&local_layer, lbox, &mut isolated, ctx, record_off, nodes, false)?;
             let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
             isolated = warp_canvas_affine(&isolated, &mat);
         } else {
-            render_layer_contents(layer, lbox, &mut isolated, ctx, nodes, false)?;
+            render_layer_contents(layer, lbox, &mut isolated, ctx, record_off, nodes, false)?;
         }
 
         // Apply child mask if present
@@ -424,6 +435,7 @@ fn render_layer(
                 &lbox.children[mask_idx],
                 &mut mask_canvas,
                 ctx,
+                record_off,
                 nodes,
                 false,
             )?;
@@ -444,7 +456,7 @@ fn render_layer(
         return Ok(());
     }
 
-    render_layer_contents(layer, lbox, dst, ctx, nodes, true)
+    render_layer_contents(layer, lbox, dst, ctx, record_off, nodes, true)
 }
 
 fn render_layer_contents(
@@ -452,14 +464,48 @@ fn render_layer_contents(
     lbox: &LayoutBox,
     dst: &mut Canvas,
     ctx: &RenderContext<'_>,
+    record_off: (f32, f32),
     nodes: &mut Vec<ComputedNode>,
     allow_backdrop_blur: bool,
 ) -> Result<()> {
     let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
-    let shape = build_layer_path(layer, lbox);
-    let shape_mask: Option<AlphaMask> = shape
-        .as_ref()
-        .map(|(p, rule)| p.rasterize_mask(dst.width, dst.height, *rule, &mat));
+    let has_visible_children = layer.children.iter().any(|c| c.visible && !c.is_mask);
+    let has_stroke = layer.stroke.as_ref().is_some_and(|s| s.width > 0.05);
+    let needs_shape_mask = !layer.fills.is_empty()
+        || matches!(layer.kind, LayerKind::Image { .. })
+        || !layer.shadows.is_empty()
+        || (allow_backdrop_blur && layer.backdrop_blur.is_some())
+        || (layer.clip_children && has_visible_children)
+        || (has_stroke
+            && layer
+                .stroke
+                .as_ref()
+                .is_some_and(|s| s.align != StrokeAlign::Center));
+
+    let shape = if needs_shape_mask || has_stroke {
+        build_layer_path(layer, lbox)
+    } else {
+        None
+    };
+
+    let shape_mask: Option<AlphaMask> = if needs_shape_mask {
+        let is_plain_rect = matches!(
+            layer.kind,
+            LayerKind::Frame | LayerKind::Image { .. } | LayerKind::Text { .. }
+        ) && layer.corner_radii.iter().all(|&r| r <= 1e-3)
+            && mat.is_identity();
+        if is_plain_rect {
+            Some(AlphaMask::from_axis_aligned_rect(
+                lbox.x, lbox.y, lbox.w, lbox.h, dst.width, dst.height,
+            ))
+        } else {
+            shape
+                .as_ref()
+                .map(|(p, rule)| p.rasterize_mask(dst.width, dst.height, *rule, &mat))
+        }
+    } else {
+        None
+    };
 
     // 1. Outer drop shadows (behind fill & backdrop blur)
     if let Some(mask) = &shape_mask {
@@ -536,49 +582,47 @@ fn render_layer_contents(
         if layer.clip_children
             && let Some(mask) = &shape_mask
         {
-            // Seed sub-canvas with a snapshot of `dst` inside the clipped region so nested
-            // frosted-glass children blur the actual background accurately, then write back strictly through `mask`!
-            let mut sub = dst.clone();
-            for idx in order {
-                render_layer(
-                    &layer.children[idx],
-                    &lbox.children[idx],
-                    &mut sub,
-                    ctx,
-                    &layer.id,
-                    nodes,
-                )?;
-            }
-            // Write `sub` into `dst` modulated by `mask` coverage (replaces dst pixels inside shape without double-blending)
-            let dw = dst.width as usize;
-            for ly in 0..mask.height as usize {
-                let gy = mask.y + ly as i32;
-                if gy < 0 || gy >= dst.height as i32 {
-                    continue;
+            // Tight-ROI clipped sub-canvas: crops only the clipped shape's bounding box from `dst`
+            // (avoiding cloning the entire poster canvas!), preserving nested backdrop blur accuracy!
+            let x0 = mask.x.max(0);
+            let y0 = mask.y.max(0);
+            let x1 = (mask.x + mask.width as i32).min(dst.width as i32);
+            let y1 = (mask.y + mask.height as i32).min(dst.height as i32);
+            if x1 > x0 && y1 > y0 {
+                let rw = (x1 - x0) as u32;
+                let rh = (y1 - y0) as u32;
+                let mut sub = dst.crop(x0, y0, rw, rh);
+                let child_rec_off = (record_off.0 + x0 as f32, record_off.1 + y0 as f32);
+                for idx in order {
+                    let mut child_box = lbox.children[idx].clone();
+                    shift_layout_box(&mut child_box, -(x0 as f32), -(y0 as f32));
+                    render_layer(
+                        &layer.children[idx],
+                        &child_box,
+                        &mut sub,
+                        ctx,
+                        &layer.id,
+                        child_rec_off,
+                        nodes,
+                    )?;
                 }
-                let m_row = ly * mask.width as usize;
-                for lx in 0..mask.width as usize {
-                    let cov = mask.data[m_row + lx];
-                    if cov == 0 {
-                        continue;
-                    }
-                    let gx = mask.x + lx as i32;
-                    if gx < 0 || gx >= dst.width as i32 {
-                        continue;
-                    }
-                    let off = (gy as usize * dw + gx as usize) * 4;
-                    if cov == 255 {
-                        dst.data[off..off + 4].copy_from_slice(&sub.data[off..off + 4]);
-                    } else {
-                        let c = cov as u32;
-                        let inv = 255 - c;
-                        for ch in 0..4 {
-                            dst.data[off + ch] = ((sub.data[off + ch] as u32 * c
-                                + dst.data[off + ch] as u32 * inv
-                                + 127)
-                                / 255) as u8;
-                        }
-                    }
+                // Blit `sub` back into `dst` modulated by `mask` via NEON SIMD!
+                let dw = dst.width as usize;
+                let sw = sub.width as usize;
+                let mw = mask.width as usize;
+                let lx0 = (x0 - mask.x) as usize;
+                let span = (x1 - x0) as usize;
+                for gy in y0..y1 {
+                    let ly = (gy - mask.y) as usize;
+                    let sy = (gy - y0) as usize;
+                    let m_slice = &mask.data[ly * mw + lx0..ly * mw + lx0 + span];
+                    let s_off = sy * sw * 4;
+                    let d_off = (gy as usize * dw + x0 as usize) * 4;
+                    lerp_masked_row(
+                        &mut dst.data[d_off..d_off + span * 4],
+                        &sub.data[s_off..s_off + span * 4],
+                        m_slice,
+                    );
                 }
             }
         } else {
@@ -589,6 +633,7 @@ fn render_layer_contents(
                     dst,
                     ctx,
                     &layer.id,
+                    record_off,
                     nodes,
                 )?;
             }
@@ -657,23 +702,140 @@ fn render_layer_contents(
     Ok(())
 }
 
+fn shift_layout_box(b: &mut LayoutBox, dx: f32, dy: f32) {
+    b.x += dx;
+    b.y += dy;
+    for child in &mut b.children {
+        shift_layout_box(child, dx, dy);
+    }
+}
+
 fn paint_mask(dst: &mut Canvas, mask: &AlphaMask, paint: &Paint, lbox: &LayoutBox) {
     if mask.width == 0 || mask.height == 0 || matches!(paint, Paint::None) {
         return;
     }
-    let sampler = PaintSampler::new(paint, lbox.x, lbox.y, lbox.w, lbox.h, 1.0);
+    let gx0 = mask.x.max(0);
+    let gy0 = mask.y.max(0);
+    let gx1 = (mask.x + mask.width as i32).min(dst.width as i32);
+    let gy1 = (mask.y + mask.height as i32).min(dst.height as i32);
+    if gx1 <= gx0 || gy1 <= gy0 {
+        return;
+    }
+    let lx0 = (gx0 - mask.x) as usize;
+    let span = (gx1 - gx0) as usize;
+    let rows = (gy1 - gy0) as usize;
     let mw = mask.width as usize;
-    for ly in 0..mask.height as usize {
-        let gy = (mask.y + ly as i32) as u32;
-        let row = ly * mw;
-        for lx in 0..mw {
-            let cov = mask.data[row + lx];
-            if cov > 0 {
-                let gx = (mask.x + lx as i32) as u32;
-                dst.blend_pixel_over(gx, gy, sampler.sample(gx, gy), cov);
+    let dw = dst.width as usize;
+
+    // Ultra-fast NEON SIMD path for solid paints (multi-core for large shapes)
+    if let Paint::Solid(c) = paint {
+        let col = c.to_premul_rgba8().to_bytes();
+        if col[3] == 0 {
+            return;
+        }
+        let threads = num_threads();
+        if threads > 1 && rows * span >= 32_768 && rows >= 32 {
+            let slice_start = (gy0 as usize) * dw * 4;
+            let slice_end = (gy1 as usize) * dw * 4;
+            let dst_slice = &mut dst.data[slice_start..slice_end];
+            let rows_per_chunk = rows.div_ceil(threads);
+            let mask_data = &mask.data;
+            let mask_y = mask.y;
+            std::thread::scope(|s| {
+                for (chunk_idx, band) in dst_slice.chunks_mut(rows_per_chunk * dw * 4).enumerate() {
+                    let y_start = gy0 + (chunk_idx * rows_per_chunk) as i32;
+                    let band_rows = band.len() / (dw * 4);
+                    s.spawn(move || {
+                        for dy in 0..band_rows {
+                            let gy = y_start + dy as i32;
+                            let ly = (gy - mask_y) as usize;
+                            let m_slice = &mask_data[ly * mw + lx0..ly * mw + lx0 + span];
+                            let d_off = dy * dw * 4 + (gx0 as usize) * 4;
+                            fill_solid_masked_row(&mut band[d_off..d_off + span * 4], col, m_slice);
+                        }
+                    });
+                }
+            });
+        } else {
+            for gy in gy0..gy1 {
+                let ly = (gy - mask.y) as usize;
+                let m_slice = &mask.data[ly * mw + lx0..ly * mw + lx0 + span];
+                let d_off = (gy as usize * dw + gx0 as usize) * 4;
+                fill_solid_masked_row(&mut dst.data[d_off..d_off + span * 4], col, m_slice);
+            }
+        }
+        return;
+    }
+
+    let sampler = PaintSampler::new(paint, lbox.x, lbox.y, lbox.w, lbox.h, 1.0);
+    let threads = num_threads();
+    if threads > 1 && rows * span >= 24_576 && rows >= 32 {
+        let slice_start = (gy0 as usize) * dw * 4;
+        let slice_end = (gy1 as usize) * dw * 4;
+        let dst_slice = &mut dst.data[slice_start..slice_end];
+        let rows_per_chunk = rows.div_ceil(threads);
+        let mask_data = &mask.data;
+        let mask_y = mask.y;
+        let sampler_ref = &sampler;
+        std::thread::scope(|s| {
+            for (chunk_idx, band) in dst_slice.chunks_mut(rows_per_chunk * dw * 4).enumerate() {
+                let y_start = gy0 + (chunk_idx * rows_per_chunk) as i32;
+                let band_rows = band.len() / (dw * 4);
+                s.spawn(move || {
+                    for dy in 0..band_rows {
+                        let gy = (y_start + dy as i32) as u32;
+                        let ly = (gy as i32 - mask_y) as usize;
+                        let m_row = ly * mw + lx0;
+                        let d_row = dy * dw * 4 + (gx0 as usize) * 4;
+                        for dx in 0..span {
+                            let cov = mask_data[m_row + dx];
+                            if cov > 0 {
+                                let gx = gx0 as u32 + dx as u32;
+                                let src = sampler_ref.sample(gx, gy);
+                                blend_pixel_into_slice(&mut band[d_row + dx * 4..d_row + dx * 4 + 4], src, cov);
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    } else {
+        for gy in gy0..gy1 {
+            let ly = (gy - mask.y) as usize;
+            let row = ly * mw + lx0;
+            for dx in 0..span {
+                let cov = mask.data[row + dx];
+                if cov > 0 {
+                    let gx = (gx0 + dx as i32) as u32;
+                    dst.blend_pixel_over(gx, gy as u32, sampler.sample(gx, gy as u32), cov);
+                }
             }
         }
     }
+}
+
+#[inline]
+fn blend_pixel_into_slice(dst: &mut [u8], src: crate::color::PremulRgba8, coverage: u8) {
+    if coverage == 0 || src.a == 0 {
+        return;
+    }
+    let cov = coverage as u32;
+    let sr = (src.r as u32 * cov + 127) / 255;
+    let sg = (src.g as u32 * cov + 127) / 255;
+    let sb = (src.b as u32 * cov + 127) / 255;
+    let sa = (src.a as u32 * cov + 127) / 255;
+    if sa == 255 {
+        dst[0] = sr as u8;
+        dst[1] = sg as u8;
+        dst[2] = sb as u8;
+        dst[3] = 255;
+        return;
+    }
+    let inv = 255 - sa;
+    dst[0] = (sr + (dst[0] as u32 * inv + 127) / 255).min(255) as u8;
+    dst[1] = (sg + (dst[1] as u32 * inv + 127) / 255).min(255) as u8;
+    dst[2] = (sb + (dst[2] as u32 * inv + 127) / 255).min(255) as u8;
+    dst[3] = (sa + (dst[3] as u32 * inv + 127) / 255).min(255) as u8;
 }
 
 pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillRule)> {
@@ -749,7 +911,13 @@ fn has_mask_child(layer: &Layer) -> bool {
     layer.children.iter().any(|c| c.visible && c.is_mask)
 }
 
-fn record_node(layer: &Layer, lbox: &LayoutBox, parent_id: &str, nodes: &mut Vec<ComputedNode>) {
+fn record_node(
+    layer: &Layer,
+    lbox: &LayoutBox,
+    parent_id: &str,
+    record_off: (f32, f32),
+    nodes: &mut Vec<ComputedNode>,
+) {
     let kind_tag = match &layer.kind {
         LayerKind::Frame => "frame",
         LayerKind::Circle => "circle",
@@ -787,7 +955,12 @@ fn record_node(layer: &Layer, lbox: &LayoutBox, parent_id: &str, nodes: &mut Vec
         parent_id: parent_id.to_string(),
         kind_tag,
         role: layer.role.clone(),
-        rect: [lbox.x, lbox.y, lbox.w, lbox.h],
+        rect: [
+            lbox.x + record_off.0,
+            lbox.y + record_off.1,
+            lbox.w,
+            lbox.h,
+        ],
         text_content,
         text_color,
         font_size,

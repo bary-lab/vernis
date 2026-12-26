@@ -1,6 +1,6 @@
 use crate::canvas::{num_threads, Canvas};
 use crate::error::{Result, VernisError};
-use crate::simd::composite_row_source_over;
+use crate::simd::{composite_row_plus_lighter, composite_row_screen, composite_row_source_over};
 use crate::vector::AlphaMask;
 
 /// 24 Porter-Duff, separable Photoshop, and non-separable HSL blend modes.
@@ -272,7 +272,14 @@ pub fn composite_canvas(
     let src_w = src.width as usize;
     let rows = (y1 - y0) as usize;
     let cols = (x1 - x0) as usize;
-    let fast_normal = mode == BlendMode::Normal && clip.is_none();
+    let fast_row_mode = if clip.is_none() {
+        match mode {
+            BlendMode::Normal | BlendMode::Screen | BlendMode::PlusLighter => Some(mode),
+            _ => None,
+        }
+    } else {
+        None
+    };
 
     let threads = num_threads();
     if threads <= 1 || rows < 48 {
@@ -290,7 +297,7 @@ pub fn composite_canvas(
             op,
             op8,
             mode,
-            fast_normal,
+            fast_row_mode,
             clip,
         );
         return;
@@ -318,10 +325,13 @@ pub fn composite_canvas(
                     let byte_len = cols * 4;
                     let d_span = &mut band[d_row_off..d_row_off + byte_len];
                     let s_span = &src_data[s_row_off..s_row_off + byte_len];
-                    if fast_normal {
-                        composite_row_source_over(d_span, s_span, op8);
-                    } else {
-                        composite_row_general(d_span, s_span, x0, gy, op, mode, clip);
+                    match fast_row_mode {
+                        Some(BlendMode::Normal) => composite_row_source_over(d_span, s_span, op8),
+                        Some(BlendMode::Screen) => composite_row_screen(d_span, s_span, op8),
+                        Some(BlendMode::PlusLighter) => {
+                            composite_row_plus_lighter(d_span, s_span, op8)
+                        }
+                        _ => composite_row_general(d_span, s_span, x0, gy, op, mode, clip),
                     }
                 }
             });
@@ -344,7 +354,7 @@ fn composite_band(
     op: f32,
     op8: u8,
     mode: BlendMode,
-    fast_normal: bool,
+    fast_row_mode: Option<BlendMode>,
     clip: Option<&AlphaMask>,
 ) {
     let byte_len = cols * 4;
@@ -355,10 +365,11 @@ fn composite_band(
         let s_off = sy * src_w * 4 + sx0 * 4;
         let d_span = &mut dst_data[d_off..d_off + byte_len];
         let s_span = &src_data[s_off..s_off + byte_len];
-        if fast_normal {
-            composite_row_source_over(d_span, s_span, op8);
-        } else {
-            composite_row_general(d_span, s_span, x0, gy, op, mode, clip);
+        match fast_row_mode {
+            Some(BlendMode::Normal) => composite_row_source_over(d_span, s_span, op8),
+            Some(BlendMode::Screen) => composite_row_screen(d_span, s_span, op8),
+            Some(BlendMode::PlusLighter) => composite_row_plus_lighter(d_span, s_span, op8),
+            _ => composite_row_general(d_span, s_span, x0, gy, op, mode, clip),
         }
     }
 }
