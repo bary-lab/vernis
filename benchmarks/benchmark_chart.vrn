@@ -1,0 +1,304 @@
+// Vernis Same-Machine Benchmark Infographic (1600x1040)
+// Rendered directly by Vernis itself from real measured hardware data (Apple M5, 10-core, macOS)
+
+$cyan    = "#38BDF8";
+$emerald = "#34D399";
+$violet  = "#A78BFA";
+$amber   = "#F59E0B";
+$rose    = "#FB7185";
+
+@style chart_card {
+  radius: 24;
+  smooth: 0.6;
+  padding: 28 32;
+  fill: linear(150deg, rgba(255,255,255,0.095), rgba(10,14,26,0.62));
+  stroke: 1.2 inside linear(145deg, rgba(255,255,255,0.34), rgba(255,255,255,0.05));
+  backdrop-blur: 24 saturate(1.4);
+  shadow: 0 22 50 rgba(0,0,0,0.48);
+  display: flex-col;
+  gap: 16;
+}
+
+canvas 1600x1040 {
+  bg: mesh(#050712,
+    (0.15 0.14 0.55 rgba(56,189,248,0.24)),
+    (0.85 0.22 0.55 rgba(139,92,246,0.28)),
+    (0.50 0.88 0.55 rgba(16,185,129,0.20))
+  );
+
+  |> grade {
+    contrast: 0.04;
+    vignette: 0.34 0.68 0.45 #020308;
+    grain: 0.018 1.0 mono;
+  }
+
+  frame#dots {
+    position: absolute; x: 0; y: 0; w: 1600; h: 1040;
+    fill: dot-grid(rgba(255,255,255,0.055) 32 1.0);
+    role: "decor";
+  }
+
+  // Header
+  frame#hdr {
+    position: absolute; x: 56; y: 44; w: 1488;
+    display: flex-row; justify: space-between; align: end;
+
+    frame#hdr_l {
+      display: flex-col; gap: 8;
+      text#kicker "SAME-MACHINE REAL HARDWARE BENCHMARK  ·  APPLE M5 (10-CORE) · 24 GB RAM · macOS" {
+        font: "mono" 13.5 700; tracking: 1.8; fill: #7DD3FC;
+      }
+      text#title "Vernis vs ImageMagick 7 vs Headless Chrome" {
+        font: "display" 48 800; tracking: -1.2;
+        fill: linear(95deg, #FFFFFF 0%, #E0F2FE 55%, #38BDF8 100%);
+        role: "headline";
+      }
+    }
+
+    frame#hdr_pill {
+      radius: 999; padding: 10 20;
+      fill: rgba(16,185,129,0.16);
+      stroke: 1.2 inside rgba(52,211,153,0.48);
+      text#hp_t "50× BATCH: 1.93s PNG / 1.44s JPG  ·  22.7 MB RSS" {
+        font: "mono" 13.5 700; fill: #6EE7B7;
+      }
+    }
+  }
+
+  // 2x2 Benchmark Chart Grid
+  frame#grid {
+    position: absolute; x: 56; y: 158; w: 1488; h: 790;
+    display: grid;
+    cols: 1fr 1fr;
+    rows: 382 382;
+    gap: 26;
+
+    // CHART 1: 50-Image Batch Throughput (images/sec, higher is better!)
+    frame#c1 use(chart_card) {
+      frame#c1_h {
+        display: flex-row; justify: space-between; align: center; w: 667;
+        text#c1_t "50-Poster Batch Throughput (1200×630)" { font: "display" 20 700; fill: #FFFFFF; }
+        text#c1_u "HIGHER IS BETTER · IMG/S" { font: "mono" 11.5 700; tracking: 1.2; fill: $emerald; }
+      }
+
+      // Row 1: Vernis Lite JPG (34.6 img/s -> 100% bar)
+      frame#b11 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b11_t { display: flex-row; justify: space-between; w: 667;
+          text#b11_l "Vernis Lite (JPEG, 10-core)" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b11_v "34.6 img/s  (1.44s)" { font: "mono" 14.5 700; fill: #34D399; }
+        }
+        frame#b11_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b11_f { w: 667; h: 20; radius: 10; fill: linear(90deg, #10B981, #34D399); }
+        }
+      }
+
+      // Row 2: Vernis Lite PNG (25.9 img/s -> 75% bar)
+      frame#b12 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b12_t { display: flex-row; justify: space-between; w: 667;
+          text#b12_l "Vernis Lite (PNG, 10-core)" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b12_v "25.9 img/s  (1.93s)" { font: "mono" 14.5 700; fill: #38BDF8; }
+        }
+        frame#b12_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b12_f { w: 500; h: 20; radius: 10; fill: linear(90deg, #0284C7, #38BDF8); }
+        }
+      }
+
+      // Row 3: Headless Chrome (2.37 img/s -> 7% bar)
+      frame#b13 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b13_t { display: flex-row; justify: space-between; w: 667;
+          text#b13_l "Headless Chrome (PNG, 5 procs)" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b13_v "2.37 img/s  (21.1s · 10.9× slower)" { font: "mono" 14 600; fill: #FBBF24; }
+        }
+        frame#b13_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b13_f { w: 46; h: 20; radius: 10; fill: #F59E0B; }
+        }
+      }
+
+      // Row 4: ImageMagick 7 (1.5 img/s -> 4.5% bar)
+      frame#b14 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b14_t { display: flex-row; justify: space-between; w: 667;
+          text#b14_l "ImageMagick 7 (PNG, 10 procs)" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b14_v "1.50 img/s  (32.4s · 16.8× slower)" { font: "mono" 14 600; fill: #FDA4AF; }
+        }
+        frame#b14_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b14_f { w: 30; h: 20; radius: 10; fill: #F43F5E; }
+        }
+      }
+    }
+
+    // CHART 2: Single 1200x630 Poster Latency (ms, lower is better!)
+    frame#c2 use(chart_card) {
+      frame#c2_h {
+        display: flex-row; justify: space-between; align: center; w: 667;
+        text#c2_t "Single Poster Latency (1200×630)" { font: "display" 20 700; fill: #FFFFFF; }
+        text#c2_u "LOWER IS BETTER · MS" { font: "mono" 11.5 700; tracking: 1.2; fill: $cyan; }
+      }
+
+      frame#b21 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b21_t { display: flex-row; justify: space-between; w: 667;
+          text#b21_l "Vernis Lite (JPEG)" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b21_v "145.0 ms  (26.3× faster than IM)" { font: "mono" 14 700; fill: #34D399; }
+        }
+        frame#b21_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b21_f { w: 26; h: 20; radius: 10; fill: linear(90deg, #10B981, #34D399); }
+        }
+      }
+
+      frame#b22 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b22_t { display: flex-row; justify: space-between; w: 667;
+          text#b22_l "Vernis Lite (PNG)" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b22_v "209.9 ms  (3.4× faster than Chrome)" { font: "mono" 14 700; fill: #38BDF8; }
+        }
+        frame#b22_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b22_f { w: 38; h: 20; radius: 10; fill: linear(90deg, #0284C7, #38BDF8); }
+        }
+      }
+
+      frame#b23 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b23_t { display: flex-row; justify: space-between; w: 667;
+          text#b23_l "Headless Chrome (PNG)" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b23_v "719.2 ms" { font: "mono" 14 600; fill: #FBBF24; }
+        }
+        frame#b23_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b23_f { w: 126; h: 20; radius: 10; fill: #F59E0B; }
+        }
+      }
+
+      frame#b24 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b24_t { display: flex-row; justify: space-between; w: 667;
+          text#b24_l "ImageMagick 7 (PNG)" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b24_v "3,814.9 ms  (18.2× slower)" { font: "mono" 14 600; fill: #FDA4AF; }
+        }
+        frame#b24_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b24_f { w: 667; h: 20; radius: 10; fill: linear(90deg, #E11D48, #FB7185); }
+        }
+      }
+    }
+
+    // CHART 3: Peak Memory (RSS) & Cold Start
+    frame#c3 use(chart_card) {
+      frame#c3_h {
+        display: flex-row; justify: space-between; align: center; w: 667;
+        text#c3_t "Peak Memory RSS (Single 1200×630)" { font: "display" 20 700; fill: #FFFFFF; }
+        text#c3_u "LOWER IS BETTER · MB RSS" { font: "mono" 11.5 700; tracking: 1.2; fill: $violet; }
+      }
+
+      frame#b31 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b31_t { display: flex-row; justify: space-between; w: 667;
+          text#b31_l "Vernis Lite (mmap fonts + NEON)" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b31_v "22.7 MB  (Cold start: 2.23 ms)" { font: "mono" 14 700; fill: #34D399; }
+        }
+        frame#b31_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b31_f { w: 73; h: 20; radius: 10; fill: linear(90deg, #10B981, #34D399); }
+        }
+      }
+
+      frame#b32 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b32_t { display: flex-row; justify: space-between; w: 667;
+          text#b32_l "Vernis Full GPU (wgpu Metal)" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b32_v "38.6 MB  (Binary: 1.96 MB)" { font: "mono" 14 700; fill: #38BDF8; }
+        }
+        frame#b32_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b32_f { w: 124; h: 20; radius: 10; fill: linear(90deg, #0284C7, #38BDF8); }
+        }
+      }
+
+      frame#b33 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b33_t { display: flex-row; justify: space-between; w: 667;
+          text#b33_l "ImageMagick 7 (Q16-HDRI)" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b33_v "91.8 MB  (4.0× higher · 30 MB pkg)" { font: "mono" 14 600; fill: #FBBF24; }
+        }
+        frame#b33_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b33_f { w: 295; h: 20; radius: 10; fill: #F59E0B; }
+        }
+      }
+
+      frame#b34 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b34_t { display: flex-row; justify: space-between; w: 667;
+          text#b34_l "Headless Chrome (Main + Renderer)" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b34_v "207.5 MB  (9.1× higher · 1.5 GB app)" { font: "mono" 14 600; fill: #FDA4AF; }
+        }
+        frame#b34_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b34_f { w: 667; h: 20; radius: 10; fill: linear(90deg, #E11D48, #FB7185); }
+        }
+      }
+    }
+
+    // CHART 4: 4K & 8K UHD Warm GPU vs CPU Acceleration (Apple M5 Metal wgpu)
+    frame#c4 use(chart_card) {
+      frame#c4_h {
+        display: flex-row; justify: space-between; align: center; w: 667;
+        text#c4_t "4K & 8K Blur + 3D LUT + Mesh (CPU vs GPU)" { font: "display" 20 700; fill: #FFFFFF; }
+        text#c4_u "APPLE M5 METAL · MS" { font: "mono" 11.5 700; tracking: 1.2; fill: #C4B5FD; }
+      }
+
+      frame#b41 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b41_t { display: flex-row; justify: space-between; w: 667;
+          text#b41_l "4K UHD (8.3M px) · Metal GPU" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b41_v "86.9 ms  (2.56× speedup)" { font: "mono" 14 700; fill: #34D399; }
+        }
+        frame#b41_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b41_f { w: 64; h: 20; radius: 10; fill: linear(90deg, #10B981, #34D399); }
+        }
+      }
+
+      frame#b42 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b42_t { display: flex-row; justify: space-between; w: 667;
+          text#b42_l "4K UHD (8.3M px) · 10-Core CPU" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b42_v "222.1 ms" { font: "mono" 14 600; fill: #7DD3FC; }
+        }
+        frame#b42_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b42_f { w: 163; h: 20; radius: 10; fill: #38BDF8; }
+        }
+      }
+
+      frame#b43 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b43_t { display: flex-row; justify: space-between; w: 667;
+          text#b43_l "8K UHD (33.2M px) · Metal GPU" { font: "sans" 15.5 600; fill: #FFFFFF; }
+          text#b43_v "289.7 ms  (3.14× speedup)" { font: "mono" 14 700; fill: #C4B5FD; }
+        }
+        frame#b43_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b43_f { w: 213; h: 20; radius: 10; fill: linear(90deg, #8B5CF6, #C4B5FD); }
+        }
+      }
+
+      frame#b44 {
+        display: flex-col; gap: 6; w: 667;
+        frame#b44_t { display: flex-row; justify: space-between; w: 667;
+          text#b44_l "8K UHD (33.2M px) · 10-Core CPU" { font: "sans" 15.5 500; fill: #CBD5E1; }
+          text#b44_v "908.4 ms" { font: "mono" 14 600; fill: #94A3B8; }
+        }
+        frame#b44_tr { w: 667; h: 20; radius: 10; fill: rgba(255,255,255,0.06);
+          frame#b44_f { w: 667; h: 20; radius: 10; fill: #64748B; }
+        }
+      }
+    }
+  }
+
+  // Footer
+  frame#ftr {
+    position: absolute; x: 56; y: 982; w: 1488;
+    display: flex-row; justify: space-between; align: center;
+    text#fl "VERNIS BENCHMARK v2.0  ·  benchmarks/run_benchmarks.py" {
+      font: "mono" 12.5 500; fill: #94A3B8;
+    }
+    text#fr "Footprint: Vernis Lite 1.00 MB | Full GPU 1.96 MB | ImageMagick 30 MB | Chrome 1.5 GB" {
+      font: "mono" 12.5 600; fill: #CBD5E1;
+    }
+  }
+}

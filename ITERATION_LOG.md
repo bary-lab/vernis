@@ -115,3 +115,12 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 
 ## v1.9.1 — Zero-Copy OS `mmap` Font Loading & Single-Flight Font Cache
 - Replaced eager heap `std::fs::read` for large font collections (`PingFang.ttc` 72 MB) with zero-dependency RAII read-only Unix `mmap` (`FontData::Mapped`) and single-flight cache locking, slashing single-poster & 50-batch peak RSS and eliminating cold-start disk-copy overhead.
+
+## v2.0.0 — Full Same-Machine Benchmark Report & Self-Rendered Comparison Chart
+- Executed `benchmarks/run_benchmarks.py` on Apple M5 (10-core, 24 GB RAM) comparing Vernis Lite (`1.00 MB`), Vernis Full GPU (`1.96 MB`), ImageMagick 7 (`30.0 MB`), and Headless Google Chrome (`1.5 GB`):
+  - Cold start: **2.23 ms** vs 4.65 ms (IM) vs 489.9 ms (Chrome, **220× faster**)
+  - Single 1200×630 render: **145.0 ms JPG / 209.9 ms PNG** vs 719.2 ms (Chrome) vs 3,814.9 ms (IM, **18.2×–26.3× faster**)
+  - Single-render Peak RSS: **22.7 MB** vs 91.8 MB (IM, **4.0× lower**) vs 207.5 MB (Chrome, **9.1× lower**)
+  - 50-Poster Batch: **1.44s JPG (34.6 img/s) / 1.93s PNG (25.9 img/s)** vs 21.1s (Chrome, **10.9×–14.6× faster**) vs 32.4s (IM, **16.8×–22.4× faster**)
+  - 4K/8K Warm GPU speedup: **2.6× (4K: 86.9 ms)** and **3.1× (8K: 289.7 ms)** on Apple M5 Metal `wgpu`.
+- Authored `BENCHMARK_REPORT.md` and rendered visual benchmark infographic `examples/outputs/benchmark_comparison.png` directly via Vernis (**100/100 eval score**).
