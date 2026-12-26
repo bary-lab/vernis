@@ -1,0 +1,825 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use crate::blend::{apply_alpha_mask, apply_canvas_mask, composite_canvas, BlendMode};
+use crate::canvas::Canvas;
+use crate::codec::load_image;
+use crate::color::Color;
+use crate::error::Result;
+use crate::filter::{
+    apply_backdrop_blur, gaussian_blur_canvas, render_drop_shadow, render_inner_shadow,
+    BackdropBlurSpec, EdgeMode, ShadowSpec,
+};
+use crate::font::FontRegistry;
+use crate::grading::{apply_color_grade, ColorGrade};
+use crate::layout::{compute_layout, LayoutBox, LayoutStyle};
+use crate::paint::{ImageFit, Paint, PaintSampler};
+use crate::text::{render_text_layout, TextStyle};
+use crate::transform::Transform2D;
+use crate::vector::{AlphaMask, FillRule, LineCap, LineJoin, Path as VPath, StrokeStyle};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StrokeAlign {
+    #[default]
+    Center,
+    Inside,
+    Outside,
+}
+
+#[derive(Debug, Clone)]
+pub struct LayerStroke {
+    pub paint: Paint,
+    pub width: f32,
+    pub align: StrokeAlign,
+    pub cap: LineCap,
+    pub join: LineJoin,
+    pub dash_array: Vec<f32>,
+    pub dash_offset: f32,
+}
+
+impl Default for LayerStroke {
+    fn default() -> Self {
+        Self {
+            paint: Paint::Solid(Color::WHITE),
+            width: 1.0,
+            align: StrokeAlign::Inside,
+            cap: LineCap::Butt,
+            join: LineJoin::Miter,
+            dash_array: Vec::new(),
+            dash_offset: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LayerTransform {
+    pub translate_x: f32,
+    pub translate_y: f32,
+    pub rotate_deg: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub skew_x: f32,
+    pub skew_y: f32,
+    /// Normalized pivot `[0.5, 0.5]` = center of layer box.
+    pub pivot: [f32; 2],
+}
+
+impl LayerTransform {
+    pub fn identity() -> Self {
+        Self {
+            translate_x: 0.0,
+            translate_y: 0.0,
+            rotate_deg: 0.0,
+            scale_x: 1.0,
+            scale_y: 1.0,
+            skew_x: 0.0,
+            skew_y: 0.0,
+            pivot: [0.5, 0.5],
+        }
+    }
+
+    pub fn is_identity(&self) -> bool {
+        self.translate_x.abs() < 1e-4
+            && self.translate_y.abs() < 1e-4
+            && self.rotate_deg.abs() < 1e-4
+            && (self.scale_x - 1.0).abs() < 1e-4
+            && (self.scale_y - 1.0).abs() < 1e-4
+            && self.skew_x.abs() < 1e-4
+            && self.skew_y.abs() < 1e-4
+    }
+
+    pub fn to_matrix(&self, x: f32, y: f32, w: f32, h: f32) -> Transform2D {
+        if self.is_identity() {
+            return Transform2D::IDENTITY;
+        }
+        let px = x + w * self.pivot[0];
+        let py = y + h * self.pivot[1];
+        Transform2D::translate(px + self.translate_x, py + self.translate_y)
+            .concat(&Transform2D::rotate_deg(self.rotate_deg))
+            .concat(&Transform2D::skew_deg(self.skew_x, self.skew_y))
+            .concat(&Transform2D::scale(self.scale_x, self.scale_y))
+            .concat(&Transform2D::translate(-px, -py))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum LayerKind {
+    Frame,
+    Circle,
+    Ellipse,
+    Star {
+        points: usize,
+        inner_ratio: f32,
+    },
+    Path {
+        d: String,
+        fill_rule: FillRule,
+        view_box: Option<[f32; 4]>,
+    },
+    Text {
+        content: String,
+        style: TextStyle,
+    },
+    Image {
+        src: String,
+        fit: ImageFit,
+        focal: [f32; 2],
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct Layer {
+    pub id: String,
+    pub kind: LayerKind,
+    pub layout: LayoutStyle,
+    pub fills: Vec<Paint>,
+    pub stroke: Option<LayerStroke>,
+    pub corner_radii: [f32; 4],
+    pub corner_smoothing: f32,
+    pub opacity: f32,
+    pub blend_mode: BlendMode,
+    pub transform: LayerTransform,
+    pub clip_children: bool,
+    /// When `true`, this layer serves as an alpha/luminance mask for its parent's siblings.
+    pub is_mask: bool,
+    pub mask_luminance: bool,
+    pub mask_invert: bool,
+    pub blur: f32,
+    pub backdrop_blur: Option<BackdropBlurSpec>,
+    pub shadows: Vec<ShadowSpec>,
+    pub grade: ColorGrade,
+    pub z_index: i32,
+    pub visible: bool,
+    pub role: Option<String>,
+    pub children: Vec<Layer>,
+}
+
+impl Default for Layer {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            kind: LayerKind::Frame,
+            layout: LayoutStyle::default(),
+            fills: Vec::new(),
+            stroke: None,
+            corner_radii: [0.0; 4],
+            corner_smoothing: 0.0,
+            opacity: 1.0,
+            blend_mode: BlendMode::Normal,
+            transform: LayerTransform::identity(),
+            clip_children: false,
+            is_mask: false,
+            mask_luminance: false,
+            mask_invert: false,
+            blur: 0.0,
+            backdrop_blur: None,
+            shadows: Vec::new(),
+            grade: ColorGrade::default(),
+            z_index: 0,
+            visible: true,
+            role: None,
+            children: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Scene {
+    pub width: u32,
+    pub height: u32,
+    pub background: Paint,
+    pub grade: ColorGrade,
+    pub root: Layer,
+    pub base_dir: PathBuf,
+    pub metadata: HashMap<String, String>,
+}
+
+impl Scene {
+    pub fn new(width: u32, height: u32) -> Self {
+        let mut root = Layer {
+            id: "root".to_string(),
+            ..Default::default()
+        };
+        root.layout.width = crate::layout::Dim::Px(width as f32);
+        root.layout.height = crate::layout::Dim::Px(height as f32);
+        Self {
+            width,
+            height,
+            background: Paint::Solid(Color::BLACK),
+            grade: ColorGrade::default(),
+            root,
+            base_dir: PathBuf::from("."),
+            metadata: HashMap::new(),
+        }
+    }
+}
+
+/// Flattened layout & text telemetry recorded during rendering for `vernis eval` and SVG export.
+#[derive(Debug, Clone)]
+pub struct ComputedNode {
+    pub id: String,
+    pub parent_id: String,
+    pub kind_tag: &'static str,
+    pub role: Option<String>,
+    pub rect: [f32; 4],
+    pub text_content: Option<String>,
+    pub text_color: Option<Color>,
+    pub font_size: Option<f32>,
+    pub font_weight: Option<u16>,
+    pub truncated: bool,
+    pub overflow_chars: usize,
+    pub text_bounds_height: f32,
+    pub has_backdrop_blur: bool,
+    pub opacity: f32,
+    pub is_mask: bool,
+}
+
+pub struct RenderOutput {
+    pub canvas: Canvas,
+    pub layout: LayoutBox,
+    pub nodes: Vec<ComputedNode>,
+}
+
+pub struct RenderContext<'a> {
+    pub fonts: &'a FontRegistry,
+    pub base_dir: &'a Path,
+    image_cache: Mutex<HashMap<PathBuf, Arc<Canvas>>>,
+}
+
+impl<'a> RenderContext<'a> {
+    pub fn new(fonts: &'a FontRegistry, base_dir: &'a Path) -> Self {
+        Self {
+            fonts,
+            base_dir,
+            image_cache: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn load_cached_image(&self, src: &str) -> Result<Arc<Canvas>> {
+        let p = Path::new(src);
+        let full = if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            self.base_dir.join(p)
+        };
+        if let Ok(guard) = self.image_cache.lock()
+            && let Some(hit) = guard.get(&full)
+        {
+            return Ok(Arc::clone(hit));
+        }
+        let img = Arc::new(load_image(&full)?);
+        if let Ok(mut guard) = self.image_cache.lock() {
+            guard.insert(full, Arc::clone(&img));
+        }
+        Ok(img)
+    }
+}
+
+/// Renders an entire `Scene` to a premultiplied RGBA8 `Canvas` plus full audit telemetry.
+pub fn render_scene(scene: &Scene, fonts: &FontRegistry) -> Result<RenderOutput> {
+    let ctx = RenderContext::new(fonts, &scene.base_dir);
+    let mut canvas = Canvas::new(scene.width, scene.height);
+
+    // 1. Paint scene background across all CPU cores
+    if !matches!(scene.background, Paint::None) {
+        let sampler = PaintSampler::new(
+            &scene.background,
+            0.0,
+            0.0,
+            scene.width as f32,
+            scene.height as f32,
+            1.0,
+        );
+        let w = scene.width;
+        canvas.parallel_rows_mut(|y, row| {
+            for x in 0..w {
+                let p = sampler.sample(x, y).to_bytes();
+                let off = (x as usize) * 4;
+                row[off..off + 4].copy_from_slice(&p);
+            }
+        });
+    }
+
+    // 2. Compute Flexbox / Grid / Anchor layout
+    let layout = compute_layout(
+        &scene.root,
+        scene.width as f32,
+        scene.height as f32,
+        fonts,
+    );
+
+    // 3. Collect computed node metrics & render layer tree recursively
+    let mut nodes = Vec::new();
+    render_layer(
+        &scene.root,
+        &layout,
+        &mut canvas,
+        &ctx,
+        "",
+        &mut nodes,
+    )?;
+
+    // 4. Apply scene-level finishing color grade (3D LUT, Levels, Vignette, Film Grain)
+    apply_color_grade(&mut canvas, &scene.grade);
+
+    Ok(RenderOutput {
+        canvas,
+        layout,
+        nodes,
+    })
+}
+
+fn render_layer(
+    layer: &Layer,
+    lbox: &LayoutBox,
+    dst: &mut Canvas,
+    ctx: &RenderContext<'_>,
+    parent_id: &str,
+    nodes: &mut Vec<ComputedNode>,
+) -> Result<()> {
+    if !layer.visible || layer.opacity <= 1e-4 {
+        return Ok(());
+    }
+
+    record_node(layer, lbox, parent_id, nodes);
+
+    let needs_isolated = layer.blend_mode != BlendMode::Normal
+        || layer.opacity < 0.999
+        || layer.blur > 0.1
+        || !layer.grade.is_noop()
+        || has_mask_child(layer);
+
+    if needs_isolated {
+        let mut isolated = Canvas::new(dst.width, dst.height);
+        // If this isolated layer uses backdrop blur, apply backdrop blur directly onto `dst` first
+        // (underneath the isolated composite) OR sample `dst` for frosted glass!
+        if let Some(bb) = &layer.backdrop_blur
+            && let Some((shape_path, fill_rule)) = build_layer_path(layer, lbox)
+        {
+            let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
+            let mask = shape_path.rasterize_mask(dst.width, dst.height, fill_rule, &mat);
+            apply_backdrop_blur(dst, &mask, bb);
+        }
+
+        render_layer_contents(layer, lbox, &mut isolated, ctx, nodes, false)?;
+
+        // Apply child mask if present
+        if let Some((mask_idx, mask_child)) = layer
+            .children
+            .iter()
+            .enumerate()
+            .find(|(_, c)| c.visible && c.is_mask)
+        {
+            let mut mask_canvas = Canvas::new(dst.width, dst.height);
+            render_layer_contents(
+                mask_child,
+                &lbox.children[mask_idx],
+                &mut mask_canvas,
+                ctx,
+                nodes,
+                false,
+            )?;
+            apply_canvas_mask(
+                &mut isolated,
+                &mask_canvas,
+                mask_child.mask_luminance,
+                mask_child.mask_invert,
+            );
+        }
+
+        if layer.blur > 0.1 {
+            gaussian_blur_canvas(&mut isolated, layer.blur * 0.5, EdgeMode::Zero);
+        }
+        apply_color_grade(&mut isolated, &layer.grade);
+
+        composite_canvas(dst, &isolated, 0, 0, layer.opacity, layer.blend_mode, None);
+        return Ok(());
+    }
+
+    render_layer_contents(layer, lbox, dst, ctx, nodes, true)
+}
+
+fn render_layer_contents(
+    layer: &Layer,
+    lbox: &LayoutBox,
+    dst: &mut Canvas,
+    ctx: &RenderContext<'_>,
+    nodes: &mut Vec<ComputedNode>,
+    allow_backdrop_blur: bool,
+) -> Result<()> {
+    let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
+    let shape = build_layer_path(layer, lbox);
+    let shape_mask: Option<AlphaMask> = shape
+        .as_ref()
+        .map(|(p, rule)| p.rasterize_mask(dst.width, dst.height, *rule, &mat));
+
+    // 1. Outer drop shadows (behind fill & backdrop blur)
+    if let Some(mask) = &shape_mask {
+        for sh in layer.shadows.iter().filter(|s| !s.inset) {
+            render_drop_shadow(dst, mask, sh);
+        }
+    }
+
+    // 2. True Backdrop Blur (Frosted Glass)
+    if allow_backdrop_blur
+        && let (Some(bb), Some(mask)) = (&layer.backdrop_blur, &shape_mask)
+    {
+        apply_backdrop_blur(dst, mask, bb);
+    }
+
+    // 3. Fills (supports stacked multiple fills + Image layer!)
+    match &layer.kind {
+        LayerKind::Image { src, fit, focal } => {
+            if let Ok(img) = ctx.load_cached_image(src)
+                && let Some(mask) = &shape_mask
+            {
+                let paint = Paint::Image {
+                    image: img,
+                    fit: *fit,
+                    focal_x: focal[0],
+                    focal_y: focal[1],
+                };
+                paint_mask(dst, mask, &paint, lbox);
+            }
+        }
+        LayerKind::Text { style, .. } => {
+            // Optional background fill behind text box if `fills` specified
+            if let Some(mask) = &shape_mask {
+                for fill in &layer.fills {
+                    if !matches!(fill, Paint::None) {
+                        paint_mask(dst, mask, fill, lbox);
+                    }
+                }
+            }
+            if let Some(tl) = &lbox.text_layout {
+                let pad_l = layer.layout.padding[3];
+                let pad_t = layer.layout.padding[0];
+                let pad_r = layer.layout.padding[1];
+                let pad_b = layer.layout.padding[2];
+                let tx = lbox.x + pad_l;
+                let ty = lbox.y + pad_t;
+                let tw = (lbox.w - pad_l - pad_r).max(1.0);
+                let th = (lbox.h - pad_t - pad_b).max(1.0);
+                render_text_layout(dst, ctx.fonts, tl, style, [tx, ty, tw, th]);
+            }
+        }
+        _ => {
+            if let Some(mask) = &shape_mask {
+                for fill in &layer.fills {
+                    if !matches!(fill, Paint::None) {
+                        paint_mask(dst, mask, fill, lbox);
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. Children (sorted by z_index stably, optionally clipped to this layer's anti-aliased shape!)
+    let mut order: Vec<usize> = layer
+        .children
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.visible && !c.is_mask)
+        .map(|(i, _)| i)
+        .collect();
+    order.sort_by_key(|&i| layer.children[i].z_index);
+
+    if !order.is_empty() {
+        if layer.clip_children
+            && let Some(mask) = &shape_mask
+        {
+            // Seed sub-canvas with a snapshot of `dst` inside the clipped region so nested
+            // frosted-glass children blur the actual background accurately, then write back strictly through `mask`!
+            let mut sub = dst.clone();
+            for idx in order {
+                render_layer(
+                    &layer.children[idx],
+                    &lbox.children[idx],
+                    &mut sub,
+                    ctx,
+                    &layer.id,
+                    nodes,
+                )?;
+            }
+            // Write `sub` into `dst` modulated by `mask` coverage (replaces dst pixels inside shape without double-blending)
+            let dw = dst.width as usize;
+            for ly in 0..mask.height as usize {
+                let gy = mask.y + ly as i32;
+                if gy < 0 || gy >= dst.height as i32 {
+                    continue;
+                }
+                let m_row = ly * mask.width as usize;
+                for lx in 0..mask.width as usize {
+                    let cov = mask.data[m_row + lx];
+                    if cov == 0 {
+                        continue;
+                    }
+                    let gx = mask.x + lx as i32;
+                    if gx < 0 || gx >= dst.width as i32 {
+                        continue;
+                    }
+                    let off = (gy as usize * dw + gx as usize) * 4;
+                    if cov == 255 {
+                        dst.data[off..off + 4].copy_from_slice(&sub.data[off..off + 4]);
+                    } else {
+                        let c = cov as u32;
+                        let inv = 255 - c;
+                        for ch in 0..4 {
+                            dst.data[off + ch] = ((sub.data[off + ch] as u32 * c
+                                + dst.data[off + ch] as u32 * inv
+                                + 127)
+                                / 255) as u8;
+                        }
+                    }
+                }
+            }
+        } else {
+            for idx in order {
+                render_layer(
+                    &layer.children[idx],
+                    &lbox.children[idx],
+                    dst,
+                    ctx,
+                    &layer.id,
+                    nodes,
+                )?;
+            }
+        }
+    }
+
+    // 5. Inner shadows (above fill & clipped content, inside shape mask)
+    if let Some(mask) = &shape_mask {
+        for sh in layer.shadows.iter().filter(|s| s.inset) {
+            render_inner_shadow(dst, mask, sh);
+        }
+    }
+
+    // 6. Layer Stroke (supports Center / Inside / Outside alignment + gradient specular glass borders!)
+    if let (Some(stroke), Some((path, _))) = (&layer.stroke, &shape)
+        && stroke.width > 0.05
+    {
+        let eff_width = match stroke.align {
+            StrokeAlign::Center => stroke.width,
+            StrokeAlign::Inside | StrokeAlign::Outside => stroke.width * 2.0,
+        };
+        let s_style = StrokeStyle {
+            width: eff_width,
+            cap: stroke.cap,
+            join: stroke.join,
+            miter_limit: 4.0,
+            dash_array: stroke.dash_array.clone(),
+            dash_offset: stroke.dash_offset,
+        };
+        let stroked_path = path.stroke_to_fill(&s_style);
+        let mut smask = stroked_path.rasterize_mask(dst.width, dst.height, FillRule::NonZero, &mat);
+        if let Some(base_mask) = &shape_mask {
+            match stroke.align {
+                StrokeAlign::Center => {}
+                StrokeAlign::Inside => {
+                    // Intersect stroke mask with interior shape mask
+                    for ly in 0..smask.height as usize {
+                        let gy = smask.y + ly as i32;
+                        let row = ly * smask.width as usize;
+                        for lx in 0..smask.width as usize {
+                            let gx = smask.x + lx as i32;
+                            let inside = base_mask.sample(gx, gy) as u32;
+                            smask.data[row + lx] =
+                                ((smask.data[row + lx] as u32 * inside + 127) / 255) as u8;
+                        }
+                    }
+                }
+                StrokeAlign::Outside => {
+                    // Subtract interior shape mask
+                    for ly in 0..smask.height as usize {
+                        let gy = smask.y + ly as i32;
+                        let row = ly * smask.width as usize;
+                        for lx in 0..smask.width as usize {
+                            let gx = smask.x + lx as i32;
+                            let outside = (255 - base_mask.sample(gx, gy)) as u32;
+                            smask.data[row + lx] =
+                                ((smask.data[row + lx] as u32 * outside + 127) / 255) as u8;
+                        }
+                    }
+                }
+            }
+        }
+        paint_mask(dst, &smask, &stroke.paint, lbox);
+    }
+
+    Ok(())
+}
+
+fn paint_mask(dst: &mut Canvas, mask: &AlphaMask, paint: &Paint, lbox: &LayoutBox) {
+    if mask.width == 0 || mask.height == 0 || matches!(paint, Paint::None) {
+        return;
+    }
+    let sampler = PaintSampler::new(paint, lbox.x, lbox.y, lbox.w, lbox.h, 1.0);
+    let mw = mask.width as usize;
+    for ly in 0..mask.height as usize {
+        let gy = (mask.y + ly as i32) as u32;
+        let row = ly * mw;
+        for lx in 0..mw {
+            let cov = mask.data[row + lx];
+            if cov > 0 {
+                let gx = (mask.x + lx as i32) as u32;
+                dst.blend_pixel_over(gx, gy, sampler.sample(gx, gy), cov);
+            }
+        }
+    }
+}
+
+pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillRule)> {
+    if lbox.w <= 0.0 || lbox.h <= 0.0 {
+        return None;
+    }
+    match &layer.kind {
+        LayerKind::Frame | LayerKind::Image { .. } | LayerKind::Text { .. } => Some((
+            VPath::rounded_rect(
+                lbox.x,
+                lbox.y,
+                lbox.w,
+                lbox.h,
+                layer.corner_radii,
+                layer.corner_smoothing,
+            ),
+            FillRule::NonZero,
+        )),
+        LayerKind::Circle => {
+            let r = lbox.w.min(lbox.h) * 0.5;
+            Some((
+                VPath::circle(lbox.x + lbox.w * 0.5, lbox.y + lbox.h * 0.5, r),
+                FillRule::NonZero,
+            ))
+        }
+        LayerKind::Ellipse => Some((
+            VPath::ellipse(
+                lbox.x + lbox.w * 0.5,
+                lbox.y + lbox.h * 0.5,
+                lbox.w * 0.5,
+                lbox.h * 0.5,
+            ),
+            FillRule::NonZero,
+        )),
+        LayerKind::Star {
+            points,
+            inner_ratio,
+        } => {
+            let outer = lbox.w.min(lbox.h) * 0.5;
+            Some((
+                VPath::star(
+                    lbox.x + lbox.w * 0.5,
+                    lbox.y + lbox.h * 0.5,
+                    outer,
+                    outer * inner_ratio.clamp(0.1, 0.95),
+                    *points,
+                ),
+                FillRule::NonZero,
+            ))
+        }
+        LayerKind::Path {
+            d,
+            fill_rule,
+            view_box,
+        } => {
+            let raw = VPath::from_svg_d(d).ok()?;
+            let fitted = if let Some([vx, vy, vw, vh]) = view_box {
+                let sx = lbox.w / vw.max(1e-4);
+                let sy = lbox.h / vh.max(1e-4);
+                let t = Transform2D::translate(lbox.x, lbox.y)
+                    .concat(&Transform2D::scale(sx, sy))
+                    .concat(&Transform2D::translate(-vx, -vy));
+                raw.transformed(&t)
+            } else {
+                raw.transformed(&Transform2D::translate(lbox.x, lbox.y))
+            };
+            Some((fitted, *fill_rule))
+        }
+    }
+}
+
+fn has_mask_child(layer: &Layer) -> bool {
+    layer.children.iter().any(|c| c.visible && c.is_mask)
+}
+
+fn record_node(layer: &Layer, lbox: &LayoutBox, parent_id: &str, nodes: &mut Vec<ComputedNode>) {
+    let kind_tag = match &layer.kind {
+        LayerKind::Frame => "frame",
+        LayerKind::Circle => "circle",
+        LayerKind::Ellipse => "ellipse",
+        LayerKind::Star { .. } => "star",
+        LayerKind::Path { .. } => "path",
+        LayerKind::Text { .. } => "text",
+        LayerKind::Image { .. } => "image",
+    };
+    let (text_content, text_color, font_size, font_weight) = match &layer.kind {
+        LayerKind::Text { content, style } => {
+            let approx_color = match &style.fill {
+                Paint::Solid(c) => Some(*c),
+                Paint::LinearGradient { stops, .. }
+                | Paint::RadialGradient { stops, .. }
+                | Paint::ConicGradient { stops, .. } => stops.first().map(|s| s.color),
+                _ => Some(Color::WHITE),
+            };
+            (
+                Some(content.clone()),
+                approx_color,
+                Some(style.font_size),
+                Some(style.weight),
+            )
+        }
+        _ => (None, None, None, None),
+    };
+    let (truncated, overflow_chars, text_bounds_height) = match &lbox.text_layout {
+        Some(tl) => (tl.truncated, tl.overflow_chars, tl.height),
+        None => (false, 0, 0.0),
+    };
+
+    nodes.push(ComputedNode {
+        id: layer.id.clone(),
+        parent_id: parent_id.to_string(),
+        kind_tag,
+        role: layer.role.clone(),
+        rect: [lbox.x, lbox.y, lbox.w, lbox.h],
+        text_content,
+        text_color,
+        font_size,
+        font_weight,
+        truncated,
+        overflow_chars,
+        text_bounds_height,
+        has_backdrop_blur: layer.backdrop_blur.is_some(),
+        opacity: layer.opacity,
+        is_mask: layer.is_mask,
+    });
+}
+
+/// Helper used by mask layers if explicitly masking an arbitrary buffer.
+pub fn mask_canvas_with_path(canvas: &mut Canvas, path: &VPath, transform: &Transform2D) {
+    let mask = path.rasterize_mask(canvas.width, canvas.height, FillRule::NonZero, transform);
+    apply_alpha_mask(canvas, &mask);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::{Align, Dim, DisplayMode, Justify};
+    use crate::paint::GradientStop;
+
+    #[test]
+    fn test_scene_flexbox_glass_and_text_render() {
+        let fonts = FontRegistry::new_system();
+        let mut scene = Scene::new(600, 320);
+        scene.background = Paint::LinearGradient {
+            angle_deg: 135.0,
+            stops: vec![
+                GradientStop {
+                    offset: 0.0,
+                    color: Color::parse("#090D1A").unwrap(),
+                },
+                GradientStop {
+                    offset: 1.0,
+                    color: Color::parse("#1E1B4B").unwrap(),
+                },
+            ],
+        };
+        scene.root.layout.display = DisplayMode::FlexCol;
+        scene.root.layout.justify = Justify::Center;
+        scene.root.layout.align_items = Align::Center;
+        scene.root.layout.padding = [24.0; 4];
+
+        let mut card = Layer {
+            id: "glass_card".into(),
+            kind: LayerKind::Frame,
+            corner_radii: [24.0; 4],
+            corner_smoothing: 0.6,
+            fills: vec![Paint::Solid(Color::new(1.0, 1.0, 1.0, 0.12))],
+            backdrop_blur: Some(BackdropBlurSpec::default()),
+            ..Default::default()
+        };
+        card.layout.width = Dim::Px(460.0);
+        card.layout.padding = [28.0; 4];
+        card.layout.display = DisplayMode::FlexCol;
+
+        let title = Layer {
+            id: "title".into(),
+            kind: LayerKind::Text {
+                content: "Vernis 视觉引擎".into(),
+                style: TextStyle {
+                    font_size: 40.0,
+                    weight: 700,
+                    ..Default::default()
+                },
+            },
+            ..Default::default()
+        };
+        card.children.push(title);
+        scene.root.children.push(card);
+
+        let out = render_scene(&scene, &fonts).unwrap();
+        assert_eq!(out.canvas.width, 600);
+        assert_eq!(out.nodes.len(), 3);
+        let card_node = out.nodes.iter().find(|n| n.id == "glass_card").unwrap();
+        assert!((card_node.rect[0] - 70.0).abs() < 1.5);
+    }
+}

@@ -37,3 +37,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.7.0 — CJK + Latin Typography & OpenType Variable Font Engine
 - Integrated zero-dep `ttf-parser` (`src/font.rs`) with `.ttf`/`.otf`/`.ttc` TrueType Collection indexing, macOS `PingFang.ttc` + `SFNS.ttf` + `NewYork.ttf` + `Didot.ttc` + `Songti.ttc` discovery, OpenType Variable Font `wght` axis evaluation, kerning, and cached analytical glyph rasterization.
 - Built `src/text.rs`: mixed CJK + Latin automatic per-character font fallback, Kinsoku line-breaking, `max_lines` + ellipsis truncation tracking (feeding visual audit), gradient text fills, stroked/outlined text, and multi-layer blurred text shadows.
+
+## v0.8.0 — Flexbox, CSS Grid, Anchor Layout & Full Layer-Tree Compositor
+- Built `src/layout.rs`: Flexbox (`row`/`col`/`wrap`/`grow`/`shrink`/`justify`/`align`/`gap`/`padding`/`margin`), CSS Grid (`px`/`%`/`fr`/`auto` tracks + `col-span`/`row-span`), and 9-point Anchor positioning with intrinsic text measurement.
+- Built `src/scene.rs`: Unified layer tree supporting stacked fills, inside/center/outside gradient strokes, squircles, clipping masks with nested backdrop-blur preservation, alpha/luminance child masks, per-layer blur/color grading/transforms, z-index ordering, and layout telemetry recording for `eval`.
