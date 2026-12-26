@@ -9,3 +9,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Selected unique product name **Vernis** and initialized local Git repository.
 - Built core linear/sRGB color engine (`src/color.rs`), premultiplied RGBA8/RGBAf32 pixel buffer (`src/canvas.rs`), zero-bloat PNG encoder/decoder (`src/codec/png.rs`) on `miniz_oxide`, and zero-dep CLI skeleton (`src/main.rs`).
 - Verified zero-warning build, tests (5/5 passed), clippy (`-D warnings`), and measured initial `release-lite` binary footprint: **328 KB (336,352 bytes)**.
+
+## v0.2.0 — Analytical Anti-Aliased 2D Vector Engine & Squircle Primitives
+- Implemented 2D affine transforms (`src/transform.rs`) and full analytical area-coverage scanline rasterizer (`src/vector.rs`).
+- Added Apple/Figma continuous corner smoothing (`squircle`), per-corner clamped rounded rectangles, circles, ellipses, polygons, stars, full W3C SVG `d="..."` path parser (including elliptical arcs `A/a` -> cubic Béziers), NonZero & EvenOdd fill rules, and stroke expansion with Butt/Round/Square caps, Miter/Round/Bevel joins, and dashed strokes.
