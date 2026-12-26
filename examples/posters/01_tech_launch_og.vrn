@@ -1,28 +1,28 @@
 // Vernis Commercial Showcase #1: Tech Launch OG Cover (1200x630)
-// Art direction: Obsidian glassmorphism, luminous aurora light orbs, Apple/Figma inspector stack
+// Art direction: Obsidian Liquid Glass, 3D perspective floating inspector cards, optical bloom & SVG vector icons
 
 $cyan   = {{accent | "#38BDF8"}};
 $violet = {{violet | "#8B5CF6"}};
 $rose   = {{rose   | "#F43F5E"}};
-$title  = {{title  | "Vernis 2.0"}};
+$title  = {{title  | "Vernis 3.0"}};
 $sub_zh = {{sub_zh | "AI 原生无头图层与海报设计合成引擎"}};
-$sub_en = {{sub_en | "Replace ImageMagick & 400MB Headless Chromium with a 1 MB pure-Rust compositing engine."}};
+$sub_en = {{sub_en | "Replace ImageMagick & 400MB Headless Chromium with a [#E2E8F0 bold 1.0 MB] pure-Rust compositing engine."}};
 
 @style glass_panel {
   radius: 26;
   smooth: 0.6;
-  fill: linear(145deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.07) 100%);
-  stroke: 1.5 inside linear(145deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.08) 52%, rgba(56,189,248,0.30) 100%);
+  fill: linear(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.045) 55%, rgba(255,255,255,0.08) 100%);
+  stroke: 1.5 inside linear(145deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.10) 52%, rgba(56,189,248,0.34) 100%);
   backdrop-blur: 32 saturate(1.55) brightness(1.06) noise(0.018);
-  shadow: 0 32 72 rgba(0,0,0,0.58), 0 4 14 rgba(0,0,0,0.35);
+  shadow: 0 32 72 rgba(0,0,0,0.60), 0 4 14 rgba(0,0,0,0.35);
 }
 
 @style kpi_chip {
   radius: 16;
   smooth: 0.6;
   padding: 14 20;
-  fill: linear(150deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025));
-  stroke: 1 inside linear(145deg, rgba(255,255,255,0.30), rgba(255,255,255,0.05));
+  fill: linear(150deg, rgba(255,255,255,0.095), rgba(255,255,255,0.025));
+  stroke: 1 inside linear(145deg, rgba(255,255,255,0.32), rgba(255,255,255,0.05));
   backdrop-blur: 18 saturate(1.3);
   display: flex-col;
   gap: 3;
@@ -31,15 +31,17 @@ $sub_en = {{sub_en | "Replace ImageMagick & 400MB Headless Chromium with a 1 MB 
 canvas 1200x630 {
   bg: mesh(#050712,
     (0.14 0.18 0.52 rgba(56,189,248,0.28)),
-    (0.76 0.28 0.52 rgba(139,92,246,0.36)),
-    (0.86 0.78 0.48 rgba(244,63,94,0.26)),
+    (0.76 0.28 0.52 rgba(139,92,246,0.38)),
+    (0.86 0.78 0.48 rgba(244,63,94,0.28)),
     (0.45 0.92 0.42 rgba(14,165,233,0.18))
   );
 
   |> grade {
     contrast: 0.05;
-    vignette: 0.42 0.68 0.48 #020308;
-    grain: 0.022 1.0 mono;
+    bloom: 0.74 18 0.22 #BAE6FD;
+    chromatic: 0.9;
+    vignette: 0.40 0.68 0.48 #020308;
+    grain: 0.020 1.0 mono;
   }
 
   // Subtle architectural coordinate dot grid
@@ -50,7 +52,7 @@ canvas 1200x630 {
     role: "decor";
   }
 
-  // Luminous blurred aurora orbs (positioned right behind the frosted glass cards!)
+  // Luminous blurred aurora orbs (positioned right behind the 3D frosted glass cards!)
   circle#orb_cyan {
     position: absolute;
     x: 670; y: -60; w: 420; h: 420;
@@ -94,21 +96,21 @@ canvas 1200x630 {
     x: 20; y: 20; w: 1160; h: 590;
     radius: 24;
     smooth: 0.6;
-    stroke: 1 inside linear(135deg, rgba(255,255,255,0.20), rgba(255,255,255,0.04) 50%, rgba(56,189,248,0.18));
+    stroke: 1 inside linear(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 50%, rgba(56,189,248,0.20));
     role: "decor";
   }
 
   // Main 2-column editorial layout
   frame#main_row {
     position: absolute;
-    x: 64; y: 56; w: 1072; h: 518;
+    x: 62; y: 56; w: 1076; h: 518;
     display: flex-row;
-    gap: 44;
+    gap: 40;
     align: center;
 
     // LEFT COLUMN: Typography, Brand Identity & Telemetry Chips
     frame#left_col {
-      w: 618;
+      w: 616;
       h: 518;
       display: flex-col;
       justify: space-between;
@@ -125,8 +127,8 @@ canvas 1200x630 {
           radius: 12;
           smooth: 0.6;
           fill: linear(135deg, #38BDF8 0%, #6366F1 55%, #A855F7 100%);
-          stroke: 1 inside rgba(255,255,255,0.45);
-          shadow: 0 8 24 rgba(56,189,248,0.42);
+          stroke: 1 inside rgba(255,255,255,0.48);
+          shadow: 0 8 24 rgba(56,189,248,0.45);
           display: flex-row;
           justify: center;
           align: center;
@@ -155,7 +157,7 @@ canvas 1200x630 {
             shadow: 0 0 10 #34D399;
           }
 
-          text#badge_txt "RELEASE v2.0  ·  PURE RUST  ·  SINGLE BINARY" {
+          text#badge_txt "RELEASE v3.0  ·  PURE RUST  ·  SINGLE BINARY" {
             font: "mono" 12.5 600;
             tracking: 1.1;
             fill: #E0F2FE;
@@ -167,14 +169,14 @@ canvas 1200x630 {
       frame#hero_copy {
         display: flex-col;
         gap: 16;
-        w: 618;
+        w: 616;
 
         text#headline $title {
-          font: "display" 82 800;
+          font: "display" 84 800;
           tracking: -2.6;
           leading: 1.02;
           fill: linear(98deg, #FFFFFF 0%, #E0F2FE 52%, $cyan 100%);
-          text-shadow: 0 10 34 rgba(56,189,248,0.28);
+          text-shadow: 0 10 34 rgba(56,189,248,0.30);
           role: "headline";
         }
 
@@ -187,6 +189,7 @@ canvas 1200x630 {
 
         text#sub_en $sub_en {
           w: 575;
+          rich: true;
           font: "sans" 18.5 400;
           leading: 1.48;
           fill: #94A3B8;
@@ -214,12 +217,12 @@ canvas 1200x630 {
 
         frame#kpi_2 use(kpi_chip) {
           grow: 1;
-          text#k2_val "24 Modes" {
+          text#k2_val "44 img/s" {
             font: "display" 25 800;
             tracking: -0.6;
             fill: linear(90deg, #FFFFFF, #C4B5FD);
           }
-          text#k2_lbl "SIMD + 3D LUT" {
+          text#k2_lbl "10-Core NEON SIMD" {
             font: "sans" 12.5 500;
             fill: #94A3B8;
           }
@@ -227,12 +230,12 @@ canvas 1200x630 {
 
         frame#kpi_3 use(kpi_chip) {
           grow: 1;
-          text#k3_val "MCP + Eval" {
+          text#k3_val "37.7 ms" {
             font: "display" 25 800;
             tracking: -0.6;
             fill: linear(90deg, #FFFFFF, #6EE7B7);
           }
-          text#k3_lbl "WCAG Auto-Fix" {
+          text#k3_lbl "4K Metal wgpu GPU" {
             font: "sans" 12.5 500;
             fill: #94A3B8;
           }
@@ -240,21 +243,25 @@ canvas 1200x630 {
       }
     }
 
-    // RIGHT COLUMN: Layered Frosted Glass Inspector Stack
+    // RIGHT COLUMN: 3D Perspective Layered Frosted Glass Inspector Stack
     frame#right_stage {
-      w: 410;
+      w: 420;
       h: 518;
       position: relative;
 
-      // Secondary tilted back card (Color Grading & LUT card)
+      // Secondary 3D-tilted back card (Color Grading & LUT card)
       frame#back_card {
         position: absolute;
-        x: 36; y: 12; w: 364; h: 170;
+        x: 34; y: 10; w: 368; h: 170;
         rotate: 4.5;
+        rotate-x: 7;
+        rotate-y: -12;
+        perspective: 1150;
+        sheen: 0.34;
         radius: 22;
         smooth: 0.6;
-        fill: linear(140deg, rgba(139,92,246,0.22), rgba(15,23,42,0.55));
-        stroke: 1 inside rgba(255,255,255,0.28);
+        fill: linear(140deg, rgba(139,92,246,0.24), rgba(15,23,42,0.58));
+        stroke: 1 inside rgba(255,255,255,0.30);
         backdrop-blur: 24 saturate(1.4);
         shadow: 0 24 54 rgba(0,0,0,0.48);
         padding: 20 22;
@@ -273,16 +280,20 @@ canvas 1200x630 {
           fill: linear(90deg, #38BDF8 0%, #818CF8 35%, #EC4899 70%, #F59E0B 100%);
         }
 
-        text#bc_sub "Kodak Portra · Tetrahedral 17³ · Film Grain" {
+        text#bc_sub "Kodak Portra · Tetrahedral 17³ · Optical Bloom" {
           font: "sans" 12.5 500;
-          fill: rgba(226,232,240,0.78);
+          fill: rgba(226,232,240,0.82);
         }
       }
 
-      // Front Hero Frosted-Glass Layer Inspector Panel
+      // Front Hero 3D Frosted-Glass Layer Inspector Panel
       frame#inspector_card use(glass_panel) {
         position: absolute;
-        x: 0; y: 112; w: 406; h: 396;
+        x: 2; y: 112; w: 408; h: 396;
+        rotate-x: 2.5;
+        rotate-y: -6.0;
+        perspective: 1350;
+        sheen: 0.28;
         padding: 24 24;
         display: flex-col;
         gap: 16;
@@ -292,7 +303,7 @@ canvas 1200x630 {
           display: flex-row;
           justify: space-between;
           align: center;
-          w: 358;
+          w: 360;
 
           frame#dots {
             display: flex-row;
@@ -304,94 +315,118 @@ canvas 1200x630 {
 
           text#win_title "vernis://layer-tree" {
             font: "mono" 12 500;
-            fill: rgba(226,232,240,0.72);
+            fill: rgba(226,232,240,0.75);
           }
         }
 
         // Hairline divider
         frame#div1 {
-          w: 358; h: 1;
+          w: 360; h: 1;
           fill: linear(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.22), rgba(255,255,255,0.04));
         }
 
-        // Layer stack items
+        // Layer stack items with inline SVG vector icons
         frame#layers_list {
           display: flex-col;
           gap: 10;
-          w: 358;
+          w: 360;
 
           frame#l1 {
-            w: 358; padding: 12 14; radius: 13; smooth: 0.6;
+            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
             fill: rgba(56,189,248,0.16);
             stroke: 1 inside rgba(56,189,248,0.48);
             display: flex-row; justify: space-between; align: center;
 
-            text#l1_n "Glass Card · Backdrop Blur" { font: "sans" 14.5 600; fill: #FFFFFF; }
+            frame#l1_left {
+              display: flex-row; align: center; gap: 10;
+              svg#ic1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>" {
+                size: 16 16; fill: #38BDF8;
+              }
+              text#l1_n "3D Glass · Backdrop Blur" { font: "sans" 14.5 600; fill: #FFFFFF; }
+            }
             text#l1_m "r=32px" { font: "mono" 12 600; fill: #7DD3FC; }
           }
 
           frame#l2 {
-            w: 358; padding: 12 14; radius: 13; smooth: 0.6;
+            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
             fill: rgba(255,255,255,0.06);
             stroke: 1 inside rgba(255,255,255,0.12);
             display: flex-row; justify: space-between; align: center;
 
-            text#l2_n "Aurora Orbs · Screen" { font: "sans" 14.5 500; fill: #E2E8F0; }
+            frame#l2_left {
+              display: flex-row; align: center; gap: 10;
+              svg#ic2 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='5'/><line x1='12' y1='1' x2='12' y2='3'/><line x1='12' y1='21' x2='12' y2='23'/><line x1='4.22' y1='4.22' x2='5.64' y2='5.64'/><line x1='18.36' y1='18.36' x2='19.78' y2='19.78'/><line x1='1' y1='12' x2='3' y2='12'/><line x1='21' y1='12' x2='23' y2='12'/></svg>" {
+                size: 16 16; fill: #C4B5FD;
+              }
+              text#l2_n "Aurora Orbs · Screen" { font: "sans" 14.5 500; fill: #E2E8F0; }
+            }
             text#l2_m "100%" { font: "mono" 12 500; fill: #C4B5FD; }
           }
 
           frame#l3 {
-            w: 358; padding: 12 14; radius: 13; smooth: 0.6;
+            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
             fill: rgba(255,255,255,0.06);
             stroke: 1 inside rgba(255,255,255,0.12);
             display: flex-row; justify: space-between; align: center;
 
-            text#l3_n "CJK + Variable Display" { font: "sans" 14.5 500; fill: #E2E8F0; }
+            frame#l3_left {
+              display: flex-row; align: center; gap: 10;
+              svg#ic3 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='4 7 4 4 20 4 20 7'/><line x1='9' y1='20' x2='15' y2='20'/><line x1='12' y1='4' x2='12' y2='20'/></svg>" {
+                size: 16 16; fill: #FDA4AF;
+              }
+              text#l3_n "CJK + Variable Display" { font: "sans" 14.5 500; fill: #E2E8F0; }
+            }
             text#l3_m "wght 800" { font: "mono" 12 500; fill: #FDA4AF; }
           }
 
           frame#l4 {
-            w: 358; padding: 12 14; radius: 13; smooth: 0.6;
+            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
             fill: rgba(16,185,129,0.14);
             stroke: 1 inside rgba(52,211,153,0.42);
             display: flex-row; justify: space-between; align: center;
 
-            text#l4_n "Visual Audit · WCAG AA+" { font: "sans" 14.5 600; fill: #ECFDF5; }
+            frame#l4_left {
+              display: flex-row; align: center; gap: 10;
+              svg#ic4 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/><polyline points='9 12 11 14 15 10'/></svg>" {
+                size: 16 16; fill: #34D399;
+              }
+              text#l4_n "Visual Audit · WCAG AA+" { font: "sans" 14.5 600; fill: #ECFDF5; }
+            }
             text#l4_m "100 / 100" { font: "mono" 12 700; fill: #34D399; }
           }
         }
 
         // Bottom live performance sparkline widget
         frame#perf_box {
-          w: 358; h: 88;
+          w: 360; h: 88;
           radius: 14; smooth: 0.6;
-          fill: rgba(4,7,15,0.56);
+          fill: rgba(4,7,15,0.58);
           stroke: 1 inside rgba(255,255,255,0.12);
           padding: 12 16;
           display: flex-col;
           justify: space-between;
 
           frame#perf_hdr {
-            display: flex-row; justify: space-between; align: center; w: 326;
+            display: flex-row; justify: space-between; align: center; w: 328;
             text#ph1 "10-CORE NEON SIMD" { font: "mono" 10.5 600; tracking: 0.6; fill: #94A3B8; }
             text#ph2 "PNG · JPG · WebP · SVG" { font: "mono" 10.5 600; fill: #38BDF8; }
           }
 
           frame#spark_stage {
-            w: 326; h: 38;
+            w: 328; h: 38;
             position: relative;
 
             path#spark_area {
-              position: absolute; x: 0; y: 0; w: 326; h: 38;
-              viewbox: 0 0 326 38;
-              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 326 5 L 326 38 L 0 38 Z";
+              position: absolute; x: 0; y: 0; w: 328; h: 38;
+              viewbox: 0 0 328 38;
+              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 328 5 L 328 38 L 0 38 Z";
               fill: linear(180deg, rgba(56,189,248,0.28) 0%, rgba(139,92,246,0.10) 60%, rgba(56,189,248,0.0) 100%);
             }
 
             path#spark {
-              position: absolute; x: 0; y: 0; w: 326; h: 38;
-              viewbox: 0 0 326 38;
-              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 326 5";
+              position: absolute; x: 0; y: 0; w: 328; h: 38;
+              viewbox: 0 0 328 38;
+              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 328 5";
               stroke: 3.0 center linear(90deg, #38BDF8, #A855F7, #34D399) cap(round) join(round);
               shadow: 0 4 12 rgba(56,189,248,0.55);
             }

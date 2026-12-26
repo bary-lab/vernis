@@ -276,6 +276,8 @@ pub struct ComputedNode {
     pub kind_tag: &'static str,
     pub role: Option<String>,
     pub rect: [f32; 4],
+    /// Optional 4-corner projected screen-space quad `[TL, TR, BR, BL]` when inside a rotated/3D container.
+    pub screen_quad: Option<[(f32, f32); 4]>,
     pub text_content: Option<String>,
     pub text_color: Option<Color>,
     pub font_size: Option<f32>,
@@ -480,15 +482,61 @@ fn render_layer(
 
         if needs_group_transform {
             // Render layer + children un-transformed into `isolated`, then warp the whole group together!
+            let start_node_idx = nodes.len();
             let mut local_layer = layer.clone();
             local_layer.transform = LayerTransform::identity();
             render_layer_contents(&local_layer, lbox, &mut isolated, ctx, record_off, nodes, false)?;
             if needs_3d {
                 let h = layer.transform.to_homography(lbox.x, lbox.y, lbox.w, lbox.h);
                 isolated = warp_canvas_perspective(&isolated, &h, lbox, layer.transform.sheen);
+                // Record exact projected 4-corner screen quad for descendants so `vernis eval`
+                // samples true background pixels without AABB inflation false overlaps!
+                let h_screen = layer.transform.to_homography(
+                    lbox.x + record_off.0,
+                    lbox.y + record_off.1,
+                    lbox.w,
+                    lbox.h,
+                );
+                for n in &mut nodes[start_node_idx..] {
+                    let [x, y, w, ht] = n.rect;
+                    let base_q = n
+                        .screen_quad
+                        .unwrap_or([(x, y), (x + w, y), (x + w, y + ht), (x, y + ht)]);
+                    let mut proj = [(0.0f32, 0.0f32); 4];
+                    let mut ok = true;
+                    for (dst_p, &(px, py)) in proj.iter_mut().zip(base_q.iter()) {
+                        if let Some(mp) = h_screen.map_point(px, py) {
+                            *dst_p = mp;
+                        } else {
+                            ok = false;
+                        }
+                    }
+                    if ok {
+                        n.screen_quad = Some(proj);
+                    }
+                }
             } else {
                 let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
                 isolated = warp_canvas_affine(&isolated, &mat);
+                let mat_screen = layer.transform.to_matrix(
+                    lbox.x + record_off.0,
+                    lbox.y + record_off.1,
+                    lbox.w,
+                    lbox.h,
+                );
+                for n in &mut nodes[start_node_idx..] {
+                    let [x, y, w, ht] = n.rect;
+                    let base_q = n
+                        .screen_quad
+                        .unwrap_or([(x, y), (x + w, y), (x + w, y + ht), (x, y + ht)]);
+                    let proj = [
+                        mat_screen.map_point(base_q[0].0, base_q[0].1),
+                        mat_screen.map_point(base_q[1].0, base_q[1].1),
+                        mat_screen.map_point(base_q[2].0, base_q[2].1),
+                        mat_screen.map_point(base_q[3].0, base_q[3].1),
+                    ];
+                    n.screen_quad = Some(proj);
+                }
             }
         } else {
             render_layer_contents(layer, lbox, &mut isolated, ctx, record_off, nodes, false)?;
@@ -1167,6 +1215,7 @@ fn record_node(
             lbox.w,
             lbox.h,
         ],
+        screen_quad: None,
         text_content,
         text_color,
         font_size,

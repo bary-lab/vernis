@@ -1,9 +1,10 @@
 // Vernis Commercial Showcase #2: Luxury E-Commerce Retouched Product Poster (1200x1600)
-// Art direction: Bang & Olufsen x Leica dark studio bronze cyclorama, machined titanium headphone monolith
+// Art direction: Bang & Olufsen x Leica dark studio bronze cyclorama, anisotropic brushed-titanium headphones,
+// circular curved-arc Hi-Res certification medallion, optical bloom, rich price lockup & scannable order QR
 
-$gold   = "#DFC08E";
+$gold    = "#DFC08E";
 $gold_hi = "#F8E7C9";
-$amber  = "#C88A4B";
+$amber   = "#C88A4B";
 
 canvas 1200x1600 {
   bg: radial(0.5 0.44 0.72 0.62, #2A2118 0%, #16120E 48%, #090807 100%);
@@ -11,8 +12,10 @@ canvas 1200x1600 {
   |> grade {
     lut: "kodak-portra" 0.42;
     contrast: 0.06;
+    bloom: 0.78 22 0.22 #FFE9C4;
+    sharpen: 0.18 1.0;
     vignette: 0.44 0.56 0.48 #040302;
-    grain: 0.026 1.0 mono;
+    grain: 0.024 1.0 mono;
   }
 
   // Dramatic diagonal studio softbox light shaft
@@ -31,7 +34,7 @@ canvas 1200x1600 {
     position: absolute;
     anchor: center;
     x: 0; y: -40; w: 720; h: 720;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(223,192,142,0.34) 0%, rgba(200,138,75,0.12) 48%, rgba(0,0,0,0.0) 100%);
+    fill: radial(0.5 0.5 0.5 0.5, rgba(223,192,142,0.36) 0%, rgba(200,138,75,0.12) 48%, rgba(0,0,0,0.0) 100%);
     blend: screen;
     blur: 36;
     role: "decor";
@@ -49,7 +52,7 @@ canvas 1200x1600 {
   frame#horizon_line {
     position: absolute;
     x: 0; y: 1087; w: 1200; h: 2;
-    fill: linear(90deg, rgba(223,192,142,0.0) 0%, rgba(248,231,201,0.34) 50%, rgba(223,192,142,0.0) 100%);
+    fill: linear(90deg, rgba(223,192,142,0.0) 0%, rgba(248,231,201,0.36) 50%, rgba(223,192,142,0.0) 100%);
     role: "decor";
   }
 
@@ -57,7 +60,7 @@ canvas 1200x1600 {
   ellipse#floor_bounce {
     position: absolute;
     x: 240; y: 1058; w: 720; h: 120;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(223,192,142,0.16) 0%, rgba(223,192,142,0.0) 100%);
+    fill: radial(0.5 0.5 0.5 0.5, rgba(223,192,142,0.18) 0%, rgba(223,192,142,0.0) 100%);
     blend: screen;
     blur: 22;
     role: "decor";
@@ -68,7 +71,7 @@ canvas 1200x1600 {
     position: absolute;
     x: 34; y: 34; w: 1132; h: 1532;
     radius: 20;
-    stroke: 1 inside linear(180deg, rgba(248,231,201,0.30), rgba(223,192,142,0.08) 50%, rgba(248,231,201,0.24));
+    stroke: 1 inside linear(180deg, rgba(248,231,201,0.32), rgba(223,192,142,0.08) 50%, rgba(248,231,201,0.24));
     role: "decor";
   }
 
@@ -123,7 +126,7 @@ canvas 1200x1600 {
   }
 
   // =========================================================================
-  // STUDIO RETOUCHED PRODUCT HERO: Sculpted Titanium Planar Flagship Headphone
+  // STUDIO RETOUCHED PRODUCT HERO: Sculpted Brushed-Titanium Flagship Headphone
   // =========================================================================
   frame#product_hero {
     position: absolute;
@@ -166,7 +169,7 @@ canvas 1200x1600 {
       x: 0; y: 0; w: 720; h: 720;
       viewbox: 0 0 720 720;
       d: "M 134 380 C 132 195 212 52 360 52 C 508 52 588 195 586 380";
-      stroke: 4 center linear(90deg, rgba(255,255,255,0.0), rgba(255,250,240,0.85) 50%, rgba(255,255,255,0.0)) cap(round);
+      stroke: 4 center linear(90deg, rgba(255,255,255,0.0), rgba(255,250,240,0.88) 50%, rgba(255,255,255,0.0)) cap(round);
     }
 
     // Plush dark saddle-leather inner headband cushion
@@ -178,13 +181,14 @@ canvas 1200x1600 {
       stroke: 24 center linear(180deg, #2D2520, #14100E) cap(round);
     }
 
-    // Precision machined left & right titanium yokes + gimbal hinge bolts
+    // Precision machined left & right brushed-titanium yokes + gimbal hinge bolts
     frame#yoke_left {
       position: absolute;
       x: 106; y: 396; w: 26; h: 124;
       radius: 13;
-      fill: linear(90deg, #4E3E2F, #E5C89B 45%, #8D704F);
-      stroke: 1 inside rgba(255,245,228,0.42);
+      fill: brushed-metal(#7A6248, #F2DAB2, 90deg, 0.9);
+      fill: linear(90deg, rgba(40,30,20,0.55), rgba(255,245,228,0.22) 45%, rgba(40,30,20,0.45));
+      stroke: 1 inside rgba(255,245,228,0.44);
       shadow: 4 10 20 rgba(0,0,0,0.6);
     }
     circle#bolt_left {
@@ -197,8 +201,9 @@ canvas 1200x1600 {
       position: absolute;
       x: 588; y: 396; w: 26; h: 124;
       radius: 13;
-      fill: linear(90deg, #8D704F, #E5C89B 55%, #4E3E2F);
-      stroke: 1 inside rgba(255,245,228,0.42);
+      fill: brushed-metal(#7A6248, #F2DAB2, 90deg, 0.9);
+      fill: linear(90deg, rgba(40,30,20,0.45), rgba(255,245,228,0.22) 55%, rgba(40,30,20,0.55));
+      stroke: 1 inside rgba(255,245,228,0.44);
       shadow: -4 10 20 rgba(0,0,0,0.6);
     }
     circle#bolt_right {
@@ -230,52 +235,52 @@ canvas 1200x1600 {
       shadow: inset -12 0 24 rgba(0,0,0,0.8), -10 18 42 rgba(0,0,0,0.72);
     }
 
-    // LEFT MACHINED TITANIUM EARCUP SHELL (3/4 studio angle!)
+    // LEFT MACHINED ANISOTROPIC BRUSHED TITANIUM EARCUP SHELL
     frame#cup_left {
       position: absolute;
       x: 112; y: 422; w: 132; h: 244;
       radius: 62; smooth: 0.6;
       rotate: -7;
       fill: linear(115deg, #F5E1BE 0%, #C29B6B 28%, #6D543B 68%, #2E2319 100%);
-      stroke: 2 inside linear(135deg, rgba(255,250,238,0.72), rgba(140,104,64,0.22));
+      fill: brushed-metal(rgba(64,48,32,0.12), rgba(255,246,230,0.20), 2deg, 0.72);
+      stroke: 2 inside linear(135deg, rgba(255,250,238,0.75), rgba(140,104,64,0.22));
       shadow: 0 16 38 rgba(0,0,0,0.72), inset -8 -8 22 rgba(0,0,0,0.5);
       clip: true;
 
-      // Lathe-turned radial brushed metallic sheen
       circle#cup_l_sheen {
         position: absolute;
         x: -20; y: 20; w: 160; h: 204;
-        fill: conic(0.5 0.5 35, rgba(255,248,232,0.30) 0%, rgba(40,30,20,0.12) 25%, rgba(255,248,232,0.36) 50%, rgba(40,30,20,0.14) 75%, rgba(255,248,232,0.30) 100%);
+        fill: conic(0.5 0.5 35, rgba(255,248,232,0.28) 0%, rgba(40,30,20,0.12) 25%, rgba(255,248,232,0.34) 50%, rgba(40,30,20,0.14) 75%, rgba(255,248,232,0.28) 100%);
         blend: overlay;
       }
 
-      // Recessed acoustic open-back grille
       frame#cup_l_grille {
         position: absolute;
         x: 16; y: 38; w: 68; h: 168;
         radius: 34;
         fill: linear(135deg, #120F0D, #231C16);
-        fill: dot-grid(rgba(223,192,142,0.26) 8 1.5);
-        stroke: 1.5 inside rgba(248,231,201,0.45);
+        fill: dot-grid(rgba(223,192,142,0.28) 8 1.5);
+        stroke: 1.5 inside rgba(248,231,201,0.48);
         shadow: inset 4 4 14 rgba(0,0,0,0.85);
       }
     }
 
-    // RIGHT MACHINED TITANIUM EARCUP SHELL
+    // RIGHT MACHINED ANISOTROPIC BRUSHED TITANIUM EARCUP SHELL
     frame#cup_right {
       position: absolute;
       x: 476; y: 422; w: 132; h: 244;
       radius: 62; smooth: 0.6;
       rotate: 7;
       fill: linear(245deg, #F5E1BE 0%, #C29B6B 28%, #6D543B 68%, #2E2319 100%);
-      stroke: 2 inside linear(225deg, rgba(255,250,238,0.72), rgba(140,104,64,0.22));
+      fill: brushed-metal(rgba(64,48,32,0.12), rgba(255,246,230,0.20), -2deg, 0.72);
+      stroke: 2 inside linear(225deg, rgba(255,250,238,0.75), rgba(140,104,64,0.22));
       shadow: 0 16 38 rgba(0,0,0,0.72), inset 8 -8 22 rgba(0,0,0,0.5);
       clip: true;
 
       circle#cup_r_sheen {
         position: absolute;
         x: -8; y: 20; w: 160; h: 204;
-        fill: conic(0.5 0.5 145, rgba(255,248,232,0.30) 0%, rgba(40,30,20,0.12) 25%, rgba(255,248,232,0.36) 50%, rgba(40,30,20,0.14) 75%, rgba(255,248,232,0.30) 100%);
+        fill: conic(0.5 0.5 145, rgba(255,248,232,0.28) 0%, rgba(40,30,20,0.12) 25%, rgba(255,248,232,0.34) 50%, rgba(40,30,20,0.14) 75%, rgba(255,248,232,0.28) 100%);
         blend: overlay;
       }
 
@@ -284,42 +289,58 @@ canvas 1200x1600 {
         x: 48; y: 38; w: 68; h: 168;
         radius: 34;
         fill: linear(225deg, #120F0D, #231C16);
-        fill: dot-grid(rgba(223,192,142,0.26) 8 1.5);
-        stroke: 1.5 inside rgba(248,231,201,0.45);
+        fill: dot-grid(rgba(223,192,142,0.28) 8 1.5);
+        stroke: 1.5 inside rgba(248,231,201,0.48);
         shadow: inset -4 4 14 rgba(0,0,0,0.85);
       }
     }
 
-    // Precision gold acoustic medallion emblem centered between earcups (floating badge)
+    // Authentic Circular Curved-Arc Acoustic Certification Medallion Seal!
     circle#floating_seal {
       position: absolute;
       anchor: top-right;
-      x: 10; y: 40; w: 112; h: 112;
-      fill: linear(145deg, rgba(223,192,142,0.18), rgba(20,16,12,0.72));
-      stroke: 1.5 inside linear(135deg, $gold_hi, rgba(223,192,142,0.25));
+      x: 16; y: 34; w: 132; h: 132;
+      fill: linear(145deg, rgba(223,192,142,0.18), rgba(20,16,12,0.78));
+      stroke: 1.5 inside linear(135deg, $gold_hi, rgba(223,192,142,0.28));
       backdrop-blur: 18 saturate(1.3);
       shadow: 0 14 34 rgba(0,0,0,0.55);
-      display: flex-col;
-      justify: center;
-      align: center;
-      gap: 2;
 
-      text#seal_top "HI-RES" { font: "mono" 12 700; tracking: 1.5; fill: $gold_hi; text-align: center; }
-      text#seal_mid "32-BIT" { font: "display" 20 800; fill: #FFFFFF; text-align: center; }
-      text#seal_bot "PLANAR" { font: "mono" 10.5 600; tracking: 1.4; fill: $gold; text-align: center; }
+      circle#seal_inner_ring {
+        position: absolute; anchor: center; w: 108; h: 108;
+        stroke: 0.9 center rgba(248,231,201,0.26);
+      }
+
+      text#seal_arc_top "HI-RES · AUDIO" {
+        position: absolute; anchor: center; w: 132; h: 132;
+        font: "mono" 9.5 700; tracking: 1.4;
+        arc-radius: 44; arc-angle: -90;
+        fill: $gold_hi;
+      }
+
+      text#seal_mid "32-BIT" {
+        position: absolute; anchor: center;
+        font: "display" 20 800; fill: #FFFFFF; text-align: center;
+      }
+
+      text#seal_arc_bot "PLANAR · 50MM" {
+        position: absolute; anchor: center; w: 132; h: 132;
+        font: "mono" 9.5 600; tracking: 1.4;
+        arc-radius: 44; arc-angle: 90; arc-inside: true;
+        fill: $gold;
+      }
     }
   }
 
-  // BOTTOM FROSTED AMBER-GLASS SPEC & PRICE BAR
+  // BOTTOM FROSTED AMBER-GLASS SPEC, PRICE & SCANNABLE ORDER QR BAR
   frame#spec_card {
     position: absolute;
     x: 80; y: 1164; w: 1040; h: 356;
     radius: 28; smooth: 0.6;
-    fill: linear(150deg, rgba(248,231,201,0.11) 0%, rgba(28,22,17,0.68) 65%, rgba(15,12,10,0.82) 100%);
+    fill: linear(150deg, rgba(248,231,201,0.11) 0%, rgba(28,22,17,0.70) 65%, rgba(15,12,10,0.84) 100%);
     stroke: 1.5 inside linear(145deg, rgba(248,231,201,0.44), rgba(223,192,142,0.08) 55%, rgba(248,231,201,0.22));
     backdrop-blur: 28 saturate(1.4) brightness(1.04);
     shadow: 0 30 70 rgba(0,0,0,0.62);
-    padding: 34 42;
+    padding: 32 42;
     display: flex-col;
     justify: space-between;
 
@@ -357,7 +378,7 @@ canvas 1200x1600 {
       fill: linear(90deg, rgba(223,192,142,0.06), rgba(223,192,142,0.32), rgba(223,192,142,0.06));
     }
 
-    // Bottom price & luxury CTA row
+    // Bottom rich price lockup + CTA + Scannable Branded QR Code
     frame#price_row {
       w: 956;
       display: flex-row;
@@ -365,13 +386,14 @@ canvas 1200x1600 {
       align: center;
 
       frame#price_col {
-        w: 520;
+        w: 440;
         display: flex-col; gap: 6; align: start;
         text#price_lbl "首发臻享价 · 限量编号典藏" { font: "pingfang" 15 400; fill: #CBBBA5; }
         frame#price_num_row {
-          w: 520;
+          w: 440;
           display: flex-row; align: end; gap: 18;
-          text#price_val "¥ 3,899" {
+          text#price_val "[0.62x #DFC08E ¥] [bold 3,899]" {
+            rich: true;
             font: "display" 54 800;
             tracking: -1.0;
             leading: 1.05;
@@ -384,18 +406,35 @@ canvas 1200x1600 {
         }
       }
 
-      frame#cta_btn {
-        radius: 999;
-        padding: 20 42;
-        fill: linear(135deg, $gold_hi 0%, $gold 55%, $amber 100%);
-        stroke: 1 inside rgba(255,255,255,0.55);
-        shadow: 0 14 36 rgba(200,138,75,0.42);
-        role: "cta";
+      frame#cta_group {
+        display: flex-row;
+        align: center;
+        gap: 20;
 
-        text#cta_txt "立即预订  ·  PRE-ORDER" {
-          font: "pingfang" 19 700;
-          tracking: 1.4;
-          fill: #1A120A;
+        frame#cta_btn {
+          radius: 999;
+          padding: 20 38;
+          fill: linear(135deg, $gold_hi 0%, $gold 55%, $amber 100%);
+          stroke: 1 inside rgba(255,255,255,0.55);
+          shadow: 0 14 36 rgba(200,138,75,0.42);
+          role: "cta";
+
+          text#cta_txt "立即预订  ·  PRE-ORDER" {
+            font: "pingfang" 18.5 700;
+            tracking: 1.4;
+            fill: #1A120A;
+          }
+        }
+
+        qr#order_qr "https://vernis.dev/solis-one" {
+          size: 86 86;
+          padding: 7;
+          radius: 14;
+          smooth: 0.6;
+          bg: #14100C;
+          fill: $gold_hi;
+          stroke: 1 inside rgba(248,231,201,0.38);
+          dot-radius: 0.30;
         }
       }
     }

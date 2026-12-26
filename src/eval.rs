@@ -311,6 +311,8 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
 
         let (avg_bg, worst_ratio) = if n.is_curved_arc {
             sample_arc_bg_contrast(&bg_out.canvas, n.rect, fg)
+        } else if let Some(quad) = n.screen_quad {
+            sample_quad_bg_contrast(&bg_out.canvas, quad, fg)
         } else {
             sample_bg_contrast(&bg_out.canvas, n.rect, fg)
         };
@@ -856,6 +858,42 @@ fn hide_text_layers(layer: &mut Layer) {
     for ch in &mut layer.children {
         hide_text_layers(ch);
     }
+}
+
+/// Samples background contrast inside an exact projected 4-corner quad `[TL, TR, BR, BL]`
+/// (handles rotated & 3D-perspective tilted cards without AABB corner leakage).
+fn sample_quad_bg_contrast(bg: &Canvas, quad: [(f32, f32); 4], fg: Color) -> (Color, f32) {
+    let [tl, tr, br, bl] = quad;
+    let mut sum_r = 0.0f32;
+    let mut sum_g = 0.0f32;
+    let mut sum_b = 0.0f32;
+    let mut ratios = Vec::with_capacity(64);
+    for iy in 0..6 {
+        let v = 0.12 + (iy as f32 / 5.0) * 0.76;
+        let lx = tl.0 + (bl.0 - tl.0) * v;
+        let ly = tl.1 + (bl.1 - tl.1) * v;
+        let rx = tr.0 + (br.0 - tr.0) * v;
+        let ry = tr.1 + (br.1 - tr.1) * v;
+        for ix in 0..10 {
+            let u = 0.06 + (ix as f32 / 9.0) * 0.88;
+            let px = (lx + (rx - lx) * u).round() as i32;
+            let py = (ly + (ry - ly) * u).round() as i32;
+            if px >= 0 && py >= 0 && px < bg.width as i32 && py < bg.height as i32 {
+                let c = bg.get_pixel(px as u32, py as u32).to_straight_color();
+                sum_r += c.r;
+                sum_g += c.g;
+                sum_b += c.b;
+                ratios.push(fg.contrast_ratio(c));
+            }
+        }
+    }
+    if ratios.is_empty() {
+        return (Color::BLACK, fg.contrast_ratio(Color::BLACK));
+    }
+    let n = ratios.len() as f32;
+    ratios.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let p15 = ratios[(ratios.len() * 15 / 100).min(ratios.len() - 1)];
+    (Color::new(sum_r / n, sum_g / n, sum_b / n, 1.0), p15)
 }
 
 /// Samples background contrast around the circular ring where curved arc glyphs actually sit.

@@ -166,3 +166,12 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v2.9.0 — QR Scannability & Curved-Arc Visual Audit + Updated Slim 5-Tool MCP Server
 - Upgraded `src/eval.rs` with **QR Code Scannability Auditing** (`QrScannability`: checks minimum 44px dimensions + `>= 3.0:1` module-vs-background contrast, auto-injecting solid quiet-zone backing pills under `--autofix`) and ring-circumference background contrast sampling for curved arc typography.
 - Upgraded `vernis_dsl_guide` and `vernis_render` (`backend` selector) in `src/mcp.rs` plus `--backend auto|cpu|gpu` on `vernis batch` in `src/main.rs`.
+
+## v3.0.0 — Studio Visual Craft Pass #3: 3D Glass, Brushed Titanium, Curved Seals, SVG Icons, QR & Swiss Exhibition Poster
+- Fixed screen-space `ComputedNode.rect` projection in `src/scene.rs` for children inside rotated/3D-perspective containers so `vernis eval` samples exact warped screen pixels.
+- Elevated all 4 commercial hero posters with v3 studio capabilities and verified **100/100 PASS** on `vernis eval` + high-res `read_file` visual inspection:
+  - `01_tech_launch_og.vrn`: Vernis 3.0 Liquid Glass 3D perspective floating inspector cards, optical bloom, subtle chromatic aberration, rich inline bold highlight, and inline SVG vector layer icons.
+  - `02_ecommerce_product.vrn`: Anisotropic brushed Grade-5 titanium earcups, circular curved-arc `HI-RES · AUDIO / PLANAR · 50MM` seal, rich inline `¥ 3,899` lockup, warm studio bloom/sharpen, and scannable branded order QR code.
+  - `03_podcast_album_cover.vrn`: Authentic circular curved vinyl center-label typography (`SIDE A · 33⅓ RPM · STEREO` / `VRN-042 · TOKYO — SHANGHAI`), CineStill 800T halation bloom, and risograph halftone corner accent.
+  - `04_appstore_mockup.vrn`: Brushed titanium iPhone bezel, diagonal OLED screen glare sweep, crisp multi-path SVG vector icons across bottom iOS tab bar & floating callout pills.
+- Created 8th flagship showcase `08_swiss_exhibition_3d.vrn` (light-mode cotton rag `paper-grain`, Multiply halftone vermilion/cobalt overprint, 3D perspective frosted architectural pass card, circular curved exhibition seal, rich mixed-color headline, and scannable ISO QR ticket — **100/100 PASS**), locked into `tests/integration.rs`.

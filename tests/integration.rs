@@ -134,6 +134,7 @@ fn integration_all_four_hero_posters_score_100() {
         "examples/posters/02_ecommerce_product.vrn",
         "examples/posters/03_podcast_album_cover.vrn",
         "examples/posters/04_appstore_mockup.vrn",
+        "examples/posters/08_swiss_exhibition_3d.vrn",
     ];
     for p in posters {
         let path = Path::new(p);

@@ -1,0 +1,267 @@
+// Vernis Commercial Showcase #8: Swiss Museum / Architecture Exhibition Poster (1200x1600)
+// Art direction: Light-mode fine-art cotton paper print, Swiss International Typographic Style,
+// halftone geometric accents, 3D perspective frosted architectural pass card, circular curved date seal,
+// rich inline color spans, multi-shape SVG architectural compass & scannable ISO QR ticket.
+
+$ink       = "#12141A";
+$slate     = "#475569";
+$vermilion = "#E11D48";
+$cobalt    = "#1D4ED8";
+$paper     = "#F5F0E6";
+
+canvas 1200x1600 {
+  bg: paper-grain(#F5F0E6, 0.048);
+
+  |> grade {
+    contrast: 0.04;
+    vignette: 0.14 0.78 0.45 #D6CCB8;
+    grain: 0.015 1.0 mono;
+  }
+
+  // Swiss architectural construction grid
+  frame#bg_grid {
+    position: absolute;
+    x: 0; y: 0; w: 1200; h: 1600;
+    fill: line-grid(rgba(18,20,26,0.045) 80 1.0);
+    role: "decor";
+  }
+
+  // Risograph Halftone Vermilion Monumental Disc (Center-Right Editorial Composition)
+  circle#riso_disc {
+    position: absolute;
+    x: 540; y: 454; w: 560; h: 560;
+    fill: halftone(#E11D48, #BE123C, 12, 30deg, 0.42);
+    blend: multiply;
+    opacity: 0.92;
+    role: "decor";
+  }
+
+  // Overlapping Cobalt Bauhaus Structural Bar (Multiply blend creates deep purple ink overprint!)
+  frame#bauhaus_bar {
+    position: absolute;
+    x: 108; y: 654; w: 640; h: 250;
+    radius: 18;
+    fill: linear(135deg, #1D4ED8 0%, #2563EB 60%, #1E40AF 100%);
+    blend: multiply;
+    opacity: 0.88;
+    role: "decor";
+  }
+
+  // Outer museum archival print border
+  frame#print_border {
+    position: absolute;
+    x: 44; y: 44; w: 1112; h: 1512;
+    stroke: 1.5 inside rgba(18,20,26,0.22);
+    role: "decor";
+  }
+
+  // TOP SWISS EDITORIAL MASTHEAD
+  frame#masthead {
+    position: absolute;
+    x: 84; y: 78; w: 1032;
+    display: flex-col;
+    gap: 18;
+
+    frame#meta_row {
+      w: 1032;
+      display: flex-row;
+      justify: space-between;
+      align: center;
+
+      frame#muse_id {
+        display: flex-row; align: center; gap: 12;
+        svg#arch_ico "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><polygon points='12 5 15 12 12 19 9 12 12 5'/></svg>" {
+          size: 24 24; fill: $vermilion;
+        }
+        text#m_org "KUNSTHALLE ZÜRICH × SHANGHAI PSA" {
+          font: "mono" 14 700; tracking: 2.0; fill: $ink;
+        }
+      }
+
+      text#m_cat "EXHIBITION NO. 08 / 2026" {
+        font: "mono" 14 600; tracking: 2.0; fill: $slate;
+      }
+    }
+
+    frame#top_rule {
+      w: 1032; h: 2;
+      fill: $ink;
+    }
+
+    // Monumental Mixed-Color Rich Typographic Headline
+    text#hero_title "FORM, [#E11D48 bold LIGHT]\n& ARCHITECTURE" {
+      w: 1032;
+      rich: true;
+      font: "display" 102 800;
+      tracking: -3.2;
+      leading: 0.96;
+      fill: $ink;
+      role: "headline";
+    }
+
+    frame#sub_row {
+      w: 1032;
+      display: flex-row;
+      justify: space-between;
+      align: center;
+
+      text#zh_sub "形式、光影与建筑秩序 · 当代空间图形双年展" {
+        font: "pingfang" 26 600;
+        tracking: 2.2;
+        fill: $ink;
+      }
+
+      frame#dates_pill {
+        radius: 999; padding: 8 20;
+        fill: $ink;
+        text#dates_txt "OCT 18 — DEC 30 · 2026" {
+          font: "mono" 14 600; tracking: 1.6; fill: $paper;
+        }
+      }
+    }
+  }
+
+  // CENTERPIECE: 3D PERSPECTIVE TILTED ARCHITECTURAL GLASS EXHIBITION PASS CARD
+  frame#glass_3d_card {
+    position: absolute;
+    x: 200; y: 582; w: 690; h: 420;
+    rotate-x: 9;
+    rotate-y: -15;
+    rotate: -3;
+    perspective: 1150;
+    sheen: 0.42;
+    radius: 30; smooth: 0.6;
+    fill: linear(140deg, rgba(16,20,30,0.86) 0%, rgba(24,28,42,0.78) 55%, rgba(14,18,28,0.88) 100%);
+    stroke: 2 inside linear(135deg, rgba(255,255,255,0.62), rgba(255,255,255,0.12) 55%, rgba(225,29,72,0.45));
+    backdrop-blur: 28 saturate(1.45) brightness(1.04);
+    shadow: 0 42 90 rgba(18,20,26,0.45), 0 12 28 rgba(18,20,26,0.28);
+    padding: 36 40;
+    display: flex-col;
+    justify: space-between;
+
+    frame#card_top {
+      w: 610; display: flex-row; justify: space-between; align: center;
+      text#ct_l "SPECIAL CURATED PAVILION · HALL B" { font: "mono" 13 600; tracking: 2.0; fill: #FECDD3; }
+      text#ct_r "PASS #0042" { font: "mono" 13 700; tracking: 1.6; fill: #93C5FD; }
+    }
+
+    frame#card_mid {
+      w: 610; display: flex-col; gap: 12;
+      text#cm_title "Spatial Typography\n& Generative Glass" {
+        font: "didot" 54 700;
+        leading: 1.06;
+        fill: #FFFFFF;
+      }
+      text#cm_desc "12 位国际建筑与视觉设计师联合呈现 · 实时光学折射与空间网格秩序" {
+        w: 608; font: "pingfang" 18 400; leading: 1.48; fill: #E2E8F0;
+      }
+    }
+
+    frame#card_bot {
+      w: 610; display: flex-row; justify: space-between; align: center;
+      text#cb_l "ZÜRICH · SHANGHAI · TOKYO" { font: "mono" 12.5 600; tracking: 2.2; fill: #CBD5E1; }
+      frame#cb_tag {
+        radius: 999; padding: 6 16;
+        fill: rgba(225,29,72,0.30);
+        stroke: 1 inside rgba(253,164,175,0.58);
+        text#cb_t "ADMISSION INCLUDED" { font: "mono" 11.5 700; tracking: 1.4; fill: #FFE4E6; }
+      }
+    }
+  }
+
+  // FLOATING CIRCULAR CURVED-ARC EXHIBITION SEAL (Top-right over halftone disc)
+  circle#curator_seal {
+    position: absolute;
+    x: 928; y: 492; w: 176; h: 176;
+    fill: $paper;
+    stroke: 2 inside $ink;
+    shadow: 0 18 42 rgba(18,20,26,0.22);
+
+    circle#cs_inner {
+      position: absolute; anchor: center; w: 146; h: 146;
+      stroke: 1 center rgba(18,20,26,0.30);
+    }
+
+    text#cs_top "BIENNALE · DESIGN · 2026" {
+      position: absolute; anchor: center; w: 176; h: 176;
+      font: "mono" 10.5 700; tracking: 1.1;
+      arc-radius: 61; arc-angle: -90;
+      fill: $ink;
+    }
+
+    text#cs_center "08" {
+      position: absolute; anchor: center;
+      font: "didot" 46 700; fill: #BE123C; text-align: center;
+    }
+
+    text#cs_bot "ZÜRICH — SHANGHAI" {
+      position: absolute; anchor: center; w: 176; h: 176;
+      font: "mono" 10.5 700; tracking: 1.2;
+      arc-radius: 61; arc-angle: 90; arc-inside: true;
+      fill: $ink;
+    }
+  }
+
+  // BOTTOM SWISS EDITORIAL GRID FOOTER + SCANNABLE ISO QR TICKET
+  frame#footer {
+    position: absolute;
+    x: 84; y: 1120; w: 1032; h: 390;
+    display: flex-col;
+    justify: space-between;
+
+    frame#f_rule { w: 1032; h: 2; fill: $ink; }
+
+    frame#f_cols {
+      w: 1032;
+      display: grid;
+      cols: 1.15fr 1.15fr 0.9fr;
+      gap: 36;
+
+      frame#fc1 {
+        display: flex-col; gap: 10;
+        text#fc1_k "01 / VENUE & HOURS" { font: "mono" 12.5 700; tracking: 1.8; fill: #BE123C; }
+        text#fc1_v "上海当代艺术博物馆 3F" { font: "pingfang" 24 600; fill: $ink; }
+        text#fc1_d "黄浦区苗江路 678 号 · 周二至周日\n11:00 — 19:00（18:00 停止入场）" {
+          font: "pingfang" 16 400; leading: 1.55; fill: $slate;
+        }
+      }
+
+      frame#fc2 {
+        display: flex-col; gap: 10;
+        text#fc2_k "02 / FEATURED WORKS" { font: "mono" 12.5 700; tracking: 1.8; fill: $cobalt; }
+        text#fc2_v "瑞士网格与东方留白" { font: "pingfang" 24 600; fill: $ink; }
+        text#fc2_d "收录 86 件原版丝网印刷海报、建筑光影装置与 Vernis 实时生成式排版实验。" {
+          font: "pingfang" 16 400; leading: 1.55; fill: $slate;
+        }
+      }
+
+      frame#fc3 {
+        display: flex-col; align: end; gap: 10;
+        qr#ticket_qr "https://vernis.dev/exhibition-2026" {
+          size: 138 138;
+          padding: 10;
+          radius: 16; smooth: 0.6;
+          bg: #FFFFFF;
+          fill: $ink;
+          stroke: 1.5 inside $ink;
+          dot-radius: 0.28;
+          shadow: 0 12 28 rgba(18,20,26,0.12);
+        }
+        text#qr_cap "SCAN FOR E-TICKET" {
+          font: "mono" 11.5 700; tracking: 1.8; fill: $ink;
+        }
+      }
+    }
+
+    frame#f_bot_rule { w: 1032; h: 1; fill: rgba(18,20,26,0.20); }
+
+    frame#f_credits {
+      w: 1032;
+      display: flex-row;
+      justify: space-between;
+      align: center;
+      text#cr_l "PRINTED & COMPOSITED HEADLESSLY BY VERNIS 3.0" { font: "mono" 12.5 600; tracking: 1.6; fill: $slate; }
+      text#cr_r "100% VECTOR + PROCEDURAL COTTON PAPER" { font: "mono" 12.5 600; tracking: 1.6; fill: $ink; }
+    }
+  }
+}
