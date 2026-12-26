@@ -62,3 +62,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.13.0 — Slim 5-Tool MCP Server (`vernis mcp`)
 - Built zero-dep JSON-RPC 2.0 MCP server over stdio (`src/mcp.rs`) exposing exactly 5 focused AI-native tools: `vernis_render`, `vernis_eval`, `vernis_batch`, `vernis_inspect`, and `vernis_dsl_guide`.
 - Verified end-to-end MCP `initialize`, `tools/list`, and `tools/call` protocol compliance and measured updated `release-lite` binary size.
+
+## v1.0.0 — First Full Commercial Poster Suite Milestone & Visual Critique
+- Measured complete `release-lite` binary size with full engine + eval + autofix + 5-tool MCP: **1.0 MB (1,035,168 bytes)** — well under the 1.8 MB target.
+- Authored and rendered 4 commercial-grade poster designs (`01_tech_launch_og.vrn`, `02_ecommerce_product.vrn`, `03_podcast_album_cover.vrn`, `04_appstore_mockup.vrn`).
+- Performed full pixel visual inspection via `read_file` and automated `vernis eval` audits; identified 3 high-impact engine upgrades for v1.1.0: contiguous curved-stroke polygonization (eliminating segment slits on thick arcs/sparklines), unified rotated-container group rasterization, and exact candidate-line measurement in CJK+Latin text wrapping.

@@ -222,7 +222,7 @@ impl Color {
     /// Parses CSS hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), `rgb(...)`, `rgba(...)`,
     /// `hsl(...)`, `hsla(...)`, `oklch(...)`, and common named colors.
     pub fn parse(input: &str) -> Result<Color> {
-        let s = input.trim();
+        let s = input.trim().trim_matches('"').trim();
         if let Some(hex) = s.strip_prefix('#') {
             return parse_hex(hex);
         }
