@@ -1,6 +1,6 @@
 [package]
 name = "vernis"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "AI-native headless layer and poster design compositing engine in pure Rust"
 license = "MIT"
@@ -20,6 +20,9 @@ gpu = ["dep:wgpu", "dep:pollster"]
 
 [dependencies]
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc", "simd"] }
+jpeg-encoder = { version = "0.7", default-features = false, features = ["std", "simd"] }
+zune-jpeg = { version = "0.5", default-features = false }
+image-webp = { version = "0.2", default-features = false }
 
 # Optional GPU tier (keep minimal backends per platform to stay <= 4.5 MB!)
 pollster = { version = "0.4", optional = true }

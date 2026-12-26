@@ -1,4 +1,6 @@
+pub mod jpeg;
 pub mod png;
+pub mod webp;
 
 use std::path::Path;
 
@@ -26,28 +28,45 @@ impl ImageFormat {
     }
 }
 
+pub fn encode_canvas(canvas: &Canvas, fmt: ImageFormat, quality: u8) -> Result<Vec<u8>> {
+    match fmt {
+        ImageFormat::Png => png::encode_png(canvas),
+        ImageFormat::Jpeg => jpeg::encode_jpeg(canvas, quality),
+        ImageFormat::Webp => webp::encode_webp(canvas),
+        ImageFormat::Svg => Err(VernisError::Codec(
+            "SVG requires scene vector export (coming in v0.10.0)".into(),
+        )),
+    }
+}
+
 pub fn save_canvas(canvas: &Canvas, path: &Path, quality: u8) -> Result<()> {
     let fmt = ImageFormat::from_path(path).unwrap_or(ImageFormat::Png);
-    let _ = quality;
-    match fmt {
-        ImageFormat::Png => {
-            let bytes = png::encode_png(canvas)?;
-            std::fs::write(path, bytes)?;
-            Ok(())
-        }
-        _ => Err(VernisError::Codec(format!(
-            "Format {fmt:?} coming in v0.3.0 / v0.10.0"
-        ))),
+    let bytes = encode_canvas(canvas, fmt, quality)?;
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
     }
+    std::fs::write(path, bytes)?;
+    Ok(())
+}
+
+pub fn decode_image_bytes(bytes: &[u8]) -> Result<Canvas> {
+    if bytes.len() >= 8 && bytes[0..8] == [137, 80, 78, 71, 13, 10, 26, 10] {
+        return png::decode_png(bytes);
+    }
+    if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
+        return jpeg::decode_jpeg(bytes);
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return webp::decode_webp(bytes);
+    }
+    Err(VernisError::Codec(
+        "Unrecognized image header (expected PNG, JPEG, or WebP)".into(),
+    ))
 }
 
 pub fn load_image(path: &Path) -> Result<Canvas> {
     let bytes = std::fs::read(path)?;
-    if bytes.starts_with(&[137, 80, 78, 71]) {
-        return png::decode_png(&bytes);
-    }
-    Err(VernisError::Codec(format!(
-        "Unsupported image format for {}",
-        path.display()
-    )))
+    decode_image_bytes(&bytes)
 }

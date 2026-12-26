@@ -13,3 +13,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.2.0 — Analytical Anti-Aliased 2D Vector Engine & Squircle Primitives
 - Implemented 2D affine transforms (`src/transform.rs`) and full analytical area-coverage scanline rasterizer (`src/vector.rs`).
 - Added Apple/Figma continuous corner smoothing (`squircle`), per-corner clamped rounded rectangles, circles, ellipses, polygons, stars, full W3C SVG `d="..."` path parser (including elliptical arcs `A/a` -> cubic Béziers), NonZero & EvenOdd fill rules, and stroke expansion with Butt/Round/Square caps, Miter/Round/Bevel joins, and dashed strokes.
+
+## v0.3.0 — Rich Paint System & Pure-Rust PNG/JPEG/WebP Codecs
+- Implemented `src/paint.rs`: Solid, LinearGradient (CSS angle), RadialGradient (elliptical), ConicGradient, Multi-point Aurora MeshGradient, ImagePattern (`Cover`/`Contain`/`Fill`/`Tile` + focal alignment), and procedural `DotGrid` & `LineGrid` patterns.
+- Added Interleaved Gradient Noise dithering to all gradient samplers to eliminate 8-bit banding on dark poster backdrops.
+- Implemented pure-Rust JPEG (`jpeg-encoder` + `zune-jpeg`) and WebP (`image-webp`) encode/decode with magic-byte format auto-detection.
