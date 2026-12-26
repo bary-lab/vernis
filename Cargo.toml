@@ -1,0 +1,56 @@
+[package]
+name = "vernis"
+version = "0.1.0"
+edition = "2024"
+description = "AI-native headless layer and poster design compositing engine in pure Rust"
+license = "MIT"
+rust-version = "1.85"
+
+[lib]
+name = "vernis"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vernis"
+path = "src/main.rs"
+
+[features]
+default = []
+gpu = ["dep:wgpu", "dep:pollster"]
+
+[dependencies]
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc", "simd"] }
+
+# Optional GPU tier (keep minimal backends per platform to stay <= 4.5 MB!)
+pollster = { version = "0.4", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "24", optional = true, default-features = false, features = ["metal", "wgsl"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wgpu = { version = "24", optional = true, default-features = false, features = ["wgsl"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wgpu = { version = "24", optional = true, default-features = false, features = ["dx12", "wgsl"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.release-lite]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release-full]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
