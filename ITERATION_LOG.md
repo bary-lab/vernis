@@ -109,3 +109,6 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Added `mesh_bg` WGSL compute shader in `src/gpu/mod.rs` for 4K/8K Aurora MeshGradient rendering with exact Jimenez IGN dithering parity.
 - Added automated `test_gpu_vs_cpu_grade_and_blur_parity` verifying Metal GPU 3D LUT tetrahedral grading + vignette matches CPU SIMD within ±2/255.
 - Created `examples/posters/07_4k_keynote_poster.vrn` (4K UHD 3840×2160 with 120–150px giant blur kernels) and benchmarked GPU vs CPU throughput.
+
+## v1.9.0 — Warm 4K & 8K GPU vs CPU Microbenchmark Suite (`vernis bench`)
+- Added built-in `vernis bench [--8k]` subcommand benchmarking Aurora Mesh, 120px Giant Gaussian Blur, and 3D LUT + Vignette + Film Grain on both 10-core CPU NEON SIMD and Apple M5 Metal `wgpu` GPU at 4K UHD (8.3M px) and 8K UHD (33.2M px).

@@ -33,6 +33,7 @@ COMMANDS:\n\
   inspect lut <preset|file.cube>    Inspect a 3D LUT preset or .cube file\n\
   inspect scene <scene.vrn>         Dump layout bounding boxes for a scene\n\
   mcp                               Start slim 5-tool MCP server over stdio\n\
+  bench [--8k]                      Run warm CPU vs GPU 4K/8K blur, LUT & mesh microbenchmark\n\
   --version | -V                    Print version and engine tier\n\
   --help    | -h                    Print help"
     );
@@ -64,6 +65,7 @@ fn main() -> ExitCode {
         "eval" => cmd_eval(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
         "mcp" => vernis::mcp::run_mcp_stdio(),
+        "bench" => cmd_bench(&args[1..]),
         other => Err(VernisError::Cli(format!(
             "Unknown command '{other}'. Run `vernis --help`."
         ))),
@@ -499,4 +501,84 @@ fn cmd_inspect(args: &[String]) -> Result<()> {
         }
         other => Err(VernisError::Cli(format!("Unknown inspect target '{other}'"))),
     }
+}
+
+fn cmd_bench(args: &[String]) -> Result<()> {
+    use std::sync::Arc;
+    use vernis::filter::{gaussian_blur_canvas, EdgeMode};
+    use vernis::grading::{apply_color_grade, ColorGrade, FilmGrainSpec, VignetteSpec};
+    use vernis::paint::MeshPoint;
+
+    let run_8k = args.iter().any(|a| a == "--8k");
+    let (w, h, label) = if run_8k {
+        (7680u32, 4320u32, "8K UHD (7680x4320, 33.2M px)")
+    } else {
+        (3840u32, 2160u32, "4K UHD (3840x2160, 8.3M px)")
+    };
+    println!("=== Vernis Warm Kernel Microbenchmark: {label} ===");
+
+    let lut = Arc::new(Lut3D::from_preset("kodak-portra")?);
+    let grade = ColorGrade {
+        contrast: 0.08,
+        saturation: Some(1.12),
+        vignette: Some(VignetteSpec::default()),
+        grain: Some(FilmGrainSpec::default()),
+        lut: Some((lut, 0.5)),
+        ..Default::default()
+    };
+    let mesh_pts = vec![
+        MeshPoint { x: 0.2, y: 0.25, radius: 0.55, color: Color::from_rgba8(56, 189, 248, 120) },
+        MeshPoint { x: 0.8, y: 0.72, radius: 0.55, color: Color::from_rgba8(139, 92, 246, 120) },
+    ];
+
+    // Warm GPU context if available
+    let has_gpu = gpu::adapter_info().is_some();
+    if let Some(name) = gpu::adapter_info() {
+        println!("GPU Adapter: {name}");
+    }
+
+    let run_pass = |mode: BackendMode, name: &str| {
+        gpu::set_backend_mode(mode);
+        let mut c = Canvas::filled(w, h, Color::from_rgb8(24, 32, 54));
+
+        // 1. Aurora Mesh
+        let t0 = Instant::now();
+        if !gpu::try_render_mesh_bg(&mut c, Color::from_rgb8(6, 8, 18), &mesh_pts) {
+            let paint = vernis::paint::Paint::MeshGradient {
+                base: Color::from_rgb8(6, 8, 18),
+                points: mesh_pts.clone(),
+            };
+            let sampler = vernis::paint::PaintSampler::new(&paint, 0.0, 0.0, w as f32, h as f32, 1.0);
+            c.parallel_rows_mut(|y, row| {
+                for x in 0..w {
+                    let p = sampler.sample(x, y).to_bytes();
+                    let o = (x as usize) * 4;
+                    row[o..o + 4].copy_from_slice(&p);
+                }
+            });
+        }
+        let mesh_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+        // 2. Giant Gaussian Blur (sigma = 60 -> 120px blur)
+        let t1 = Instant::now();
+        gaussian_blur_canvas(&mut c, 60.0, EdgeMode::Clamp);
+        let blur_ms = t1.elapsed().as_secs_f64() * 1000.0;
+
+        // 3. Full-canvas 3D LUT + Vignette + Film Grain
+        let t2 = Instant::now();
+        apply_color_grade(&mut c, &grade);
+        let grade_ms = t2.elapsed().as_secs_f64() * 1000.0;
+
+        println!(
+            "  [{name:<4}] mesh={mesh_ms:6.1} ms | blur(120px)={blur_ms:6.1} ms | 3D-LUT+grain={grade_ms:6.1} ms | total={:6.1} ms",
+            mesh_ms + blur_ms + grade_ms
+        );
+    };
+
+    run_pass(BackendMode::Cpu, "CPU");
+    if has_gpu {
+        run_pass(BackendMode::Gpu, "GPU");
+    }
+    gpu::set_backend_mode(BackendMode::Auto);
+    Ok(())
 }
