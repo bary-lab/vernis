@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1200px; height: 630px; overflow: hidden;
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: radial-gradient(circle at 18% 22%, rgba(56,189,248,0.28), transparent 52%),
+                radial-gradient(circle at 78% 28%, rgba(139,92,246,0.36), transparent 52%),
+                radial-gradient(circle at 86% 78%, rgba(244,63,94,0.26), transparent 48%),
+                #050712;
+    color: #fff; display: flex; align-items: center; justify-content: space-between;
+    padding: 56px 64px; position: relative;
+  }
+  .orb1 { position: absolute; right: 120px; top: -60px; width: 420px; height: 420px; border-radius: 50%; background: rgba(56,189,248,0.75); filter: blur(60px); mix-blend-mode: screen; }
+  .orb2 { position: absolute; right: 20px; bottom: -40px; width: 420px; height: 420px; border-radius: 50%; background: rgba(168,85,247,0.75); filter: blur(64px); mix-blend-mode: screen; }
+  .left { width: 618px; z-index: 2; display: flex; flex-direction: column; gap: 24px; }
+  .badge { display: inline-block; padding: 8px 16px; border-radius: 999px; background: rgba(15,23,42,0.6); border: 1px solid rgba(56,189,248,0.5); font-size: 13px; letter-spacing: 1px; color: #E0F2FE; }
+  h1 { font-size: 80px; font-weight: 800; letter-spacing: -2.4px; background: linear-gradient(95deg, #fff, #E0F2FE 55%, #38BDF8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .sub { font-size: 28px; font-weight: 600; color: #F1F5F9; }
+  .desc { font-size: 18px; color: #94A3B8; line-height: 1.5; }
+  .card {
+    width: 406px; height: 440px; z-index: 2; border-radius: 26px; padding: 28px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.13), rgba(255,255,255,0.04));
+    border: 1.5px solid rgba(255,255,255,0.35);
+    backdrop-filter: blur(32px) saturate(155%);
+    box-shadow: 0 32px 72px rgba(0,0,0,0.55);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .row { padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); display: flex; justify-content: space-between; font-size: 15px; }
+</style>
+</head>
+<body>
+  <div class="orb1"></div>
+  <div class="orb2"></div>
+  <div class="left">
+    <div><span class="badge">RELEASE v2.0 · BENCHMARK TARGET</span></div>
+    <h1>Vernis 2.0</h1>
+    <div class="sub">AI 原生无头图层与海报设计合成引擎</div>
+    <div class="desc">Same-machine Headless Chromium vs ImageMagick 7 vs Vernis Rust benchmark card.</div>
+  </div>
+  <div class="card">
+    <div class="row"><span>Glass Card · Backdrop Blur</span><span>r=32px</span></div>
+    <div class="row"><span>Aurora Orbs · Screen</span><span>100%</span></div>
+    <div class="row"><span>CJK + Variable Display</span><span>wght 800</span></div>
+    <div class="row"><span>Visual Audit · WCAG AA+</span><span>100/100</span></div>
+  </div>
+</body>
+</html>

@@ -112,3 +112,6 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 
 ## v1.9.0 — Warm 4K & 8K GPU vs CPU Microbenchmark Suite (`vernis bench`)
 - Added built-in `vernis bench [--8k]` subcommand benchmarking Aurora Mesh, 120px Giant Gaussian Blur, and 3D LUT + Vignette + Film Grain on both 10-core CPU NEON SIMD and Apple M5 Metal `wgpu` GPU at 4K UHD (8.3M px) and 8K UHD (33.2M px).
+
+## v1.9.1 — Zero-Copy OS `mmap` Font Loading & Single-Flight Font Cache
+- Replaced eager heap `std::fs::read` for large font collections (`PingFang.ttc` 72 MB) with zero-dependency RAII read-only Unix `mmap` (`FontData::Mapped`) and single-flight cache locking, slashing single-poster & 50-batch peak RSS and eliminating cold-start disk-copy overhead.
