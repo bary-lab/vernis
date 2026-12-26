@@ -283,6 +283,7 @@ pub struct ComputedNode {
     pub truncated: bool,
     pub overflow_chars: usize,
     pub text_bounds_height: f32,
+    pub is_curved_arc: bool,
     pub has_backdrop_blur: bool,
     pub opacity: f32,
     pub is_mask: bool,
@@ -1121,7 +1122,7 @@ fn record_node(
         LayerKind::Qr { .. } => "qr",
         LayerKind::Svg { .. } => "svg",
     };
-    let (text_content, text_color, font_size, font_weight) = match &layer.kind {
+    let (text_content, text_color, font_size, font_weight, is_curved_arc) = match &layer.kind {
         LayerKind::Text { content, style } => {
             let approx_color = match &style.fill {
                 Paint::Solid(c) => Some(*c),
@@ -1135,9 +1136,20 @@ fn record_node(
                 approx_color,
                 Some(style.font_size),
                 Some(style.weight),
+                style.arc_radius.is_some(),
             )
         }
-        _ => (None, None, None, None),
+        LayerKind::Qr { fg, .. } => {
+            let approx_color = match fg {
+                Paint::Solid(c) => Some(*c),
+                Paint::LinearGradient { stops, .. }
+                | Paint::RadialGradient { stops, .. }
+                | Paint::ConicGradient { stops, .. } => stops.first().map(|s| s.color),
+                _ => Some(Color::WHITE),
+            };
+            (None, approx_color, None, None, false)
+        }
+        _ => (None, None, None, None, false),
     };
     let (truncated, overflow_chars, text_bounds_height) = match &lbox.text_layout {
         Some(tl) => (tl.truncated, tl.overflow_chars, tl.height),
@@ -1162,6 +1174,7 @@ fn record_node(
         truncated,
         overflow_chars,
         text_bounds_height,
+        is_curved_arc,
         has_backdrop_blur: layer.backdrop_blur.is_some(),
         opacity: layer.opacity,
         is_mask: layer.is_mask,

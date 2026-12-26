@@ -38,6 +38,7 @@ pub enum IssueKind {
     SiblingOverlap,
     LowWcagContrast,
     SubjectOcclusion,
+    QrScannability,
 }
 
 impl IssueKind {
@@ -49,6 +50,7 @@ impl IssueKind {
             IssueKind::SiblingOverlap => "sibling_overlap",
             IssueKind::LowWcagContrast => "low_wcag_contrast",
             IssueKind::SubjectOcclusion => "subject_occlusion",
+            IssueKind::QrScannability => "qr_scannability",
         }
     }
 }
@@ -260,7 +262,7 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
         }
     }
 
-    // 2. Pairwise text-on-text overlap check
+    // 2. Pairwise text-on-text overlap check (skip concentric circular arc text boxes)
     let text_nodes: Vec<&ComputedNode> = full
         .nodes
         .iter()
@@ -270,6 +272,9 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
         for j in (i + 1)..text_nodes.len() {
             let a = text_nodes[i];
             let b = text_nodes[j];
+            if a.is_curved_arc || b.is_curved_arc {
+                continue;
+            }
             let area = rect_intersection_area(a.rect, b.rect);
             if area > 16.0 {
                 let min_area = (a.rect[2] * a.rect[3]).min(b.rect[2] * b.rect[3]).max(1.0);
@@ -304,7 +309,11 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
         let is_large = fsize >= 24.0 || (fsize >= 18.66 && fweight >= 700);
         let required_aa = if is_large { 3.0 } else { 4.5 };
 
-        let (avg_bg, worst_ratio) = sample_bg_contrast(&bg_out.canvas, n.rect, fg);
+        let (avg_bg, worst_ratio) = if n.is_curved_arc {
+            sample_arc_bg_contrast(&bg_out.canvas, n.rect, fg)
+        } else {
+            sample_bg_contrast(&bg_out.canvas, n.rect, fg)
+        };
         let avg_ratio = fg.contrast_ratio(avg_bg);
         let effective = avg_ratio.min(worst_ratio * 1.15);
         let passes_aa = effective >= required_aa;
@@ -339,6 +348,49 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
                 metric: avg_ratio,
                 threshold: required_aa,
                 suggestion: "Add dark/frosted backdrop-blur glass scrim behind text or adjust text color".into(),
+            });
+        }
+    }
+
+    // 3b. QR Code Scannability Audit (size >= 44px and foreground/background contrast >= 3.0:1)
+    for n in &full.nodes {
+        if n.kind_tag != "qr" || is_decorative(n) {
+            continue;
+        }
+        let min_dim = n.rect[2].min(n.rect[3]);
+        if min_dim < 44.0 {
+            issues.push(AuditIssue {
+                kind: IssueKind::QrScannability,
+                severity: Severity::Error,
+                node_id: n.id.clone(),
+                other_id: None,
+                rect: n.rect,
+                message: format!(
+                    "QR code '#{}' is too small ({:.0}px, minimum 44px for reliable scanning)",
+                    n.id, min_dim
+                ),
+                metric: min_dim,
+                threshold: 44.0,
+                suggestion: "Increase QR size to at least 64x64px with >= 6px quiet-zone padding".into(),
+            });
+        }
+        let fg = n.text_color.unwrap_or(Color::WHITE);
+        let (avg_bg, _) = sample_bg_contrast(&bg_out.canvas, n.rect, fg);
+        let ratio = fg.contrast_ratio(avg_bg);
+        if ratio < 3.0 {
+            issues.push(AuditIssue {
+                kind: IssueKind::QrScannability,
+                severity: Severity::Error,
+                node_id: n.id.clone(),
+                other_id: None,
+                rect: n.rect,
+                message: format!(
+                    "QR code '#{}' contrast too low ({:.2}:1, need >= 3.0:1 for camera scan)",
+                    n.id, ratio
+                ),
+                metric: ratio,
+                threshold: 3.0,
+                suggestion: "Add a solid high-contrast quiet-zone background behind the QR code".into(),
             });
         }
     }
@@ -478,6 +530,39 @@ pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResul
 
         for iss in &current_report.issues {
             match iss.kind {
+                IssueKind::QrScannability => {
+                    if let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id) {
+                        if iss.metric < 44.0 && (iss.threshold - 44.0).abs() < 1.0 {
+                            layer.layout.width = Dim::Px(68.0);
+                            layer.layout.height = Dim::Px(68.0);
+                        } else {
+                            let fg_light = match &layer.kind {
+                                LayerKind::Qr {
+                                    fg: Paint::Solid(c),
+                                    ..
+                                } => c.relative_luminance() >= 0.35,
+                                _ => true,
+                            };
+                            let bg = if fg_light {
+                                Color::from_rgb8(10, 14, 24)
+                            } else {
+                                Color::from_rgb8(250, 250, 252)
+                            };
+                            layer.fills = vec![Paint::Solid(bg)];
+                            layer.corner_radii = [10.0; 4];
+                            if layer.layout.padding == [0.0; 4] {
+                                layer.layout.padding = [8.0; 4];
+                            }
+                        }
+                        actions.push(AutofixAction {
+                            pass,
+                            node_id: iss.node_id.clone(),
+                            issue: IssueKind::QrScannability,
+                            action: "Enforced scannable QR contrast backing and safe dimensions".into(),
+                        });
+                        changed = true;
+                    }
+                }
                 IssueKind::LowWcagContrast => {
                     if let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id) {
                         let fg = match &layer.kind {
@@ -757,13 +842,50 @@ fn draw_box(canvas: &mut Canvas, rect: [f32; 4], color: Color, width: f32) {
 }
 
 fn hide_text_layers(layer: &mut Layer) {
-    if let LayerKind::Text { style, .. } = &mut layer.kind {
-        // Hide only glyph ink while preserving layout geometry and any frosted glass / scrim fills on the text box!
-        style.opacity = 0.0;
+    match &mut layer.kind {
+        LayerKind::Text { style, .. } => {
+            // Hide only glyph ink while preserving layout geometry and any frosted glass / scrim fills on the text box!
+            style.opacity = 0.0;
+        }
+        LayerKind::Qr { fg, .. } => {
+            // Preserve QR backing fill while hiding modules to measure true contrast against backing!
+            *fg = Paint::None;
+        }
+        _ => {}
     }
     for ch in &mut layer.children {
         hide_text_layers(ch);
     }
+}
+
+/// Samples background contrast around the circular ring where curved arc glyphs actually sit.
+fn sample_arc_bg_contrast(bg: &Canvas, rect: [f32; 4], fg: Color) -> (Color, f32) {
+    let cx = rect[0] + rect[2] * 0.5;
+    let cy = rect[1] + rect[3] * 0.5;
+    let r = rect[2].min(rect[3]) * 0.36;
+    let mut sum_r = 0.0f32;
+    let mut sum_g = 0.0f32;
+    let mut sum_b = 0.0f32;
+    let mut ratios = Vec::with_capacity(24);
+    for i in 0..24 {
+        let ang = (i as f32 / 24.0) * std::f32::consts::TAU;
+        let px = (cx + r * ang.cos()).round() as i32;
+        let py = (cy + r * ang.sin()).round() as i32;
+        if px >= 0 && py >= 0 && px < bg.width as i32 && py < bg.height as i32 {
+            let c = bg.get_pixel(px as u32, py as u32).to_straight_color();
+            sum_r += c.r;
+            sum_g += c.g;
+            sum_b += c.b;
+            ratios.push(fg.contrast_ratio(c));
+        }
+    }
+    if ratios.is_empty() {
+        return sample_bg_contrast(bg, rect, fg);
+    }
+    let n = ratios.len() as f32;
+    ratios.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let p15 = ratios[(ratios.len() * 15 / 100).min(ratios.len() - 1)];
+    (Color::new(sum_r / n, sum_g / n, sum_b / n, 1.0), p15)
 }
 
 fn is_decorative(n: &ComputedNode) -> bool {

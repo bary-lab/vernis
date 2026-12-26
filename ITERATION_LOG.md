@@ -162,3 +162,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v2.8.0 — Zero-Dep ISO/IEC 18004 QR Code Vector Primitive & Multi-Shape SVG Importer
 - Built `src/qr.rs`: pure-Rust ISO/IEC 18004 Byte-mode QR encoder (Versions 1–6, Level-M GF(256) Reed-Solomon EC, BCH(15,5) format info, optimal 8-mask selection) rendering scannable analytical vector QR codes (`qr#id "https://..."`) with configurable squircle `dot-radius`, gradient fills, and container backgrounds.
 - Built `src/svg_import.rs`: zero-dep multi-shape SVG parser supporting external `.svg` files and inline `<svg>...</svg>` snippets (`viewBox`, `<path>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`, `<polygon>`, `<polyline>`, `currentColor` inheritance, and per-shape fills/strokes) via `svg#id "..."`.
+
+## v2.9.0 — QR Scannability & Curved-Arc Visual Audit + Updated Slim 5-Tool MCP Server
+- Upgraded `src/eval.rs` with **QR Code Scannability Auditing** (`QrScannability`: checks minimum 44px dimensions + `>= 3.0:1` module-vs-background contrast, auto-injecting solid quiet-zone backing pills under `--autofix`) and ring-circumference background contrast sampling for curved arc typography.
+- Upgraded `vernis_dsl_guide` and `vernis_render` (`backend` selector) in `src/mcp.rs` plus `--backend auto|cpu|gpu` on `vernis batch` in `src/main.rs`.

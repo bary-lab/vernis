@@ -257,6 +257,20 @@ fn cmd_batch(args: &[String]) -> Result<()> {
                     .parse()
                     .map_err(|_| VernisError::Cli("Invalid --cols".into()))?;
             }
+            "--backend" => {
+                i += 1;
+                let b = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --backend".into()))?
+                    .to_ascii_lowercase();
+                let mode = match b.as_str() {
+                    "auto" => BackendMode::Auto,
+                    "cpu" => BackendMode::Cpu,
+                    "gpu" => BackendMode::Gpu,
+                    _ => return Err(VernisError::Cli(format!("Unknown backend '{b}' (auto|cpu|gpu)"))),
+                };
+                gpu::set_backend_mode(mode);
+            }
             s if !s.starts_with('-') && tmpl.is_none() => tmpl = Some(PathBuf::from(s)),
             other => return Err(VernisError::Cli(format!("Unknown batch option '{other}'"))),
         }

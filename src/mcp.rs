@@ -116,6 +116,7 @@ fn build_tools_list() -> JsonValue {
                 ("scene_path", "string", "Path to a .vrn scene file"),
                 ("output_path", "string", "Output image path (.png, .jpg, .webp, .svg)"),
                 ("quality", "number", "JPEG quality 1..100 (default 92)"),
+                ("backend", "string", "Optional compute backend: 'auto', 'cpu', or 'gpu'"),
                 ("params", "object", "Optional key-value map for {{param}} template injection"),
             ],
             &["output_path"],
@@ -215,6 +216,15 @@ fn call_render(args: Option<&JsonValue>, fonts: &FontRegistry) -> Result<String>
         .get("quality")
         .and_then(JsonValue::as_f64)
         .map_or(92, |v| v.clamp(1.0, 100.0) as u8);
+
+    if let Some(b) = a.get("backend").and_then(JsonValue::as_str) {
+        let mode = match b.to_ascii_lowercase().as_str() {
+            "cpu" => crate::gpu::BackendMode::Cpu,
+            "gpu" => crate::gpu::BackendMode::Gpu,
+            _ => crate::gpu::BackendMode::Auto,
+        };
+        crate::gpu::set_backend_mode(mode);
+    }
 
     let mut params = HashMap::new();
     if let Some(obj) = a.get("params").and_then(JsonValue::as_object) {
@@ -460,16 +470,33 @@ canvas 1200x630 {
   }
 }"##
         .to_string(),
-        _ => "Vernis .vrn Pipeline DSL Summary:\n\
+        "exhibition" => r##"// Vernis Studio Exhibition Poster (3D Perspective + Curved Seal + Rich Spans + QR + Optical FX)
+canvas 1080x1440 {
+  bg: paper-grain(#F4EFE6, 0.045);
+  display: flex-col; padding: 64; justify: space-between;
+  |> grade { lut: "editorial-matte" 0.3; bloom: 0.78 20 0.25 #FFF4E0; grain: 0.02 1.0 mono; }
+  text#head "FORM & [#E11D48 bold LIGHT] 2026" { rich: true; font: "display" 84 800; tracking: -2.2; fill: #111318; }
+  frame#card {
+    w: 520; h: 320; radius: 28; smooth: 0.6; padding: 36;
+    rotate-x: 8; rotate-y: -14; perspective: 1100; sheen: 0.45;
+    fill: linear(135deg, #111827, #1E293B);
+    shadow: 0 36 72 rgba(0,0,0,0.32);
+    text#in "3D Perspective Glass Surface" { font: "display" 30 700; fill: #F8FAFC; }
+  }
+  qr#ticket "https://vernis.dev/exhibition" { size: 92 92; fill: #111318; bg: #FFFFFF; padding: 8; radius: 12; dot-radius: 0.3; }
+}"##
+        .to_string(),
+        _ => "Vernis .vrn Pipeline DSL Summary (v3 Studio):\n\
 - Variables: $name = value; | Templates: {{param | default}} | Color helpers: alpha(c, a), lighten(c, f), darken(c, f)\n\
 - Reusable styles: @style name { ... } -> frame#id use(name) { ... }\n\
-- Nodes: canvas WxH, frame, rect, circle, ellipse, star, path, text, image (all support #id)\n\
+- Nodes: canvas WxH, frame, rect, circle, ellipse, star, path, text, image, qr (ISO QR vector), svg (file or inline <svg>)\n\
 - Layout: display (flex-row|flex-col|grid|block), position (relative|absolute), anchor (9-point), w/h (px|%|auto), gap, padding, margin, justify, align, grow, cols (fr/px/%/repeat)\n\
-- Visuals: fill (solid, linear, radial, conic, mesh, dot-grid, line-grid), stroke (width inside|center|outside paint dash(...) cap(...) join(...)), radius, smooth (0.6 = Apple squircle), backdrop-blur (R saturate(1.4) brightness(1.04) noise(0.02)), blur, shadow (dx dy blur [spread] color, prefix 'inset'), clip: true, mask: true|luminance|invert\n\
+- 3D & 2D Transforms: rotate, rotate-x, rotate-y, perspective (default 1200), sheen (optical glass specular), scale, skew, translate, pivot\n\
+- Visuals: fill (solid, linear, radial, conic, mesh, dot-grid, line-grid, brushed-metal, halftone, paper-grain, scanlines), stroke (width inside|center|outside paint dash(...) cap(...) join(...)), radius, smooth (0.6 = squircle), backdrop-blur (R saturate(1.4) brightness(1.04) noise(0.02)), blur, shadow, clip: true, mask: true|luminance|invert\n\
 - 24 Blend modes: normal, multiply, screen, overlay, darken, lighten, color-dodge, color-burn, hard-light, soft-light, difference, exclusion, add, hue, saturation, color, luminosity, source-in/out/atop, destination-over/in/out, xor\n\
-- Pipeline grading: |> grade { exposure, contrast, levels, saturation, vibrance, temperature, duotone, lut: \"kodak-portra\" 0.5, vignette, grain }\n\
+- Pipeline grading & Optical FX: |> grade { exposure, contrast, levels, saturation, vibrance, temperature, shadows, highlights, duotone, lut: \"kodak-portra\" 0.5, bloom: 0.72 22 0.35 #FFF, chromatic: 1.5, sharpen: 0.25 1.2, vignette, grain }\n\
 - LUT Presets: kodak-portra, cinestill-800t, teal-orange, fuji-velvia, editorial-matte, noir-silver (or any .cube path)\n\
-- Typography: font: \"display|sans|serif|didot|condensed|mono|pingfang|songti\" size weight [italic]; tracking; leading; max-lines; text-stroke; text-shadow; gradient fills."
+- Typography: font: \"display|sans|serif|didot|condensed|mono|pingfang|songti\" size weight [italic]; rich: true (**bold**, [#HEX bold 1.2x text]); arc-radius / arc-angle / arc-inside (curved circular text); tracking; leading; max-lines; text-stroke; text-shadow; gradient fills."
             .to_string(),
     }
 }
