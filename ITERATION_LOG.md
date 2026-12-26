@@ -41,3 +41,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v0.8.0 — Flexbox, CSS Grid, Anchor Layout & Full Layer-Tree Compositor
 - Built `src/layout.rs`: Flexbox (`row`/`col`/`wrap`/`grow`/`shrink`/`justify`/`align`/`gap`/`padding`/`margin`), CSS Grid (`px`/`%`/`fr`/`auto` tracks + `col-span`/`row-span`), and 9-point Anchor positioning with intrinsic text measurement.
 - Built `src/scene.rs`: Unified layer tree supporting stacked fills, inside/center/outside gradient strokes, squircles, clipping masks with nested backdrop-blur preservation, alpha/luminance child masks, per-layer blur/color grading/transforms, z-index ordering, and layout telemetry recording for `eval`.
+
+## v0.9.0 — Pipeline Layer Compositing DSL (`.vrn`) & Zero-Dep JSON/CSV Engine
+- Built zero-dep RFC 8259 JSON parser/serializer (`src/dsl/json.rs`) and RFC 4180 CSV/JSONL batch dataset loader (`src/dsl/csv.rs`).
+- Built full `.vrn` Pipeline DSL (`src/dsl/mod.rs`): `$variables`, `{{param | default}}` batch template interpolation, `alpha()`/`lighten()`/`darken()` color expressions, `@style` mixins with `use(...)`, `|> grade` / `|> blur` / `|> blend` pipeline stages, stacked fills, gradient specular strokes, backdrop blur, shadows, and Flexbox/Grid/Anchor properties.
