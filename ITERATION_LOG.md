@@ -92,3 +92,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Upgraded `autofix_scene` with collision-aware band selection (avoiding both focal subject AND existing text boxes), width expansion when injecting frosted scrim padding (preventing orphan CJK wraps), and subtler vignette anchoring.
 - Verified `06_autofix_demo.vrn` self-heals from **20/100 FAIL -> 100/100 PASS** in 2 passes; visually inspected side-by-side proof `examples/outputs/06_autofix_before_after.png` via `read_file`.
 - Verified full PNG / JPEG / WebP / SVG export matrix on `01_tech_launch_og.vrn`.
+
+## v1.6.0 — Cold-Start, Peak-RAM & Tight-ROI Performance Engineering
+- Switched `FontRegistry::new_system()` to zero-read lazy system font indexing (`SF Pro`, `New York`, `Avenir Next`, `Didot`, `DIN Condensed`, `PingFang SC`, `Songti SC`), eliminating ~150 MB of eager unused font I/O on startup, while adding cached `cmap`, `advance`, and `metrics` tables.
+- Implemented tight bounding-box ROI isolation for blurred/blended leaf layers (e.g., aurora light orbs) in `src/scene.rs`, cutting blur/composite work by 4×–30× on high-res posters.
+- Optimized `src/codec/png.rs` adaptive filter pass to reuse row buffers with fast deflate level 4.

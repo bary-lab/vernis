@@ -21,6 +21,7 @@ pub fn encode_png(canvas: &Canvas) -> Result<Vec<u8>> {
     let mut prev_row = vec![0u8; stride];
     let mut cur_row = vec![0u8; stride];
     let mut cand = vec![0u8; stride];
+    let mut best_line = vec![0u8; stride];
 
     for y in 0..(h as usize) {
         if opaque {
@@ -35,43 +36,16 @@ pub fn encode_png(canvas: &Canvas) -> Result<Vec<u8>> {
             cur_row.copy_from_slice(&straight[src_off..src_off + stride]);
         }
 
-        // Adaptive heuristic: test None(0), Sub(1), Up(2), Paeth(4) and pick lowest sum-of-abs
-        let mut best_filter = 0u8;
-        let mut best_score = usize::MAX;
-        let mut best_line = cur_row.clone();
-
-        // Filter 0: None
-        let score0: usize = cur_row.iter().map(|&b| (b as i8).unsigned_abs() as usize).sum();
-        best_score = best_score.min(score0);
-
-        // Filter 1: Sub
+        // Fast adaptive filter selection: Sub(1) vs Paeth(4) (reusing pre-allocated buffers!)
+        let mut best_filter = 1u8;
         let mut score1 = 0usize;
         for i in 0..stride {
             let a = if i >= bpp { cur_row[i - bpp] } else { 0 };
             let v = cur_row[i].wrapping_sub(a);
-            cand[i] = v;
+            best_line[i] = v;
             score1 += (v as i8).unsigned_abs() as usize;
         }
-        if score1 < best_score {
-            best_score = score1;
-            best_filter = 1;
-            best_line.copy_from_slice(&cand);
-        }
 
-        // Filter 2: Up
-        let mut score2 = 0usize;
-        for i in 0..stride {
-            let v = cur_row[i].wrapping_sub(prev_row[i]);
-            cand[i] = v;
-            score2 += (v as i8).unsigned_abs() as usize;
-        }
-        if score2 < best_score {
-            best_score = score2;
-            best_filter = 2;
-            best_line.copy_from_slice(&cand);
-        }
-
-        // Filter 4: Paeth
         let mut score4 = 0usize;
         for i in 0..stride {
             let a = if i >= bpp { cur_row[i - bpp] } else { 0 };
@@ -81,7 +55,7 @@ pub fn encode_png(canvas: &Canvas) -> Result<Vec<u8>> {
             cand[i] = v;
             score4 += (v as i8).unsigned_abs() as usize;
         }
-        if score4 < best_score {
+        if score4 < score1 {
             best_filter = 4;
             best_line.copy_from_slice(&cand);
         }
@@ -91,7 +65,7 @@ pub fn encode_png(canvas: &Canvas) -> Result<Vec<u8>> {
         prev_row.copy_from_slice(&cur_row);
     }
 
-    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6);
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 4);
 
     let mut out = Vec::with_capacity(compressed.len() + 128);
     out.extend_from_slice(&PNG_SIG);

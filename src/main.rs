@@ -418,7 +418,7 @@ fn cmd_inspect(args: &[String]) -> Result<()> {
     match sub.as_str() {
         "fonts" => {
             let filter = args.get(1).map(|s| s.to_ascii_lowercase());
-            let fonts = FontRegistry::new_system();
+            let fonts = FontRegistry::new_system_all();
             let mut count = 0usize;
             for f in fonts.faces() {
                 if let Some(flt) = &filter
