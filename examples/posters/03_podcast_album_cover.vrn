@@ -92,16 +92,21 @@ canvas 1400x1400 {
       position: absolute;
       anchor: center;
       w: 256; h: 256;
-      fill: linear(145deg, #FF6442 0%, $vermilion 55%, #C82812 100%);
-      stroke: 2 inside rgba(246,240,228,0.45);
+      fill: linear(145deg, #FF704D 0%, $vermilion 55%, #D63016 100%);
+      stroke: 2 inside rgba(246,240,228,0.52);
       display: flex-col;
       justify: space-between;
       align: center;
       padding: 36 20;
 
-      text#vl_top "SIDE A · 33 RPM" { font: "mono" 11 700; tracking: 1.5; fill: $ivory; text-align: center; }
-      circle#spindle { w: 24; h: 24; fill: #0B0D14; stroke: 2 outside rgba(246,240,228,0.45); }
-      text#vl_bot "VRN-042" { font: "mono" 13 700; tracking: 2.0; fill: $ivory; text-align: center; }
+      circle#vl_ring {
+        position: absolute; anchor: center; w: 224; h: 224;
+        stroke: 1 center rgba(18,10,7,0.38);
+      }
+
+      text#vl_top "SIDE A · 33 RPM" { font: "mono" 11.5 700; tracking: 1.5; fill: #120A07; text-align: center; }
+      circle#spindle { w: 24; h: 24; fill: #0B0D14; stroke: 2 outside rgba(246,240,228,0.55); }
+      text#vl_bot "VRN-042" { font: "mono" 13.5 700; tracking: 2.0; fill: #120A07; text-align: center; }
     }
   }
 
@@ -201,8 +206,8 @@ canvas 1400x1400 {
 
       frame#zh_title_row {
         display: flex-row;
-        align: end;
-        gap: 20;
+        align: center;
+        gap: 22;
 
         text#zh_title "午夜频率" {
           font: "pingfang" 66 600;
@@ -211,10 +216,16 @@ canvas 1400x1400 {
           fill: $ivory;
         }
 
-        text#zh_ep "第 042 期" {
-          font: "mono" 22 700;
-          tracking: 2.0;
-          fill: $vermilion;
+        frame#ep_num_pill {
+          radius: 10;
+          padding: 7 16;
+          fill: rgba(255,77,46,0.18);
+          stroke: 1.2 inside rgba(255,112,77,0.65);
+          text#zh_ep "第 042 期" {
+            font: "mono" 20 700;
+            tracking: 1.8;
+            fill: #FF9478;
+          }
         }
       }
 

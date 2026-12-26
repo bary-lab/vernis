@@ -248,7 +248,7 @@ canvas 1242x2400 {
 
               frame#hc_left {
                 display: flex-col; gap: 10; w: 360;
-                text#hc_tag "ACTIVE PIPELINE" { font: "mono" 12.5 600; tracking: 1.6; fill: #34D399; }
+                text#hc_tag "ACTIVE PIPELINE" { font: "mono" 12.5 700; tracking: 1.6; fill: #A7F3D0; }
                 text#hc_title "海报视觉评分 98" { font: "pingfang" 30 600; fill: #FFFFFF; }
                 text#hc_sub "WCAG AA 对比度全部通过 · 零文字截断 · 3D LUT 已启用" {
                   w: 350; font: "pingfang" 16 400; leading: 1.45; fill: #CBD5E1;
@@ -296,13 +296,25 @@ canvas 1242x2400 {
                 }
               }
 
-              // Crisp glowing Bezier curve chart
-              path#chart_curve {
-                w: 536; h: 118;
-                viewbox: 0 0 536 118;
-                d: "M 4 98 C 62 96 96 54 152 62 C 208 70 246 28 308 36 C 370 44 416 12 472 18 C 498 21 518 10 532 8";
-                stroke: 4.5 center linear(90deg, #38BDF8 0%, #818CF8 55%, #34D399 100%) cap(round) join(round);
-                shadow: 0 10 24 rgba(56,189,248,0.48);
+              // Crisp glowing Bezier curve chart + translucent area fill
+              frame#chart_stage {
+                w: 536; h: 122;
+                position: relative;
+
+                path#chart_area {
+                  position: absolute; x: 0; y: 0; w: 536; h: 122;
+                  viewbox: 0 0 536 122;
+                  d: "M 4 98 C 62 96 96 54 152 62 C 208 70 246 28 308 36 C 370 44 416 12 472 18 C 498 21 518 10 532 8 L 532 122 L 4 122 Z";
+                  fill: linear(180deg, rgba(56,189,248,0.28) 0%, rgba(129,140,248,0.10) 62%, rgba(56,189,248,0.0) 100%);
+                }
+
+                path#chart_curve {
+                  position: absolute; x: 0; y: 0; w: 536; h: 122;
+                  viewbox: 0 0 536 122;
+                  d: "M 4 98 C 62 96 96 54 152 62 C 208 70 246 28 308 36 C 370 44 416 12 472 18 C 498 21 518 10 532 8";
+                  stroke: 4.5 center linear(90deg, #38BDF8 0%, #818CF8 55%, #34D399 100%) cap(round) join(round);
+                  shadow: 0 8 22 rgba(56,189,248,0.55);
+                }
               }
             }
 
@@ -392,10 +404,10 @@ canvas 1242x2400 {
     }
   }
 
-  // FLOATING BACKDROP-BLURRED GLASS CALLOUT PILLS OVERLAPPING PHONE EDGES
+  // FLOATING BACKDROP-BLURRED GLASS CALLOUT PILLS OVERLAPPING TITANIUM PHONE EDGES CLEANLY
   frame#callout_left use(float_pill) {
     position: absolute;
-    x: 48; y: 980; w: 340;
+    x: 24; y: 1138; w: 320;
     role: "overlay-ok";
 
     circle#cl_dot {
@@ -407,13 +419,13 @@ canvas 1242x2400 {
     frame#cl_txt {
       display: flex-col; gap: 2;
       text#cl_t "真背景毛玻璃" { font: "pingfang" 20 600; fill: #FFFFFF; }
-      text#cl_s "无黑边 · 饱和增艳" { font: "pingfang" 14.5 400; fill: #94A3B8; }
+      text#cl_s "无黑边 · 饱和增艳" { font: "pingfang" 14.5 400; fill: #CBD5E1; }
     }
   }
 
   frame#callout_right use(float_pill) {
     position: absolute;
-    x: 846; y: 1410; w: 348;
+    x: 896; y: 1624; w: 322;
     role: "overlay-ok";
 
     circle#cr_dot {
@@ -425,7 +437,7 @@ canvas 1242x2400 {
     frame#cr_txt {
       display: flex-col; gap: 2;
       text#cr_t "AI 视觉自动审计" { font: "pingfang" 20 600; fill: #FFFFFF; }
-      text#cr_s "WCAG 对比度自愈" { font: "pingfang" 14.5 400; fill: #94A3B8; }
+      text#cr_s "WCAG 对比度自愈" { font: "pingfang" 14.5 400; fill: #CBD5E1; }
     }
   }
 
