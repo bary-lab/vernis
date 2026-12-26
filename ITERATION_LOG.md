@@ -78,7 +78,17 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Refined `02_ecommerce_product.vrn`: liquid-smooth brushed titanium headband via new dual-contour stroker, machined gimbal hinge bolts, optical single-line `¥ 3,899` price lockup (`vernis eval`: **100/100 PASS**).
 - Verified both outputs pixel-by-pixel via `read_file` at high resolution.
 
+## v1.4.0 — 50-Image Data-Driven Batch Marketing Stress Test & Contact Sheet
+- Created parameterized template `examples/posters/05_batch_marketing_template.vrn` and 50-record multilingual dataset `examples/posters/campaigns_50.json` spanning 5 brand palettes.
+- Executed `vernis batch` across all 10 CPU cores, rendering all 50 full 1200×630 posters plus a tiled 5×10 Contact Sheet (`examples/outputs/05_batch_50_contact_sheet.png`).
+- Visually inspected the 50-poster contact sheet and individual variants via `read_file`; eliminated single-character CJK widow wrapping and balanced metric typography (`508 TOPS`, `0.04%`, `4.8×`) on a single punchy line.
+
 ## v1.3.0 — Visual Craft Pass #2: Podcast Album Cover & App Store Mockup (100/100 Audit)
 - Refined `03_podcast_album_cover.vrn`: vintage obsidian ink on vermilion vinyl center label with concentric hairline ring and pill-framed `第 042 期` episode lockup (`vernis eval`: **100/100 PASS**).
 - Refined `04_appstore_mockup.vrn`: silky continuous sparkline + area gradient fill inside Titanium iPhone viewport, WCAG-elevated pipeline tag, zero-collision floating backdrop-blur callout pills overlapping the titanium frame cleanly (`vernis eval`: **100/100 PASS across 44 text elements**).
 - Verified both outputs pixel-by-pixel via `read_file` at high resolution.
+
+## v1.4.0 — 50-Image Data-Driven Batch Marketing Stress Test & Contact Sheet
+- Created parameterized template `examples/posters/05_batch_marketing_template.vrn` and 50-record multilingual dataset `examples/posters/campaigns_50.json` spanning 5 brand palettes.
+- Executed `vernis batch` across all 10 CPU cores, rendering all 50 full 1200×630 posters plus a tiled 5×10 Contact Sheet (`examples/outputs/05_batch_50_contact_sheet.png`).
+- Visually inspected the 50-poster contact sheet and individual variants via `read_file`; eliminated single-character CJK widow wrapping and balanced metric typography (`508 TOPS`, `0.04%`, `4.8×`) on a single punchy line.
