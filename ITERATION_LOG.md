@@ -184,3 +184,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
   - 50-poster batch: **0.96 s JPG (`52.0 img/s`, 105 MB RSS) / 1.17 s PNG (`42.6 img/s`, 131 MB RSS)** (**20.1×–24.6× faster than IM · 12.7×–15.5× faster than Chrome**)
   - 4K/8K Metal GPU: **38.0 ms (4K, 5.4× vs CPU)** and **98.9 ms (8K, 4.5× vs CPU, 8.9× LUT)**.
 - Updated `BENCHMARK_REPORT.md` and re-rendered `examples/outputs/benchmark_comparison.png` (**100/100 eval**).
+
+## v3.2.0 — Final v3 Studio Documentation, QR/3D/Optical Integration Gate & Production Binaries
+- Updated bilingual `README.md`, `README_CN.md`, and `DSL_REFERENCE.md` covering all v3 studio capabilities (3D perspective + sheen, curved arc typography, rich inline spans, bloom/chromatic/sharpen/3-way color wheels, procedural brushed-metal/halftone/paper-grain textures, ISO QR codes, multi-shape SVG importer) and fresh v3.1 benchmark tables & 8-poster visual gallery.
+- Added `integration_v3_studio_features_and_qr_autofix` end-to-end test verifying 3D perspective + brushed metal + SVG + rich spans + curved arc + bloom/chromatic/sharpen + QR scannability autofix (`<100 → 100/100`).
+- Rebuilt final `v3.2.0` `release-lite` and `release-full --features gpu` single binaries and passed all zero-warning CPU/GPU tests and Clippy checks.

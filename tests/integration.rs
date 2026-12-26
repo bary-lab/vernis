@@ -204,3 +204,46 @@ fn integration_csv_batch_pipeline() {
     assert!(sheet.exists());
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn integration_v3_studio_features_and_qr_autofix() {
+    let fonts = FontRegistry::new_system();
+    // Broken QR (dark modules on dark bg + too small) + 3D card + curved arc + rich spans + SVG icon + bloom
+    let dsl = r##"
+    canvas 640x420 {
+      bg: paper-grain(#101420, 0.04);
+      |> grade { bloom: 0.75 14 0.25 #BAE6FD; chromatic: 0.8; sharpen: 0.15 1.0; }
+      frame#card {
+        position: absolute; x: 40; y: 36; w: 380; h: 200;
+        rotate-x: 6; rotate-y: -10; perspective: 1100; sheen: 0.3;
+        radius: 20; smooth: 0.6; padding: 24; display: flex-col; gap: 10;
+        fill: brushed-metal(#1E293B, #334155, 15deg, 0.6);
+        svg#ico "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='9'/></svg>" {
+          size: 24 24; fill: #38BDF8;
+        }
+        text#rich_t "Vernis [#38BDF8 bold 1.15x Studio] **v3**" {
+          rich: true; font: "display" 24 700; fill: #FFFFFF;
+        }
+      }
+      text#arc_t "SEAL · 2026" {
+        position: absolute; x: 460; y: 40; w: 140; h: 140;
+        font: "mono" 11 700; arc-radius: 48; arc-angle: -90; fill: #E2E8F0;
+      }
+      qr#bad_qr "https://vernis.dev" {
+        position: absolute; x: 480; y: 240; size: 32 32;
+        fill: #141824;
+      }
+    }
+    "##;
+    let scene = parse_scene(dsl, &HashMap::new(), Path::new(".")).unwrap();
+    let res = autofix_scene(&scene, &fonts).unwrap();
+    assert!(
+        res.before.score < 100,
+        "Tiny low-contrast QR must be flagged by eval"
+    );
+    assert_eq!(
+        res.after.score, 100,
+        "Autofix should heal tiny low-contrast QR to 100/100, got issues: {:?}",
+        res.after.issues
+    );
+}
