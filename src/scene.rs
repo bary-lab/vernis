@@ -345,16 +345,18 @@ fn render_layer(
 
     record_node(layer, lbox, parent_id, nodes);
 
+    let needs_group_transform = !layer.transform.is_identity() && !layer.children.is_empty();
     let needs_isolated = layer.blend_mode != BlendMode::Normal
         || layer.opacity < 0.999
         || layer.blur > 0.1
         || !layer.grade.is_noop()
-        || has_mask_child(layer);
+        || has_mask_child(layer)
+        || needs_group_transform;
 
     if needs_isolated {
         let mut isolated = Canvas::new(dst.width, dst.height);
         // If this isolated layer uses backdrop blur, apply backdrop blur directly onto `dst` first
-        // (underneath the isolated composite) OR sample `dst` for frosted glass!
+        // using its transformed shape mask so frosted glass reflects the true background!
         if let Some(bb) = &layer.backdrop_blur
             && let Some((shape_path, fill_rule)) = build_layer_path(layer, lbox)
         {
@@ -363,7 +365,16 @@ fn render_layer(
             apply_backdrop_blur(dst, &mask, bb);
         }
 
-        render_layer_contents(layer, lbox, &mut isolated, ctx, nodes, false)?;
+        if needs_group_transform {
+            // Render layer + children un-transformed into `isolated`, then warp the whole group together!
+            let mut local_layer = layer.clone();
+            local_layer.transform = LayerTransform::identity();
+            render_layer_contents(&local_layer, lbox, &mut isolated, ctx, nodes, false)?;
+            let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
+            isolated = warp_canvas_affine(&isolated, &mat);
+        } else {
+            render_layer_contents(layer, lbox, &mut isolated, ctx, nodes, false)?;
+        }
 
         // Apply child mask if present
         if let Some((mask_idx, mask_child)) = layer
@@ -753,6 +764,37 @@ fn record_node(layer: &Layer, lbox: &LayoutBox, parent_id: &str, nodes: &mut Vec
         opacity: layer.opacity,
         is_mask: layer.is_mask,
     });
+}
+
+/// Warps an entire layer group canvas through an affine `Transform2D` with bilinear filtering.
+fn warp_canvas_affine(src: &Canvas, mat: &Transform2D) -> Canvas {
+    let Some(inv) = mat.invert() else {
+        return src.clone();
+    };
+    let w = src.width;
+    let h = src.height;
+    let mut out = Canvas::new(w, h);
+    let sw = w as f32;
+    let sh = h as f32;
+    out.parallel_rows_mut(|y, row| {
+        let dy = y as f32 + 0.5;
+        for x in 0..w {
+            let dx = x as f32 + 0.5;
+            let (sx, sy) = inv.map_point(dx, dy);
+            if sx < -0.5 || sy < -0.5 || sx > sw + 0.5 || sy > sh + 0.5 {
+                continue;
+            }
+            let p = src.sample_bilinear(sx - 0.5, sy - 0.5);
+            if p[3] > 1e-4 {
+                let off = (x as usize) * 4;
+                row[off] = (p[0].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                row[off + 1] = (p[1].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                row[off + 2] = (p[2].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                row[off + 3] = (p[3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            }
+        }
+    });
+    out
 }
 
 /// Helper used by mask layers if explicitly masking an arbitrary buffer.

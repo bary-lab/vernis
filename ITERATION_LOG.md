@@ -67,3 +67,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Measured complete `release-lite` binary size with full engine + eval + autofix + 5-tool MCP: **1.0 MB (1,035,168 bytes)** — well under the 1.8 MB target.
 - Authored and rendered 4 commercial-grade poster designs (`01_tech_launch_og.vrn`, `02_ecommerce_product.vrn`, `03_podcast_album_cover.vrn`, `04_appstore_mockup.vrn`).
 - Performed full pixel visual inspection via `read_file` and automated `vernis eval` audits; identified 3 high-impact engine upgrades for v1.1.0: contiguous curved-stroke polygonization (eliminating segment slits on thick arcs/sparklines), unified rotated-container group rasterization, and exact candidate-line measurement in CJK+Latin text wrapping.
+
+## v1.1.0 — Visual-Driven Engine Upgrades: Seamless Curved Strokes, Rotated Groups & Precision Wrap
+- Replaced segmented quad stroking in `src/vector.rs` with a true continuous dual-contour (outer + reversed inner) ribbon polygonizer with smooth miter/bevel/round elbows and semicircular round caps — eliminating all curve segment slits on thick arcs and sparklines.
+- Added unified affine group warping (`warp_canvas_affine`) in `src/scene.rs` so rotated/skewed/scaled containers transform all children (text, bars, nested cards) together cleanly while preserving transformed backdrop blur.
+- Upgraded `src/text.rs` and `src/layout.rs` to measure full candidate lines (accounting for kerning and negative tracking) with subpixel auto-width cushion, eliminating false wrapping on tracked labels like `¥ 3,899`.

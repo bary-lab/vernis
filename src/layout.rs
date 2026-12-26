@@ -346,17 +346,29 @@ fn layout_node(
 
     // Shape text if Text layer
     let text_layout = match &node.kind {
-        LayerKind::Text { content, style } => Some(layout_text(
-            fonts,
-            content,
-            style,
-            if content_w > 1.0 { Some(content_w) } else { None },
-            if st.height != Dim::Auto || st.max_h.is_some() {
-                Some(content_h)
+        LayerKind::Text { content, style } => {
+            // Give auto-sized text a tiny +1.5px subpixel rounding cushion so measured single-line labels never spuriously wrap
+            let wrap_w = if content_w > 1.0 {
+                if st.width == Dim::Auto {
+                    Some(content_w + 1.5)
+                } else {
+                    Some(content_w)
+                }
             } else {
                 None
-            },
-        )),
+            };
+            Some(layout_text(
+                fonts,
+                content,
+                style,
+                wrap_w,
+                if st.height != Dim::Auto || st.max_h.is_some() {
+                    Some(content_h)
+                } else {
+                    None
+                },
+            ))
+        }
         _ => None,
     };
 

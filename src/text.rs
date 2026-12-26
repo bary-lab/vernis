@@ -140,43 +140,57 @@ pub fn layout_text(
         if let Some(limit_w) = max_w {
             let tokens = tokenize_cjk_latin(para);
             let mut cur_line: Vec<char> = Vec::new();
-            let mut cur_w = 0.0f32;
 
             for tok in tokens {
                 let is_ws = tok.iter().all(|c| c.is_whitespace());
                 if is_ws && cur_line.is_empty() {
                     continue;
                 }
-                let tok_w = measure_chars(fonts, primary_id, cjk_id, &tok, style);
-                if cur_line.is_empty() || cur_w + tok_w <= limit_w + 0.5 {
-                    cur_line.extend_from_slice(&tok);
-                    cur_w = measure_chars(fonts, primary_id, cjk_id, &cur_line, style);
+                if cur_line.is_empty() {
+                    let tok_w = measure_chars(fonts, primary_id, cjk_id, &tok, style);
+                    if tok_w > limit_w + 1.0 && tok.len() > 1 {
+                        // Emergency char-by-char wrap for very long unbroken Latin words/URLs
+                        for ch in tok {
+                            let mut cand = cur_line.clone();
+                            cand.push(ch);
+                            let cw = measure_chars(fonts, primary_id, cjk_id, &cand, style);
+                            if !cur_line.is_empty() && cw > limit_w + 1.0 {
+                                all_lines.push(std::mem::take(&mut cur_line));
+                            }
+                            cur_line.push(ch);
+                        }
+                    } else {
+                        cur_line.extend_from_slice(&tok);
+                    }
+                    continue;
+                }
+                let mut cand = cur_line.clone();
+                cand.extend_from_slice(&tok);
+                let cand_w = measure_chars(fonts, primary_id, cjk_id, &cand, style);
+                if cand_w <= limit_w + 1.0 {
+                    cur_line = cand;
                 } else if is_ws {
-                    // Drop trailing whitespace at line wrap
                     trim_trailing_spaces(&mut cur_line);
                     all_lines.push(std::mem::take(&mut cur_line));
-                    cur_w = 0.0;
-                } else if tok_w > limit_w {
-                    // Emergency char-by-char wrap for very long unbroken Latin words/URLs
-                    if !cur_line.is_empty() {
+                } else {
+                    let tok_w = measure_chars(fonts, primary_id, cjk_id, &tok, style);
+                    if tok_w > limit_w + 1.0 && tok.len() > 1 {
                         trim_trailing_spaces(&mut cur_line);
                         all_lines.push(std::mem::take(&mut cur_line));
-                        cur_w = 0.0;
-                    }
-                    for ch in tok {
-                        let cw = measure_chars(fonts, primary_id, cjk_id, &[ch], style);
-                        if !cur_line.is_empty() && cur_w + cw > limit_w + 0.5 {
-                            all_lines.push(std::mem::take(&mut cur_line));
-                            cur_w = 0.0;
+                        for ch in tok {
+                            let mut c2 = cur_line.clone();
+                            c2.push(ch);
+                            let cw = measure_chars(fonts, primary_id, cjk_id, &c2, style);
+                            if !cur_line.is_empty() && cw > limit_w + 1.0 {
+                                all_lines.push(std::mem::take(&mut cur_line));
+                            }
+                            cur_line.push(ch);
                         }
-                        cur_line.push(ch);
-                        cur_w += cw;
+                    } else {
+                        trim_trailing_spaces(&mut cur_line);
+                        all_lines.push(std::mem::take(&mut cur_line));
+                        cur_line.extend_from_slice(&tok);
                     }
-                } else {
-                    trim_trailing_spaces(&mut cur_line);
-                    all_lines.push(std::mem::take(&mut cur_line));
-                    cur_line.extend_from_slice(&tok);
-                    cur_w = tok_w;
                 }
             }
             if !cur_line.is_empty() {

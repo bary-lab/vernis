@@ -1010,7 +1010,7 @@ fn stroke_single_polyline(
     for &pt in pts {
         if clean
             .last()
-            .is_none_or(|&(lx, ly)| (pt.0 - lx).abs() > 1e-4 || (pt.1 - ly).abs() > 1e-4)
+            .is_none_or(|&(lx, ly)| (pt.0 - lx).abs() > 1e-3 || (pt.1 - ly).abs() > 1e-3)
         {
             clean.push(pt);
         }
@@ -1018,7 +1018,7 @@ fn stroke_single_polyline(
     if closed && clean.len() >= 2 {
         let f = clean[0];
         let l = *clean.last().unwrap();
-        if (f.0 - l.0).abs() < 1e-4 && (f.1 - l.1).abs() < 1e-4 {
+        if (f.0 - l.0).abs() < 1e-3 && (f.1 - l.1).abs() < 1e-3 {
             clean.pop();
         }
     }
@@ -1029,119 +1029,175 @@ fn stroke_single_polyline(
     let n = clean.len();
     let seg_count = if closed { n } else { n - 1 };
 
-    type StrokeSeg = ((f32, f32), (f32, f32), (f32, f32));
-    // Emit each segment as a quad + joins + caps (clean, artifact-free, works with NonZero!)
-    let mut segs: Vec<StrokeSeg> = Vec::with_capacity(seg_count);
+    // Unit tangent & left-normal (-uy, ux) for each segment
+    let mut normals: Vec<(f32, f32)> = Vec::with_capacity(seg_count);
+    let mut tangents: Vec<(f32, f32)> = Vec::with_capacity(seg_count);
     for i in 0..seg_count {
         let a = clean[i];
         let b = clean[(i + 1) % n];
         let dx = b.0 - a.0;
         let dy = b.1 - a.1;
-        let len = (dx * dx + dy * dy).sqrt();
-        if len < 1e-5 {
-            continue;
+        let len = (dx * dx + dy * dy).sqrt().max(1e-6);
+        let ux = dx / len;
+        let uy = dy / len;
+        tangents.push((ux, uy));
+        normals.push((-uy, ux));
+    }
+
+    // Build seamless continuous left & right offset contours so curved thick strokes have ZERO slits!
+    let mut left_pts: Vec<(f32, f32)> = Vec::with_capacity(n * 2);
+    let mut right_pts: Vec<(f32, f32)> = Vec::with_capacity(n * 2);
+
+    let push_join = |side_pts: &mut Vec<(f32, f32)>,
+                     p: (f32, f32),
+                     n1: (f32, f32),
+                     n2: (f32, f32),
+                     sign: f32,
+                     is_outer: bool| {
+        let a1 = (n1.0 * sign, n1.1 * sign);
+        let a2 = (n2.0 * sign, n2.1 * sign);
+        let dot = (a1.0 * a2.0 + a1.1 * a2.1).clamp(-1.0, 1.0);
+        // Almost colinear (smooth flattened curve vertex): exact bisector miter!
+        if dot > 0.96 || !is_outer {
+            let bx = a1.0 + a2.0;
+            let by = a1.1 + a2.1;
+            let blen = (bx * bx + by * by).sqrt();
+            if blen > 1e-4 {
+                let scale = (half / (0.5 * (1.0 + dot)).sqrt().max(0.25)).min(half * style.miter_limit.max(1.5));
+                side_pts.push((p.0 + (bx / blen) * scale, p.1 + (by / blen) * scale));
+                return;
+            }
         }
-        let nx = -dy / len * half;
-        let ny = dx / len * half;
-        segs.push((a, b, (nx, ny)));
-
-        out.move_to(a.0 + nx, a.1 + ny)
-            .line_to(b.0 + nx, b.1 + ny)
-            .line_to(b.0 - nx, b.1 - ny)
-            .line_to(a.0 - nx, a.1 - ny)
-            .close();
-    }
-    if segs.is_empty() {
-        return;
-    }
-
-    // Joins
-    let join_count = if closed { segs.len() } else { segs.len() - 1 };
-    for i in 0..join_count {
-        let (_, p, n1) = segs[i];
-        let (_, _, n2) = segs[(i + 1) % segs.len()];
         match style.join {
             LineJoin::Round => {
-                append_disc(out, p.0, p.1, half);
+                let ang1 = a1.1.atan2(a1.0);
+                let mut ang2 = a2.1.atan2(a2.0);
+                let mut diff = ang2 - ang1;
+                while diff > PI {
+                    diff -= TAU;
+                }
+                while diff < -PI {
+                    diff += TAU;
+                }
+                ang2 = ang1 + diff;
+                let steps = ((diff.abs() * half * 0.5).ceil() as usize).clamp(2, 12);
+                for s in 0..=steps {
+                    let t = s as f32 / steps as f32;
+                    let a = ang1 + (ang2 - ang1) * t;
+                    side_pts.push((p.0 + a.cos() * half, p.1 + a.sin() * half));
+                }
             }
             LineJoin::Bevel => {
-                out.move_to(p.0, p.1)
-                    .line_to(p.0 + n1.0, p.1 + n1.1)
-                    .line_to(p.0 + n2.0, p.1 + n2.1)
-                    .close();
-                out.move_to(p.0, p.1)
-                    .line_to(p.0 - n1.0, p.1 - n1.1)
-                    .line_to(p.0 - n2.0, p.1 - n2.1)
-                    .close();
+                side_pts.push((p.0 + a1.0 * half, p.1 + a1.1 * half));
+                side_pts.push((p.0 + a2.0 * half, p.1 + a2.1 * half));
             }
             LineJoin::Miter => {
-                let cross = n1.0 * n2.1 - n1.1 * n2.0;
-                let sign = if cross >= 0.0 { -1.0 } else { 1.0 };
-                let a1 = (n1.0 * sign, n1.1 * sign);
-                let a2 = (n2.0 * sign, n2.1 * sign);
-                let dot = (a1.0 * a2.0 + a1.1 * a2.1) / (half * half);
-                let denom = (1.0 + dot).max(1e-5);
-                let miter_scale = 1.0 / (denom * 0.5).sqrt();
-                if miter_scale <= style.miter_limit {
-                    let mx = (a1.0 + a2.0) / denom;
-                    let my = (a1.1 + a2.1) / denom;
-                    out.move_to(p.0, p.1)
-                        .line_to(p.0 + a1.0, p.1 + a1.1)
-                        .line_to(p.0 + mx, p.1 + my)
-                        .line_to(p.0 + a2.0, p.1 + a2.1)
-                        .close();
+                let denom = (0.5 * (1.0 + dot)).max(1e-5);
+                let miter_ratio = 1.0 / denom.sqrt();
+                if miter_ratio <= style.miter_limit {
+                    let bx = a1.0 + a2.0;
+                    let by = a1.1 + a2.1;
+                    let blen = (bx * bx + by * by).sqrt().max(1e-5);
+                    let scale = half * miter_ratio;
+                    side_pts.push((p.0 + (bx / blen) * scale, p.1 + (by / blen) * scale));
                 } else {
-                    out.move_to(p.0, p.1)
-                        .line_to(p.0 + a1.0, p.1 + a1.1)
-                        .line_to(p.0 + a2.0, p.1 + a2.1)
-                        .close();
+                    side_pts.push((p.0 + a1.0 * half, p.1 + a1.1 * half));
+                    side_pts.push((p.0 + a2.0 * half, p.1 + a2.1 * half));
                 }
             }
         }
-    }
+    };
 
-    // End caps for open polylines
-    if !closed {
-        let (start, _, n_start) = segs[0];
-        let (_, end, n_end) = *segs.last().unwrap();
+    if closed {
+        for i in 0..n {
+            let prev = (i + n - 1) % n;
+            let n1 = normals[prev];
+            let n2 = normals[i];
+            let cross = n1.0 * n2.1 - n1.1 * n2.0;
+            push_join(&mut left_pts, clean[i], n1, n2, 1.0, cross < 0.0);
+            push_join(&mut right_pts, clean[i], n1, n2, -1.0, cross > 0.0);
+        }
+        // Emit outer contour forward, inner contour reversed (opposite winding -> clean ring!)
+        if let Some(&first) = left_pts.first() {
+            out.move_to(first.0, first.1);
+            for &pt in &left_pts[1..] {
+                out.line_to(pt.0, pt.1);
+            }
+            out.close();
+        }
+        if let Some(&last) = right_pts.last() {
+            out.move_to(last.0, last.1);
+            for &pt in right_pts.iter().rev().skip(1) {
+                out.line_to(pt.0, pt.1);
+            }
+            out.close();
+        }
+    } else {
+        // Start vertex
+        let n0 = normals[0];
+        let t0 = tangents[0];
+        let p0 = clean[0];
         match style.cap {
-            LineCap::Butt => {}
-            LineCap::Round => {
-                append_disc(out, start.0, start.1, half);
-                append_disc(out, end.0, end.1, half);
-            }
             LineCap::Square => {
-                // Tangent back at start: (-n_start.1, n_start.0)
-                let ts = (n_start.1, -n_start.0);
-                out.move_to(start.0 + n_start.0, start.1 + n_start.1)
-                    .line_to(start.0 - n_start.0, start.1 - n_start.1)
-                    .line_to(start.0 - n_start.0 - ts.0, start.1 - n_start.1 - ts.1)
-                    .line_to(start.0 + n_start.0 - ts.0, start.1 + n_start.1 - ts.1)
-                    .close();
-                let te = (n_end.1, -n_end.0);
-                out.move_to(end.0 + n_end.0, end.1 + n_end.1)
-                    .line_to(end.0 + n_end.0 + te.0, end.1 + n_end.1 + te.1)
-                    .line_to(end.0 - n_end.0 + te.0, end.1 - n_end.1 + te.1)
-                    .line_to(end.0 - n_end.0, end.1 - n_end.1)
-                    .close();
+                left_pts.push((p0.0 + (n0.0 - t0.0) * half, p0.1 + (n0.1 - t0.1) * half));
+                right_pts.push((p0.0 + (-n0.0 - t0.0) * half, p0.1 + (-n0.1 - t0.1) * half));
+            }
+            LineCap::Butt | LineCap::Round => {
+                left_pts.push((p0.0 + n0.0 * half, p0.1 + n0.1 * half));
+                right_pts.push((p0.0 - n0.0 * half, p0.1 - n0.1 * half));
             }
         }
-    }
-}
 
-fn append_disc(out: &mut Path, cx: f32, cy: f32, r: f32) {
-    let steps = ((r * 2.0).ceil() as usize).clamp(8, 24);
-    for i in 0..steps {
-        let a = (i as f32) * TAU / (steps as f32);
-        let px = cx + r * a.cos();
-        let py = cy + r * a.sin();
-        if i == 0 {
-            out.move_to(px, py);
-        } else {
-            out.line_to(px, py);
+        // Interior vertices
+        for i in 1..(n - 1) {
+            let n1 = normals[i - 1];
+            let n2 = normals[i];
+            let cross = n1.0 * n2.1 - n1.1 * n2.0;
+            push_join(&mut left_pts, clean[i], n1, n2, 1.0, cross < 0.0);
+            push_join(&mut right_pts, clean[i], n1, n2, -1.0, cross > 0.0);
         }
+
+        // End vertex
+        let n_end = normals[seg_count - 1];
+        let t_end = tangents[seg_count - 1];
+        let p_end = clean[n - 1];
+        match style.cap {
+            LineCap::Square => {
+                left_pts.push((p_end.0 + (n_end.0 + t_end.0) * half, p_end.1 + (n_end.1 + t_end.1) * half));
+                right_pts.push((p_end.0 + (-n_end.0 + t_end.0) * half, p_end.1 + (-n_end.1 + t_end.1) * half));
+            }
+            LineCap::Butt | LineCap::Round => {
+                left_pts.push((p_end.0 + n_end.0 * half, p_end.1 + n_end.1 * half));
+                right_pts.push((p_end.0 - n_end.0 * half, p_end.1 - n_end.1 * half));
+            }
+        }
+
+        // Assemble single continuous closed ribbon: left forward -> end cap -> right backward -> start cap
+        out.move_to(left_pts[0].0, left_pts[0].1);
+        for &pt in &left_pts[1..] {
+            out.line_to(pt.0, pt.1);
+        }
+        if style.cap == LineCap::Round {
+            let start_ang = n_end.1.atan2(n_end.0);
+            let steps = ((half * 0.8).ceil() as usize).clamp(6, 20);
+            for s in 1..steps {
+                let a = start_ang - PI * (s as f32 / steps as f32);
+                out.line_to(p_end.0 + a.cos() * half, p_end.1 + a.sin() * half);
+            }
+        }
+        for &pt in right_pts.iter().rev() {
+            out.line_to(pt.0, pt.1);
+        }
+        if style.cap == LineCap::Round {
+            let start_ang = (-n0.1).atan2(-n0.0);
+            let steps = ((half * 0.8).ceil() as usize).clamp(6, 20);
+            for s in 1..steps {
+                let a = start_ang - PI * (s as f32 / steps as f32);
+                out.line_to(p0.0 + a.cos() * half, p0.1 + a.sin() * half);
+            }
+        }
+        out.close();
     }
-    out.close();
 }
 
 /// Converts an SVG elliptical arc command into 1..=4 cubic Bézier segments (W3C F.6.5/F.6.6).
