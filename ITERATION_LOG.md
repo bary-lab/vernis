@@ -127,3 +127,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 
 ## v2.1.0 — Comprehensive End-to-End Integration & Regression Test Suite
 - Added `tests/integration.rs` verifying external `.cube` 3D LUT loading, PNG/JPEG/WebP/SVG multi-format export, embedded photo compositing + blend masks, MCP `vernis_eval --autofix` roundtrip, CSV batch rendering + contact sheet, and automated 100/100 visual audit regression gates on all 4 commercial hero posters and the `06_autofix_demo.vrn` before/after self-healing pipeline.
+
+## v2.2.0 — Bilingual Documentation, DSL Reference & Final Two-Tier Production Release
+- Authored full bilingual documentation (`README.md` & `README_CN.md`) featuring the 7-poster visual gallery, same-machine benchmark summaries, MCP client configuration, and architecture map, plus complete `.vrn` grammar reference (`DSL_REFERENCE.md`).
+- Rebuilt final `v2.2.0` `release-lite` (pure CPU SIMD) and `release-full` (`--features gpu`, Metal `wgpu`) single binaries and re-verified all CPU tests, GPU parity tests, integration regression gates, and strict `-D warnings` Clippy passes.
