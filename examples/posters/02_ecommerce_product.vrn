@@ -178,22 +178,34 @@ canvas 1200x1600 {
       stroke: 24 center linear(180deg, #2D2520, #14100E) cap(round);
     }
 
-    // Precision machined left & right titanium yokes
+    // Precision machined left & right titanium yokes + gimbal hinge bolts
     frame#yoke_left {
       position: absolute;
-      x: 106; y: 396; w: 26; h: 120;
+      x: 106; y: 396; w: 26; h: 124;
       radius: 13;
       fill: linear(90deg, #4E3E2F, #E5C89B 45%, #8D704F);
-      stroke: 1 inside rgba(255,245,228,0.35);
+      stroke: 1 inside rgba(255,245,228,0.42);
       shadow: 4 10 20 rgba(0,0,0,0.6);
+    }
+    circle#bolt_left {
+      position: absolute;
+      x: 112; y: 424; w: 14; h: 14;
+      fill: radial(0.35 0.35 0.65 0.65, #FFF7E8, #B68F5E 65%, #3B2D1F);
+      stroke: 1 inside rgba(255,250,240,0.5);
     }
     frame#yoke_right {
       position: absolute;
-      x: 588; y: 396; w: 26; h: 120;
+      x: 588; y: 396; w: 26; h: 124;
       radius: 13;
       fill: linear(90deg, #8D704F, #E5C89B 55%, #4E3E2F);
-      stroke: 1 inside rgba(255,245,228,0.35);
+      stroke: 1 inside rgba(255,245,228,0.42);
       shadow: -4 10 20 rgba(0,0,0,0.6);
+    }
+    circle#bolt_right {
+      position: absolute;
+      x: 594; y: 424; w: 14; h: 14;
+      fill: radial(0.35 0.35 0.65 0.65, #FFF7E8, #B68F5E 65%, #3B2D1F);
+      stroke: 1 inside rgba(255,250,240,0.5);
     }
 
     // LEFT EAR CUSHION (soft plush lambskin memory foam)
@@ -353,19 +365,21 @@ canvas 1200x1600 {
       align: center;
 
       frame#price_col {
-        display: flex-col; gap: 4;
+        w: 520;
+        display: flex-col; gap: 6; align: start;
         text#price_lbl "首发臻享价 · 限量编号典藏" { font: "pingfang" 15 400; fill: #CBBBA5; }
         frame#price_num_row {
-          display: flex-row; align: end; gap: 14;
+          w: 520;
+          display: flex-row; align: end; gap: 18;
           text#price_val "¥ 3,899" {
             font: "display" 54 800;
-            tracking: -1.4;
-            leading: 1.0;
+            tracking: -1.0;
+            leading: 1.05;
             fill: linear(90deg, #FFFFFF, $gold_hi);
           }
           text#price_orig "零售价 ¥ 4,599" {
             font: "pingfang" 17 400;
-            fill: #8C7F70;
+            fill: #9A8C7B;
           }
         }
       }

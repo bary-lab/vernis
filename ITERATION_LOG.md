@@ -72,3 +72,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Replaced segmented quad stroking in `src/vector.rs` with a true continuous dual-contour (outer + reversed inner) ribbon polygonizer with smooth miter/bevel/round elbows and semicircular round caps — eliminating all curve segment slits on thick arcs and sparklines.
 - Added unified affine group warping (`warp_canvas_affine`) in `src/scene.rs` so rotated/skewed/scaled containers transform all children (text, bars, nested cards) together cleanly while preserving transformed backdrop blur.
 - Upgraded `src/text.rs` and `src/layout.rs` to measure full candidate lines (accounting for kerning and negative tracking) with subpixel auto-width cushion, eliminating false wrapping on tracked labels like `¥ 3,899`.
+
+## v1.2.0 — Visual Craft Pass #1: Tech Launch OG & Luxury Product Poster (100/100 Audit)
+- Refined `01_tech_launch_og.vrn`: unified tilted 3D back card, luminous aurora boost, continuous glowing sparkline + area gradient fill, crisp single-line telemetry header (`vernis eval`: **100/100 PASS**).
+- Refined `02_ecommerce_product.vrn`: liquid-smooth brushed titanium headband via new dual-contour stroker, machined gimbal hinge bolts, optical single-line `¥ 3,899` price lockup (`vernis eval`: **100/100 PASS**).
+- Verified both outputs pixel-by-pixel via `read_file` at high resolution.

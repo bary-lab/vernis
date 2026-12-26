@@ -53,28 +53,28 @@ canvas 1200x630 {
   // Luminous blurred aurora orbs (positioned right behind the frosted glass cards!)
   circle#orb_cyan {
     position: absolute;
-    x: 690; y: -70; w: 380; h: 380;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.85) 0%, rgba(56,189,248,0.22) 55%, rgba(56,189,248,0.0) 100%);
+    x: 670; y: -60; w: 420; h: 420;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.95) 0%, rgba(56,189,248,0.34) 52%, rgba(56,189,248,0.0) 100%);
     blend: screen;
-    blur: 55;
+    blur: 52;
     role: "decor";
   }
 
   circle#orb_violet {
     position: absolute;
-    x: 840; y: 210; w: 420; h: 420;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.82) 0%, rgba(99,102,241,0.28) 55%, rgba(99,102,241,0.0) 100%);
+    x: 820; y: 195; w: 450; h: 450;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.92) 0%, rgba(99,102,241,0.38) 54%, rgba(99,102,241,0.0) 100%);
     blend: screen;
-    blur: 64;
+    blur: 60;
     role: "decor";
   }
 
   circle#orb_rose {
     position: absolute;
-    x: 640; y: 360; w: 300; h: 300;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(244,63,94,0.72) 0%, rgba(244,63,94,0.0) 100%);
+    x: 630; y: 345; w: 340; h: 340;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(244,63,94,0.82) 0%, rgba(244,63,94,0.0) 100%);
     blend: screen;
-    blur: 52;
+    blur: 50;
     role: "decor";
   }
 
@@ -363,25 +363,38 @@ canvas 1200x630 {
 
         // Bottom live performance sparkline widget
         frame#perf_box {
-          w: 358; h: 86;
+          w: 358; h: 88;
           radius: 14; smooth: 0.6;
-          fill: rgba(4,7,15,0.52);
-          stroke: 1 inside rgba(255,255,255,0.10);
+          fill: rgba(4,7,15,0.56);
+          stroke: 1 inside rgba(255,255,255,0.12);
           padding: 12 16;
           display: flex-col;
           justify: space-between;
 
           frame#perf_hdr {
-            display: flex-row; justify: space-between; w: 326;
-            text#ph1 "THROUGHPUT · 10-CORE NEON SIMD" { font: "mono" 10.5 600; tracking: 0.8; fill: #94A3B8; }
-            text#ph2 "PNG / JPG / WebP / SVG" { font: "mono" 10.5 600; fill: #38BDF8; }
+            display: flex-row; justify: space-between; align: center; w: 326;
+            text#ph1 "10-CORE NEON SIMD" { font: "mono" 10.5 600; tracking: 0.6; fill: #94A3B8; }
+            text#ph2 "PNG · JPG · WebP · SVG" { font: "mono" 10.5 600; fill: #38BDF8; }
           }
 
-          path#spark {
-            w: 326; h: 36;
-            viewbox: 0 0 326 36;
-            d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 2 326 4";
-            stroke: 2.5 center linear(90deg, #38BDF8, #A855F7, #34D399) cap(round) join(round);
+          frame#spark_stage {
+            w: 326; h: 38;
+            position: relative;
+
+            path#spark_area {
+              position: absolute; x: 0; y: 0; w: 326; h: 38;
+              viewbox: 0 0 326 38;
+              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 326 5 L 326 38 L 0 38 Z";
+              fill: linear(180deg, rgba(56,189,248,0.28) 0%, rgba(139,92,246,0.10) 60%, rgba(56,189,248,0.0) 100%);
+            }
+
+            path#spark {
+              position: absolute; x: 0; y: 0; w: 326; h: 38;
+              viewbox: 0 0 326 38;
+              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 326 5";
+              stroke: 3.0 center linear(90deg, #38BDF8, #A855F7, #34D399) cap(round) join(round);
+              shadow: 0 4 12 rgba(56,189,248,0.55);
+            }
           }
         }
       }
