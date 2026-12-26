@@ -1,0 +1,68 @@
+// Intentional AI-draft poster with 4 real failure modes for `vernis eval --autofix` visual proof:
+// 1. Low WCAG contrast (white text over bright sunlit sky)
+// 2. Subject/face focal occlusion (caption directly covering central portrait silhouette)
+// 3. Text truncation (max-lines: 1 overflowing container)
+// 4. Out-of-bounds element clipping off right canvas edge
+
+canvas 800x600 {
+  bg: linear(180deg, #E0F2FE 0%, #BAE6FD 48%, #FDE68A 100%);
+
+  // Bright warm sunlit halo
+  circle#sun {
+    position: absolute; x: 240; y: 30; w: 340; h: 340;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(255,255,255,0.92), rgba(254,240,138,0.0));
+    role: "decor";
+  }
+
+  // Stylized warm-lit portrait / product centerpiece tagged as `role: "subject"`
+  frame#portrait_subject {
+    position: absolute;
+    x: 270; y: 170; w: 260; h: 270;
+    radius: 130;
+    fill: radial(0.45 0.35 0.65 0.65, #FDBA74 0%, #EA580C 58%, #9A3412 100%);
+    stroke: 3 inside rgba(255,255,255,0.65);
+    shadow: 0 24 54 rgba(124,45,18,0.35);
+    role: "subject";
+
+    circle#inner_gloss {
+      position: absolute; x: 52; y: 36; w: 96; h: 64;
+      fill: radial(0.5 0.5 0.5 0.5, rgba(255,255,255,0.55), rgba(255,255,255,0.0));
+      role: "decor";
+    }
+  }
+
+  // BUG #1: White headline directly over bright sunlit sky (fails WCAG AA!)
+  text#hero_title "SUNLIT EDITORIAL 2026" {
+    position: absolute;
+    x: 48; y: 36; w: 704;
+    font: "display" 44 800;
+    text-align: center;
+    fill: #FFFFFF;
+  }
+
+  // BUG #2: Caption placed right over the subject's center (Subject Occlusion + Low Contrast!)
+  text#center_caption "夏日限定 · 琥珀光影特展" {
+    position: absolute;
+    x: 230; y: 275; w: 340;
+    font: "pingfang" 28 600;
+    text-align: center;
+    fill: #FFF7ED;
+  }
+
+  // BUG #3: Long subtitle forced into max-lines: 1 inside narrow box (Text Truncation!)
+  text#long_sub "这是一段在单行容器内必然触发截断告警的较长副标题文案示例，用于验证自动缩放修复能力" {
+    position: absolute;
+    x: 48; y: 506; w: 410;
+    font: "pingfang" 22 500;
+    fill: #1E293B;
+    max-lines: 1;
+  }
+
+  // BUG #4: CTA badge pushed off the right canvas edge (Out-of-Bounds!)
+  text#oob_cta "BOOK TICKETS →" {
+    position: absolute;
+    x: 685; y: 510; w: 220;
+    font: "display" 20 700;
+    fill: #0F172A;
+  }
+}

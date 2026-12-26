@@ -462,16 +462,16 @@ pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResul
         // If 2+ text nodes fail contrast against the scene background, add a tasteful edge vignette too
         if low_contrast_count >= 2 && working.grade.vignette.is_none() {
             working.grade.vignette = Some(VignetteSpec {
-                strength: 0.42,
-                radius: 0.48,
-                softness: 0.50,
-                color: Color::from_rgb8(6, 8, 16),
+                strength: 0.26,
+                radius: 0.62,
+                softness: 0.48,
+                color: Color::from_rgb8(8, 12, 24),
             });
             actions.push(AutofixAction {
                 pass,
                 node_id: "root".into(),
                 issue: IssueKind::LowWcagContrast,
-                action: "Injected protective edge vignette (strength=0.42) to elevate contrast".into(),
+                action: "Injected subtle edge vignette (strength=0.26) to anchor contrast".into(),
             });
             changed = true;
         }
@@ -515,7 +515,12 @@ pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResul
                             ..Default::default()
                         });
                         if layer.layout.padding == [0.0; 4] {
-                            layer.layout.padding = [10.0, 16.0, 10.0, 16.0];
+                            layer.layout.padding = [10.0, 18.0, 10.0, 18.0];
+                            // Expand explicit pixel width to preserve original text line width and prevent orphan wrap
+                            if let Dim::Px(w) = layer.layout.width {
+                                layer.layout.width = Dim::Px((w + 36.0).min(cw - 48.0));
+                                layer.layout.x = (layer.layout.x - 18.0).max(24.0);
+                            }
                         }
                         if fg_light
                             && let LayerKind::Text { style, .. } = &mut layer.kind
@@ -614,24 +619,50 @@ pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResul
                     }
                 }
                 IssueKind::SubjectOcclusion => {
-                    if let Some([_fx, fy, _fw, fh]) = current_report.focal_region
+                    if let Some(focal) = current_report.focal_region
                         && let Some(layer) = find_layer_mut(&mut working.root, &iss.node_id)
                     {
-                        let space_above = fy;
-                        let space_below = (ch - (fy + fh)).max(0.0);
-                        let target_y = if space_below >= space_above {
-                            (fy + fh + 20.0).min((ch - iss.rect[3] - 24.0).max(24.0))
-                        } else {
-                            24.0f32.min((fy - iss.rect[3] - 16.0).max(16.0))
-                        };
-                        let dy = target_y - iss.rect[1];
+                        let [_fx, fy, _fw, fh] = focal;
+                        let h = iss.rect[3].max(36.0);
+                        // Evaluate candidate vertical positions (below subject, above subject, bottom band, top band)
+                        // and pick the slot minimizing collision with BOTH the focal box and other text layers!
+                        let candidates = [
+                            (fy + fh + 10.0).clamp(24.0, (ch - h - 24.0).max(24.0)),
+                            (fy - h - 12.0).clamp(24.0, (ch - h - 24.0).max(24.0)),
+                            (ch - h - 24.0).max(24.0),
+                            24.0,
+                        ];
+                        let other_texts: Vec<[f32; 4]> = last_render
+                            .nodes
+                            .iter()
+                            .filter(|n| n.kind_tag == "text" && n.id != iss.node_id)
+                            .map(|n| n.rect)
+                            .collect();
+                        let best_y = candidates
+                            .into_iter()
+                            .min_by(|&ya, &yb| {
+                                let score_y = |yc: f32| -> f32 {
+                                    let r = [iss.rect[0], yc, iss.rect[2], h];
+                                    let f_ov = rect_intersection_area(r, focal) * 3.0;
+                                    let t_ov: f32 = other_texts
+                                        .iter()
+                                        .map(|&o| rect_intersection_area(r, o) * 4.0)
+                                        .sum();
+                                    f_ov + t_ov + (yc - iss.rect[1]).abs() * 0.05
+                                };
+                                score_y(ya)
+                                    .partial_cmp(&score_y(yb))
+                                    .unwrap_or(std::cmp::Ordering::Equal)
+                            })
+                            .unwrap_or(candidates[0]);
+                        let dy = best_y - iss.rect[1];
                         layer.layout.y += dy;
                         actions.push(AutofixAction {
                             pass,
                             node_id: iss.node_id.clone(),
                             issue: iss.kind,
                             action: format!(
-                                "Relocated away from subject/face focal zone (dy={dy:+.0}px)"
+                                "Relocated to clear band outside subject/face focal zone (dy={dy:+.0}px)"
                             ),
                         });
                         changed = true;
