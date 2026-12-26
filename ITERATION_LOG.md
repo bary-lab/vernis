@@ -124,3 +124,6 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
   - 50-Poster Batch: **1.44s JPG (34.6 img/s) / 1.93s PNG (25.9 img/s)** vs 21.1s (Chrome, **10.9×–14.6× faster**) vs 32.4s (IM, **16.8×–22.4× faster**)
   - 4K/8K Warm GPU speedup: **2.6× (4K: 86.9 ms)** and **3.1× (8K: 289.7 ms)** on Apple M5 Metal `wgpu`.
 - Authored `BENCHMARK_REPORT.md` and rendered visual benchmark infographic `examples/outputs/benchmark_comparison.png` directly via Vernis (**100/100 eval score**).
+
+## v2.1.0 — Comprehensive End-to-End Integration & Regression Test Suite
+- Added `tests/integration.rs` verifying external `.cube` 3D LUT loading, PNG/JPEG/WebP/SVG multi-format export, embedded photo compositing + blend masks, MCP `vernis_eval --autofix` roundtrip, CSV batch rendering + contact sheet, and automated 100/100 visual audit regression gates on all 4 commercial hero posters and the `06_autofix_demo.vrn` before/after self-healing pipeline.
