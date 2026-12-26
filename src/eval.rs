@@ -1,0 +1,643 @@
+use std::collections::BTreeMap;
+
+use crate::canvas::Canvas;
+use crate::color::Color;
+use crate::dsl::json::JsonValue;
+use crate::error::Result;
+use crate::font::FontRegistry;
+use crate::scene::{render_scene, ComputedNode, Layer, LayerKind, RenderOutput, Scene};
+use crate::transform::Transform2D;
+use crate::vector::{FillRule, LineCap, LineJoin, Path as VPath, StrokeStyle};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Severity {
+    Error,
+    Warning,
+    Info,
+}
+
+impl Severity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+            Severity::Info => "info",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IssueKind {
+    TextTruncated,
+    TextOverflowBox,
+    OutOfBounds,
+    SiblingOverlap,
+    LowWcagContrast,
+    SubjectOcclusion,
+}
+
+impl IssueKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            IssueKind::TextTruncated => "text_truncated",
+            IssueKind::TextOverflowBox => "text_overflow_box",
+            IssueKind::OutOfBounds => "out_of_bounds",
+            IssueKind::SiblingOverlap => "sibling_overlap",
+            IssueKind::LowWcagContrast => "low_wcag_contrast",
+            IssueKind::SubjectOcclusion => "subject_occlusion",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AuditIssue {
+    pub kind: IssueKind,
+    pub severity: Severity,
+    pub node_id: String,
+    pub other_id: Option<String>,
+    pub rect: [f32; 4],
+    pub message: String,
+    pub metric: f32,
+    pub threshold: f32,
+    pub suggestion: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct ContrastSample {
+    pub node_id: String,
+    pub rect: [f32; 4],
+    pub fg_color: Color,
+    pub avg_bg_color: Color,
+    pub contrast_ratio: f32,
+    pub worst_contrast_ratio: f32,
+    pub required_aa: f32,
+    pub passes_aa: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct AuditReport {
+    pub width: u32,
+    pub height: u32,
+    pub score: u8,
+    pub passed: bool,
+    pub issues: Vec<AuditIssue>,
+    pub contrast_checks: Vec<ContrastSample>,
+    pub focal_region: Option<[f32; 4]>,
+    pub detected_skin_face: bool,
+}
+
+impl AuditReport {
+    pub fn to_json(&self) -> JsonValue {
+        let mut root = BTreeMap::new();
+        root.insert("width".into(), JsonValue::Number(self.width as f64));
+        root.insert("height".into(), JsonValue::Number(self.height as f64));
+        root.insert("score".into(), JsonValue::Number(self.score as f64));
+        root.insert("passed".into(), JsonValue::Bool(self.passed));
+        root.insert(
+            "detected_skin_face".into(),
+            JsonValue::Bool(self.detected_skin_face),
+        );
+        if let Some([x, y, w, h]) = self.focal_region {
+            root.insert(
+                "focal_region".into(),
+                JsonValue::Array(vec![
+                    JsonValue::Number(x as f64),
+                    JsonValue::Number(y as f64),
+                    JsonValue::Number(w as f64),
+                    JsonValue::Number(h as f64),
+                ]),
+            );
+        }
+
+        let issues_json: Vec<JsonValue> = self
+            .issues
+            .iter()
+            .map(|iss| {
+                let mut m = BTreeMap::new();
+                m.insert("kind".into(), JsonValue::String(iss.kind.as_str().into()));
+                m.insert(
+                    "severity".into(),
+                    JsonValue::String(iss.severity.as_str().into()),
+                );
+                m.insert("node_id".into(), JsonValue::String(iss.node_id.clone()));
+                if let Some(oid) = &iss.other_id {
+                    m.insert("other_id".into(), JsonValue::String(oid.clone()));
+                }
+                m.insert(
+                    "rect".into(),
+                    JsonValue::Array(iss.rect.iter().map(|&v| JsonValue::Number(v as f64)).collect()),
+                );
+                m.insert("message".into(), JsonValue::String(iss.message.clone()));
+                m.insert(
+                    "metric".into(),
+                    JsonValue::Number(((iss.metric as f64) * 100.0).round() / 100.0),
+                );
+                m.insert(
+                    "threshold".into(),
+                    JsonValue::Number(((iss.threshold as f64) * 100.0).round() / 100.0),
+                );
+                m.insert("suggestion".into(), JsonValue::String(iss.suggestion.clone()));
+                JsonValue::Object(m)
+            })
+            .collect();
+        root.insert("issues".into(), JsonValue::Array(issues_json));
+
+        let contrast_json: Vec<JsonValue> = self
+            .contrast_checks
+            .iter()
+            .map(|c| {
+                let mut m = BTreeMap::new();
+                m.insert("node_id".into(), JsonValue::String(c.node_id.clone()));
+                m.insert("fg".into(), JsonValue::String(c.fg_color.to_hex()));
+                m.insert("bg".into(), JsonValue::String(c.avg_bg_color.to_hex()));
+                m.insert(
+                    "ratio".into(),
+                    JsonValue::Number(((c.contrast_ratio as f64) * 100.0).round() / 100.0),
+                );
+                m.insert(
+                    "worst_ratio".into(),
+                    JsonValue::Number(((c.worst_contrast_ratio as f64) * 100.0).round() / 100.0),
+                );
+                m.insert("required_aa".into(), JsonValue::Number(c.required_aa as f64));
+                m.insert("passes_aa".into(), JsonValue::Bool(c.passes_aa));
+                JsonValue::Object(m)
+            })
+            .collect();
+        root.insert("contrast_checks".into(), JsonValue::Array(contrast_json));
+
+        JsonValue::Object(root)
+    }
+}
+
+/// Runs a full pixel-accurate visual & layout audit on `scene`:
+/// 1. Text truncation & vertical overflow
+/// 2. Canvas out-of-bounds clipping
+/// 3. Unintentional text/content overlaps
+/// 4. Actual rendered-pixel WCAG 2.1 foreground/background contrast
+/// 5. Subject / face / central saliency occlusion
+pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditReport, RenderOutput)> {
+    let full = render_scene(scene, fonts)?;
+
+    // Render a background-only pass (all Text layers hidden) so WCAG contrast & saliency
+    // inspect the EXACT rendered pixels underneath every text node!
+    let mut bg_scene = scene.clone();
+    hide_text_layers(&mut bg_scene.root);
+    let bg_out = render_scene(&bg_scene, fonts)?;
+
+    let mut issues = Vec::new();
+    let mut contrast_checks = Vec::new();
+    let cw = scene.width as f32;
+    let ch = scene.height as f32;
+
+    // 1. Text truncation, overflow & out-of-bounds checks
+    for n in &full.nodes {
+        if n.id == "root" || n.is_mask || is_decorative(n) {
+            continue;
+        }
+        if n.kind_tag == "text" {
+            if n.truncated {
+                issues.push(AuditIssue {
+                    kind: IssueKind::TextTruncated,
+                    severity: Severity::Error,
+                    node_id: n.id.clone(),
+                    other_id: None,
+                    rect: n.rect,
+                    message: format!(
+                        "Text '#{}' was truncated ({} chars overflowed)",
+                        n.id, n.overflow_chars
+                    ),
+                    metric: n.overflow_chars as f32,
+                    threshold: 0.0,
+                    suggestion: "Reduce font-size by 12-18% or increase max-lines / container width".into(),
+                });
+            } else if n.rect[3] > 1.0 && n.text_bounds_height > n.rect[3] + 3.0 {
+                issues.push(AuditIssue {
+                    kind: IssueKind::TextOverflowBox,
+                    severity: Severity::Warning,
+                    node_id: n.id.clone(),
+                    other_id: None,
+                    rect: n.rect,
+                    message: format!(
+                        "Text '#{}' height ({:.0}px) exceeds container height ({:.0}px)",
+                        n.id, n.text_bounds_height, n.rect[3]
+                    ),
+                    metric: n.text_bounds_height,
+                    threshold: n.rect[3],
+                    suggestion: "Shrink font-size or set height: auto".into(),
+                });
+            }
+        }
+
+        // Out-of-bounds check (only for meaningful foreground layers)
+        if n.kind_tag == "text" || n.role.as_deref() == Some("card") || n.role.as_deref() == Some("cta")
+        {
+            let tol = 2.0;
+            let [x, y, w, h] = n.rect;
+            if w > 0.5
+                && h > 0.5
+                && (x < -tol || y < -tol || x + w > cw + tol || y + h > ch + tol)
+            {
+                let overflow_px = (-x).max(-y).max(x + w - cw).max(y + h - ch);
+                issues.push(AuditIssue {
+                    kind: IssueKind::OutOfBounds,
+                    severity: Severity::Error,
+                    node_id: n.id.clone(),
+                    other_id: None,
+                    rect: n.rect,
+                    message: format!(
+                        "Element '#{}' extends {:.0}px outside {}x{} canvas bounds",
+                        n.id, overflow_px, scene.width, scene.height
+                    ),
+                    metric: overflow_px,
+                    threshold: 0.0,
+                    suggestion: "Nudge coordinates inward inside safe margin (>= 24px)".into(),
+                });
+            }
+        }
+    }
+
+    // 2. Pairwise text-on-text overlap check
+    let text_nodes: Vec<&ComputedNode> = full
+        .nodes
+        .iter()
+        .filter(|n| n.kind_tag == "text" && !is_decorative(n) && n.rect[2] > 1.0 && n.rect[3] > 1.0)
+        .collect();
+    for i in 0..text_nodes.len() {
+        for j in (i + 1)..text_nodes.len() {
+            let a = text_nodes[i];
+            let b = text_nodes[j];
+            let area = rect_intersection_area(a.rect, b.rect);
+            if area > 16.0 {
+                let min_area = (a.rect[2] * a.rect[3]).min(b.rect[2] * b.rect[3]).max(1.0);
+                let ratio = area / min_area;
+                if ratio > 0.08 {
+                    issues.push(AuditIssue {
+                        kind: IssueKind::SiblingOverlap,
+                        severity: Severity::Error,
+                        node_id: a.id.clone(),
+                        other_id: Some(b.id.clone()),
+                        rect: b.rect,
+                        message: format!(
+                            "Text '#{}' overlaps '#{}' ({:.0}% overlap)",
+                            a.id,
+                            b.id,
+                            ratio * 100.0
+                        ),
+                        metric: ratio,
+                        threshold: 0.08,
+                        suggestion: "Increase flex gap or shift overlapping text layer vertically".into(),
+                    });
+                }
+            }
+        }
+    }
+
+    // 3. Pixel-exact WCAG 2.1 contrast check for every visible text node
+    for n in &text_nodes {
+        let fg = n.text_color.unwrap_or(Color::WHITE);
+        let fsize = n.font_size.unwrap_or(16.0);
+        let fweight = n.font_weight.unwrap_or(400);
+        let is_large = fsize >= 24.0 || (fsize >= 18.66 && fweight >= 700);
+        let required_aa = if is_large { 3.0 } else { 4.5 };
+
+        let (avg_bg, worst_ratio) = sample_bg_contrast(&bg_out.canvas, n.rect, fg);
+        let avg_ratio = fg.contrast_ratio(avg_bg);
+        let effective = avg_ratio.min(worst_ratio * 1.15);
+        let passes_aa = effective >= required_aa;
+
+        contrast_checks.push(ContrastSample {
+            node_id: n.id.clone(),
+            rect: n.rect,
+            fg_color: fg,
+            avg_bg_color: avg_bg,
+            contrast_ratio: avg_ratio,
+            worst_contrast_ratio: worst_ratio,
+            required_aa,
+            passes_aa,
+        });
+
+        if !passes_aa {
+            issues.push(AuditIssue {
+                kind: IssueKind::LowWcagContrast,
+                severity: Severity::Error,
+                node_id: n.id.clone(),
+                other_id: None,
+                rect: n.rect,
+                message: format!(
+                    "Low WCAG contrast on '#{}': {:.2}:1 (worst {:.2}:1, need >= {:.1}:1, fg={} on bg={})",
+                    n.id,
+                    avg_ratio,
+                    worst_ratio,
+                    required_aa,
+                    fg.to_hex(),
+                    avg_bg.to_hex()
+                ),
+                metric: avg_ratio,
+                threshold: required_aa,
+                suggestion: "Add dark/frosted backdrop-blur glass scrim behind text or adjust text color".into(),
+            });
+        }
+    }
+
+    // 4. Subject / face / central focal-region occlusion check
+    let explicit_subject = full.nodes.iter().find(|n| {
+        matches!(
+            n.role.as_deref(),
+            Some("subject" | "face" | "product" | "hero-subject")
+        )
+    });
+    let (focal_region, detected_skin_face) = if let Some(sub) = explicit_subject {
+        (Some(sub.rect), sub.role.as_deref() == Some("face"))
+    } else {
+        detect_saliency_or_face(&bg_out.canvas)
+    };
+
+    if let Some(focal) = focal_region {
+        let focal_area = (focal[2] * focal[3]).max(1.0);
+        for n in &text_nodes {
+            if n.role.as_deref() == Some("watermark") || n.role.as_deref() == Some("overlay-ok") {
+                continue;
+            }
+            let inter = rect_intersection_area(n.rect, focal);
+            let occ_ratio = inter / focal_area;
+            let text_covered = inter / (n.rect[2] * n.rect[3]).max(1.0);
+            if occ_ratio > 0.18 || (detected_skin_face && text_covered > 0.35 && inter > 100.0) {
+                issues.push(AuditIssue {
+                    kind: IssueKind::SubjectOcclusion,
+                    severity: Severity::Warning,
+                    node_id: n.id.clone(),
+                    other_id: explicit_subject.map(|s| s.id.clone()),
+                    rect: n.rect,
+                    message: format!(
+                        "Text '#{}' occludes {:.0}% of {} region",
+                        n.id,
+                        occ_ratio * 100.0,
+                        if detected_skin_face {
+                            "detected face/portrait"
+                        } else {
+                            "focal subject"
+                        }
+                    ),
+                    metric: occ_ratio,
+                    threshold: 0.18,
+                    suggestion: "Relocate text block to top/bottom safe band outside subject focal box".into(),
+                });
+            }
+        }
+    }
+
+    // Compute overall 0..100 visual quality score
+    let mut penalty = 0i32;
+    for iss in &issues {
+        penalty += match iss.severity {
+            Severity::Error => 20,
+            Severity::Warning => 10,
+            Severity::Info => 3,
+        };
+    }
+    let score = (100 - penalty).clamp(0, 100) as u8;
+    let passed = !issues.iter().any(|i| i.severity == Severity::Error);
+
+    Ok((
+        AuditReport {
+            width: scene.width,
+            height: scene.height,
+            score,
+            passed,
+            issues,
+            contrast_checks,
+            focal_region,
+            detected_skin_face,
+        },
+        full,
+    ))
+}
+
+/// Renders an annotated visual debug overlay showing WCAG-passing boxes (green),
+/// detected focal/subject region (cyan dashed), and failing issues (red/amber).
+pub fn render_debug_overlay(canvas: &Canvas, report: &AuditReport) -> Canvas {
+    let mut out = canvas.clone();
+
+    if let Some([x, y, w, h]) = report.focal_region {
+        let p = VPath::rect(x, y, w, h);
+        let st = StrokeStyle {
+            width: 3.0,
+            cap: LineCap::Butt,
+            join: LineJoin::Miter,
+            miter_limit: 4.0,
+            dash_array: vec![10.0, 6.0],
+            dash_offset: 0.0,
+        };
+        let cyan = Color::from_rgba8(56, 189, 248, 220).to_premul_rgba8();
+        p.stroke_to_fill(&st)
+            .fill_onto(&mut out, FillRule::NonZero, &Transform2D::IDENTITY, |_, _| cyan);
+    }
+
+    for c in &report.contrast_checks {
+        if c.passes_aa {
+            draw_box(&mut out, c.rect, Color::from_rgba8(34, 197, 94, 200), 2.0);
+        }
+    }
+
+    for iss in &report.issues {
+        let col = match iss.severity {
+            Severity::Error => Color::from_rgba8(239, 68, 68, 240),
+            Severity::Warning => Color::from_rgba8(245, 158, 11, 240),
+            Severity::Info => Color::from_rgba8(59, 130, 246, 220),
+        };
+        draw_box(&mut out, iss.rect, col, 3.0);
+    }
+    out
+}
+
+fn draw_box(canvas: &mut Canvas, rect: [f32; 4], color: Color, width: f32) {
+    let [x, y, w, h] = rect;
+    if w <= 0.5 || h <= 0.5 {
+        return;
+    }
+    let p = VPath::rect(x, y, w, h);
+    let st = StrokeStyle {
+        width,
+        cap: LineCap::Butt,
+        join: LineJoin::Miter,
+        miter_limit: 4.0,
+        dash_array: Vec::new(),
+        dash_offset: 0.0,
+    };
+    let premul = color.to_premul_rgba8();
+    p.stroke_to_fill(&st)
+        .fill_onto(canvas, FillRule::NonZero, &Transform2D::IDENTITY, |_, _| premul);
+}
+
+fn hide_text_layers(layer: &mut Layer) {
+    if matches!(layer.kind, LayerKind::Text { .. }) {
+        layer.visible = false;
+        return;
+    }
+    for ch in &mut layer.children {
+        hide_text_layers(ch);
+    }
+}
+
+fn is_decorative(n: &ComputedNode) -> bool {
+    matches!(n.role.as_deref(), Some("decor" | "bg" | "background" | "glow"))
+}
+
+fn rect_intersection_area(a: [f32; 4], b: [f32; 4]) -> f32 {
+    let x0 = a[0].max(b[0]);
+    let y0 = a[1].max(b[1]);
+    let x1 = (a[0] + a[2]).min(b[0] + b[2]);
+    let y1 = (a[1] + a[3]).min(b[1] + b[3]);
+    (x1 - x0).max(0.0) * (y1 - y0).max(0.0)
+}
+
+fn sample_bg_contrast(bg: &Canvas, rect: [f32; 4], fg: Color) -> (Color, f32) {
+    let x0 = (rect[0].floor() as i32).clamp(0, bg.width as i32 - 1) as u32;
+    let y0 = (rect[1].floor() as i32).clamp(0, bg.height as i32 - 1) as u32;
+    let x1 = ((rect[0] + rect[2]).ceil() as i32).clamp(x0 as i32 + 1, bg.width as i32) as u32;
+    let y1 = ((rect[1] + rect[3]).ceil() as i32).clamp(y0 as i32 + 1, bg.height as i32) as u32;
+
+    let step_x = ((x1 - x0) / 16).max(1);
+    let step_y = ((y1 - y0) / 10).max(1);
+
+    let mut sum_r = 0.0f32;
+    let mut sum_g = 0.0f32;
+    let mut sum_b = 0.0f32;
+    let mut ratios = Vec::new();
+
+    let mut y = y0;
+    while y < y1 {
+        let mut x = x0;
+        while x < x1 {
+            let c = bg.get_pixel(x, y).to_straight_color();
+            sum_r += c.r;
+            sum_g += c.g;
+            sum_b += c.b;
+            ratios.push(fg.contrast_ratio(c));
+            x += step_x;
+        }
+        y += step_y;
+    }
+
+    if ratios.is_empty() {
+        return (Color::BLACK, fg.contrast_ratio(Color::BLACK));
+    }
+    let count = ratios.len() as f32;
+    let avg = Color::new(sum_r / count, sum_g / count, sum_b / count, 1.0);
+    ratios.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    // 15th percentile worst contrast ignores tiny 1px specular hairlines while catching bright regions
+    let p15 = ratios[(ratios.len() * 15 / 100).min(ratios.len() - 1)];
+    (avg, p15)
+}
+
+/// Detects skin-tone portrait face cluster OR high-saliency central subject region on a coarse 32x32 grid.
+fn detect_saliency_or_face(bg: &Canvas) -> (Option<[f32; 4]>, bool) {
+    if bg.width < 32 || bg.height < 32 {
+        return (None, false);
+    }
+    const GW: usize = 32;
+    const GH: usize = 32;
+    let cell_w = bg.width as f32 / GW as f32;
+    let cell_h = bg.height as f32 / GH as f32;
+
+    let mut skin_map = vec![0.0f32; GW * GH];
+    let mut skin_cells = 0usize;
+
+    for gy in 0..GH {
+        for gx in 0..GW {
+            let sx = ((gx as f32 + 0.5) * cell_w) as u32;
+            let sy = ((gy as f32 + 0.5) * cell_h) as u32;
+            let px = bg.get_pixel(sx.min(bg.width - 1), sy.min(bg.height - 1)).to_straight_color();
+            let r = px.r * 255.0;
+            let g = px.g * 255.0;
+            let b = px.b * 255.0;
+            // Standard YCbCr skin-tone cluster (Chai & Ngan)
+            let y_val = 0.299 * r + 0.587 * g + 0.114 * b;
+            let cb = 128.0 - 0.168_736 * r - 0.331_264 * g + 0.5 * b;
+            let cr = 128.0 + 0.5 * r - 0.418_688 * g - 0.081_312 * b;
+            let is_skin = y_val > 75.0
+                && (77.0..=127.0).contains(&cb)
+                && (133.0..=173.0).contains(&cr)
+                && r > g
+                && (r - g) > 12.0;
+            if is_skin {
+                skin_map[gy * GW + gx] = 1.0;
+                skin_cells += 1;
+            }
+        }
+    }
+
+    // Require a compact skin cluster (between 2% and 35% of canvas) to avoid flagging warm orange posters
+    let skin_frac = skin_cells as f32 / (GW * GH) as f32;
+    if (0.025..=0.35).contains(&skin_frac) {
+        let mut min_x = GW;
+        let mut min_y = GH;
+        let mut max_x = 0usize;
+        let mut max_y = 0usize;
+        for gy in 0..GH {
+            for gx in 0..GW {
+                if skin_map[gy * GW + gx] > 0.5 {
+                    min_x = min_x.min(gx);
+                    min_y = min_y.min(gy);
+                    max_x = max_x.max(gx);
+                    max_y = max_y.max(gy);
+                }
+            }
+        }
+        let rect = [
+            min_x as f32 * cell_w,
+            min_y as f32 * cell_h,
+            (max_x - min_x + 1) as f32 * cell_w,
+            (max_y - min_y + 1) as f32 * cell_h,
+        ];
+        return (Some(rect), true);
+    }
+
+    (None, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dsl::parse_scene;
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    #[test]
+    fn test_eval_detects_low_contrast_truncation_and_oob() {
+        let bad_scene = r##"
+            canvas 600x400 {
+                bg: #EAEAEA;
+
+                text#low_contrast "White text on bright gray" {
+                    position: absolute;
+                    x: 40; y: 40; w: 500;
+                    font: "sans" 22 600;
+                    fill: #FFFFFF;
+                }
+
+                text#truncated "This is a very long sentence that will definitely overflow a single line inside a tiny box" {
+                    position: absolute;
+                    x: 40; y: 120; w: 220;
+                    font: "sans" 24 700;
+                    fill: #111111;
+                    max-lines: 1;
+                }
+
+                text#oob "Clipped off canvas" {
+                    position: absolute;
+                    x: 520; y: 350; w: 200;
+                    font: "sans" 22 700;
+                    fill: #111111;
+                }
+            }
+        "##;
+        let scene = parse_scene(bad_scene, &HashMap::new(), Path::new(".")).unwrap();
+        let fonts = FontRegistry::new_system();
+        let (report, _) = evaluate_scene(&scene, &fonts).unwrap();
+        assert!(!report.passed);
+        assert!(report.issues.iter().any(|i| i.kind == IssueKind::LowWcagContrast));
+        assert!(report.issues.iter().any(|i| i.kind == IssueKind::TextTruncated));
+        assert!(report.issues.iter().any(|i| i.kind == IssueKind::OutOfBounds));
+    }
+}

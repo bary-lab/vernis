@@ -5,6 +5,7 @@ pub mod codec;
 pub mod color;
 pub mod dsl;
 pub mod error;
+pub mod eval;
 pub mod filter;
 pub mod font;
 pub mod grading;

@@ -648,16 +648,34 @@ impl OutlineBuilder for GlyphOutlineCollector {
 }
 
 fn extract_name(face: &Face<'_>, name_id: u16) -> Option<String> {
-    // Prefer English/Unicode platform records
+    let mut fallback: Option<String> = None;
     for name in face.names() {
-        if name.name_id == name_id && name.is_unicode()
-            && let Some(s) = name.to_string()
-            && !s.trim().is_empty()
-        {
-            return Some(s);
+        if name.name_id != name_id {
+            continue;
+        }
+        let decoded = if name.is_unicode() {
+            name.to_string()
+        } else if name.platform_id == ttf_parser::PlatformId::Macintosh && name.encoding_id == 0 {
+            // MacRoman ASCII/Latin fallback
+            Some(name.name.iter().map(|&b| b as char).collect())
+        } else {
+            None
+        };
+        let Some(s) = decoded else { continue };
+        let trimmed = s.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        // Prefer English US (Windows 0x0409 or Mac/Unicode 0) so families like "PingFang SC" & "Songti SC" are canonical
+        let is_en = name.language_id == 0x0409 || name.language_id == 0;
+        if is_en && trimmed.is_ascii() {
+            return Some(trimmed.to_string());
+        }
+        if fallback.is_none() {
+            fallback = Some(trimmed.to_string());
         }
     }
-    None
+    fallback
 }
 
 fn is_font_path(p: &Path) -> bool {

@@ -50,3 +50,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Built `src/codec/svg_export.rs`: clean SVG 1.1/2.0 export with `<linearGradient>`, `<radialGradient>`, `<clipPath>`, `<filter>` (`feGaussianBlur`, `feDropShadow`), `mix-blend-mode`, vector `<path>`, and multi-line `<tspan>` typography.
 - Built `src/batch.rs`: parallel multi-core batch renderer sharing a single warmed `FontRegistry` & glyph cache, with automatic contact-sheet generator.
 - Wired full zero-dep CLI (`vernis render`, `vernis batch`, `vernis inspect fonts|lut|scene`).
+
+## v0.11.0 — Canonical System Font Discovery & AI Visual Audit Engine (`vernis eval`)
+- Fixed `extract_name` in `src/font.rs` to prefer canonical English US font family names so `PingFang SC`, `Songti SC`, `Hiragino Sans GB`, and `Didot` resolve cleanly by both semantic and exact family names.
+- Built `src/eval.rs`: pixel-accurate WCAG 2.1 contrast auditor (background-only pass + 15th-percentile worst-case contrast), text truncation/overflow detector, canvas out-of-bounds detector, text overlap detector, YCbCr skin-tone portrait + explicit subject occlusion detector, 0..100 visual score, JSON report, and annotated debug overlay renderer.
