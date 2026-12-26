@@ -838,7 +838,11 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
                 layer.mask_invert = true;
             }
         }
-        "rotate" => layer.transform.rotate_deg = parse_f32(val)?,
+        "rotate" | "rotate-z" => layer.transform.rotate_deg = parse_f32(val)?,
+        "rotate-x" => layer.transform.rotate_x_deg = parse_f32(val)?,
+        "rotate-y" => layer.transform.rotate_y_deg = parse_f32(val)?,
+        "perspective" => layer.transform.perspective = parse_f32(val)?.max(50.0),
+        "sheen" => layer.transform.sheen = parse_f32(val)?.clamp(0.0, 1.0),
         "scale" => {
             let nums = parse_f32_list(val)?;
             if nums.len() == 1 {

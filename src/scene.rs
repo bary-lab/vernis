@@ -17,7 +17,7 @@ use crate::layout::{compute_layout, LayoutBox, LayoutStyle};
 use crate::paint::{ImageFit, Paint, PaintSampler};
 use crate::simd::{fill_solid_masked_row, lerp_masked_row};
 use crate::text::{render_text_layout, TextStyle};
-use crate::transform::Transform2D;
+use crate::transform::{Homography3x3, Transform2D};
 use crate::vector::{AlphaMask, FillRule, LineCap, LineJoin, Path as VPath, StrokeStyle};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -58,6 +58,12 @@ pub struct LayerTransform {
     pub translate_x: f32,
     pub translate_y: f32,
     pub rotate_deg: f32,
+    pub rotate_x_deg: f32,
+    pub rotate_y_deg: f32,
+    /// Virtual camera focal distance in px for 3D perspective (default 1200.0).
+    pub perspective: f32,
+    /// Optional optical fresnel/specular sheen intensity across 3D-tilted surfaces (`0.0..=1.0`).
+    pub sheen: f32,
     pub scale_x: f32,
     pub scale_y: f32,
     pub skew_x: f32,
@@ -72,6 +78,10 @@ impl LayerTransform {
             translate_x: 0.0,
             translate_y: 0.0,
             rotate_deg: 0.0,
+            rotate_x_deg: 0.0,
+            rotate_y_deg: 0.0,
+            perspective: 1200.0,
+            sheen: 0.0,
             scale_x: 1.0,
             scale_y: 1.0,
             skew_x: 0.0,
@@ -80,14 +90,41 @@ impl LayerTransform {
         }
     }
 
+    pub fn has_3d_perspective(&self) -> bool {
+        self.rotate_x_deg.abs() > 1e-3 || self.rotate_y_deg.abs() > 1e-3
+    }
+
     pub fn is_identity(&self) -> bool {
         self.translate_x.abs() < 1e-4
             && self.translate_y.abs() < 1e-4
             && self.rotate_deg.abs() < 1e-4
+            && !self.has_3d_perspective()
             && (self.scale_x - 1.0).abs() < 1e-4
             && (self.scale_y - 1.0).abs() < 1e-4
             && self.skew_x.abs() < 1e-4
             && self.skew_y.abs() < 1e-4
+    }
+
+    pub fn to_homography(&self, x: f32, y: f32, w: f32, h: f32) -> Homography3x3 {
+        let px = x + w * self.pivot[0];
+        let py = y + h * self.pivot[1];
+        let d = if self.perspective > 10.0 {
+            self.perspective
+        } else {
+            1200.0
+        };
+        Homography3x3::from_perspective_3d(
+            px,
+            py,
+            self.rotate_x_deg,
+            self.rotate_y_deg,
+            self.rotate_deg,
+            d,
+            self.scale_x,
+            self.scale_y,
+            self.translate_x,
+            self.translate_y,
+        )
     }
 
     pub fn to_matrix(&self, x: f32, y: f32, w: f32, h: f32) -> Transform2D {
@@ -352,7 +389,8 @@ fn render_layer(
 
     record_node(layer, lbox, parent_id, record_off, nodes);
 
-    let needs_group_transform = !layer.transform.is_identity() && !layer.children.is_empty();
+    let needs_3d = layer.transform.has_3d_perspective();
+    let needs_group_transform = (!layer.transform.is_identity() && !layer.children.is_empty()) || needs_3d;
     let needs_isolated = layer.blend_mode != BlendMode::Normal
         || layer.opacity < 0.999
         || layer.blur > 0.1
@@ -365,6 +403,7 @@ fn render_layer(
         // Avoids allocating & blurring the full canvas (up to 10x-30x faster at 1080p/4K/8K!).
         let can_crop_roi = layer.children.is_empty()
             && !needs_group_transform
+            && !needs_3d
             && layer.backdrop_blur.is_none()
             && layer.grade.is_noop();
         if can_crop_roi {
@@ -402,13 +441,25 @@ fn render_layer(
 
         let mut isolated = Canvas::new(dst.width, dst.height);
         // If this isolated layer uses backdrop blur, apply backdrop blur directly onto `dst` first
-        // using its transformed shape mask so frosted glass reflects the true background!
+        // using its transformed (affine OR 3D-projected) shape mask so frosted glass reflects true background!
         if let Some(bb) = &layer.backdrop_blur
             && let Some((shape_path, fill_rule)) = build_layer_path(layer, lbox)
         {
-            let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
-            let mask = shape_path.rasterize_mask(dst.width, dst.height, fill_rule, &mat);
-            apply_backdrop_blur(dst, &mask, bb);
+            if needs_3d {
+                let raw_mask = shape_path.rasterize_mask(
+                    dst.width,
+                    dst.height,
+                    fill_rule,
+                    &Transform2D::IDENTITY,
+                );
+                let h = layer.transform.to_homography(lbox.x, lbox.y, lbox.w, lbox.h);
+                let warped_mask = warp_mask_perspective(&raw_mask, &h, dst.width, dst.height);
+                apply_backdrop_blur(dst, &warped_mask, bb);
+            } else {
+                let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
+                let mask = shape_path.rasterize_mask(dst.width, dst.height, fill_rule, &mat);
+                apply_backdrop_blur(dst, &mask, bb);
+            }
         }
 
         if needs_group_transform {
@@ -416,8 +467,13 @@ fn render_layer(
             let mut local_layer = layer.clone();
             local_layer.transform = LayerTransform::identity();
             render_layer_contents(&local_layer, lbox, &mut isolated, ctx, record_off, nodes, false)?;
-            let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
-            isolated = warp_canvas_affine(&isolated, &mat);
+            if needs_3d {
+                let h = layer.transform.to_homography(lbox.x, lbox.y, lbox.w, lbox.h);
+                isolated = warp_canvas_perspective(&isolated, &h, lbox, layer.transform.sheen);
+            } else {
+                let mat = layer.transform.to_matrix(lbox.x, lbox.y, lbox.w, lbox.h);
+                isolated = warp_canvas_affine(&isolated, &mat);
+            }
         } else {
             render_layer_contents(layer, lbox, &mut isolated, ctx, record_off, nodes, false)?;
         }
@@ -972,6 +1028,125 @@ fn record_node(
         opacity: layer.opacity,
         is_mask: layer.is_mask,
     });
+}
+
+/// Warps an entire layer group canvas through a 3D perspective `Homography3x3` with bilinear
+/// sampling and optional realistic optical diagonal glass specular sheen.
+fn warp_canvas_perspective(
+    src: &Canvas,
+    h: &Homography3x3,
+    lbox: &LayoutBox,
+    sheen: f32,
+) -> Canvas {
+    let Some(inv) = h.invert() else {
+        return src.clone();
+    };
+    let w = src.width;
+    let ht = src.height;
+    let mut out = Canvas::new(w, ht);
+    let sw = w as f32;
+    let sh = ht as f32;
+    let sheen_clamped = sheen.clamp(0.0, 1.0);
+    let lx0 = lbox.x;
+    let ly0 = lbox.y;
+    let inv_lw = 1.0 / lbox.w.max(1.0);
+    let inv_lh = 1.0 / lbox.h.max(1.0);
+
+    out.parallel_rows_mut(|y, row| {
+        let dy = y as f32 + 0.5;
+        for x in 0..w {
+            let dx = x as f32 + 0.5;
+            let Some((sx, sy)) = inv.map_point(dx, dy) else {
+                continue;
+            };
+            if sx < -0.5 || sy < -0.5 || sx > sw + 0.5 || sy > sh + 0.5 {
+                continue;
+            }
+            let mut p = src.sample_bilinear(sx - 0.5, sy - 0.5);
+            if p[3] > 1e-4 {
+                if sheen_clamped > 1e-3 {
+                    // Subtle optical diagonal studio specular highlight across tilted 3D glass plane
+                    let u = ((sx - lx0) * inv_lw).clamp(0.0, 1.0);
+                    let v = ((sy - ly0) * inv_lh).clamp(0.0, 1.0);
+                    let diag = (u * 0.72 + v * 0.58 - 0.34).abs();
+                    let band = (-(diag * diag) / 0.028).exp() * sheen_clamped * 0.42;
+                    let rim = (1.0 - (u + v) * 0.55).clamp(0.0, 1.0).powi(3) * sheen_clamped * 0.22;
+                    let lift = (band + rim) * p[3];
+                    p[0] = (p[0] + lift).min(p[3]);
+                    p[1] = (p[1] + lift).min(p[3]);
+                    p[2] = (p[2] + lift * 1.04).min(p[3]);
+                }
+                let off = (x as usize) * 4;
+                row[off] = (p[0].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                row[off + 1] = (p[1].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                row[off + 2] = (p[2].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                row[off + 3] = (p[3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            }
+        }
+    });
+    out
+}
+
+/// Warps an `AlphaMask` through a 3D perspective `Homography3x3` for exact 3D-tilted backdrop blur.
+fn warp_mask_perspective(
+    mask: &AlphaMask,
+    h: &Homography3x3,
+    clip_w: u32,
+    clip_h: u32,
+) -> AlphaMask {
+    if mask.width == 0 || mask.height == 0 {
+        return AlphaMask::empty();
+    }
+    let Some(inv) = h.invert() else {
+        return mask.clone();
+    };
+    let (bx, by, bw, bh) = h.map_bounds(
+        mask.x as f32,
+        mask.y as f32,
+        mask.width as f32,
+        mask.height as f32,
+    );
+    let x0 = (bx.floor() as i32 - 1).clamp(0, clip_w as i32);
+    let y0 = (by.floor() as i32 - 1).clamp(0, clip_h as i32);
+    let x1 = ((bx + bw).ceil() as i32 + 1).clamp(0, clip_w as i32);
+    let y1 = ((by + bh).ceil() as i32 + 1).clamp(0, clip_h as i32);
+    if x1 <= x0 || y1 <= y0 {
+        return AlphaMask::empty();
+    }
+    let out_w = (x1 - x0) as usize;
+    let out_h = (y1 - y0) as usize;
+    let mut data = vec![0u8; out_w * out_h];
+    for ly in 0..out_h {
+        let dy = (y0 + ly as i32) as f32 + 0.5;
+        let row = ly * out_w;
+        for lx in 0..out_w {
+            let dx = (x0 + lx as i32) as f32 + 0.5;
+            if let Some((sx, sy)) = inv.map_point(dx, dy) {
+                // Bilinear sample from source mask
+                let fx = sx - 0.5 - mask.x as f32;
+                let fy = sy - 0.5 - mask.y as f32;
+                let ix = fx.floor() as i32;
+                let iy = fy.floor() as i32;
+                let tx = fx - ix as f32;
+                let ty = fy - iy as f32;
+                let s00 = mask.sample(mask.x + ix, mask.y + iy) as f32;
+                let s10 = mask.sample(mask.x + ix + 1, mask.y + iy) as f32;
+                let s01 = mask.sample(mask.x + ix, mask.y + iy + 1) as f32;
+                let s11 = mask.sample(mask.x + ix + 1, mask.y + iy + 1) as f32;
+                let top = s00 + (s10 - s00) * tx;
+                let bot = s01 + (s11 - s01) * tx;
+                let v = top + (bot - top) * ty;
+                data[row + lx] = (v + 0.5).clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    AlphaMask {
+        x: x0,
+        y: y0,
+        width: out_w as u32,
+        height: out_h as u32,
+        data,
+    }
 }
 
 /// Warps an entire layer group canvas through an affine `Transform2D` with bilinear filtering.

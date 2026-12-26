@@ -145,3 +145,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
   - **4K UHD (8.3M px)**: Total `86.9 → 37.7 ms` (**3.0× faster than 10-core CPU**, 120px blur `63.7 → 21.8 ms`, LUT+grain `10.7 → 7.0 ms` = **6.3× vs CPU**).
   - **8K UHD (33.2M px)**: Total `289.7 → 104.0 ms` (**4.8× faster than 10-core CPU**, 120px blur `216.0 → 55.1 ms`, LUT+grain `46.3 → 21.9 ms` = **10.1× vs CPU**).
   - Full 4K UHD Keynote poster end-to-end render dropped `1,039 → 345.7 ms` (**3.0× speedup**).
+
+## v2.5.0 — True 3D Perspective Projective Transforms & Optical Specular Glass Sheen
+- Added exact 3×3 planar projective `Homography3x3` (`from_perspective_3d`, cofactor `invert`, `map_point`, `map_bounds`) in `src/transform.rs`.
+- Extended `LayerTransform`, `src/scene.rs`, and `.vrn` DSL with `rotate-x`, `rotate-y`, `perspective`, and `sheen` — supporting unified 3D perspective warping of entire container trees, exact perspective-warped `backdrop-blur` frosted glass silhouettes (`warp_mask_perspective`), and optical diagonal studio specular sheen across tilted glass cards.
