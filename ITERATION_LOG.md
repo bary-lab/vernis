@@ -23,3 +23,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Implemented `src/simd.rs` with explicit Apple Silicon `aarch64` NEON 4-pixel-wide SourceOver premultiplied compositing + auto-vectorized scalar fallback.
 - Implemented `src/blend.rs` with 24 Porter-Duff, Photoshop separable (`Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`, `Exclusion`, `PlusLighter`), and non-separable HSL (`Hue`, `Saturation`, `Color`, `Luminosity`) blend modes.
 - Added clipping `AlphaMask` and alpha/luminance canvas masking + zero-dep `std::thread::scope` multi-core compositing.
+
+## v0.5.0 — O(1) Multi-Core Gaussian Blur, True Backdrop Blur & Soft Shadows
+- Implemented `src/filter.rs` with Kovesi 3-pass sliding-window Gaussian blur (O(1) per pixel at any radius) + cache-blocked parallel RGBA transpose + exact small-sigma separable Gaussian kernel.
+- Implemented **True Backdrop Blur (Frosted Glass)** with edge-clamped padded sampling, vibrancy saturation/brightness boost, optional frosted micro-grain, and anti-aliased shape mask compositing.
+- Implemented multi-layer **Drop Shadows**, **Inner Shadows**, and morphological spread dilation/erosion.

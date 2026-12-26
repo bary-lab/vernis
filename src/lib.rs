@@ -3,6 +3,7 @@ pub mod canvas;
 pub mod codec;
 pub mod color;
 pub mod error;
+pub mod filter;
 pub mod paint;
 pub mod simd;
 pub mod transform;
