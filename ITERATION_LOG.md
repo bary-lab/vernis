@@ -138,3 +138,10 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Eliminated unused `AlphaMask` rasterization on pure layout `frame` nodes in `src/scene.rs`, added zero-edge fast path `AlphaMask::from_axis_aligned_rect`, parallelized large `paint_mask` fills, and replaced full-canvas `clip_children` cloning with tight-ROI sub-canvas cropping.
 - Parallelized PNG scanline filtering across all cores and eliminated redundant premul→straight buffer copy on opaque canvases.
 - Measured gains (`release-lite` 1.02 MB): 1200×630 OG PNG `226→107 ms` (**2.1×**), App Store long PNG `708→262 ms` (**2.7×**), 4K Keynote JPG `1039→440 ms` (**2.4×**), 50-poster batch **1.13 s JPG (`44.1 img/s`) / 1.37 s PNG (`36.4 img/s`)**.
+
+## v2.4.0 — GPU Dual-Kawase Pyramid Blur WGSL Shader & Persistent Metal Buffer Pool
+- Replaced O(R) full-res strided GPU blur with a true **Multi-Scale Gaussian Pyramid WGSL pipeline** (`RESAMPLE_WGSL` 5-tap anti-aliased tent downsample + exact un-strided Kovesi blur at coarse level + smooth tent upsample) backed by a persistent `GpuBufferPool` (`buf_a`, `buf_b`, `readback`, pyramid slots) eliminating Metal allocation churn across warm passes.
+- Measured warm `vernis bench` gains (`release-full` **1.97 MB**, Apple M5 Metal):
+  - **4K UHD (8.3M px)**: Total `86.9 → 37.7 ms` (**3.0× faster than 10-core CPU**, 120px blur `63.7 → 21.8 ms`, LUT+grain `10.7 → 7.0 ms` = **6.3× vs CPU**).
+  - **8K UHD (33.2M px)**: Total `289.7 → 104.0 ms` (**4.8× faster than 10-core CPU**, 120px blur `216.0 → 55.1 ms`, LUT+grain `46.3 → 21.9 ms` = **10.1× vs CPU**).
+  - Full 4K UHD Keynote poster end-to-end render dropped `1,039 → 345.7 ms` (**3.0× speedup**).

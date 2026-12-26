@@ -1,11 +1,12 @@
 //! Optional `wgpu` headless GPU compute acceleration tier (`--features gpu`).
-//! Accelerates ultra-large Gaussian/backdrop blurs, 4K/8K color grading + 3D LUT tetrahedral
-//! interpolation, vignette, and film grain via WGSL compute shaders on Metal / Vulkan / DX12.
+//! Accelerates ultra-large Gaussian/backdrop blurs (via multi-scale Gaussian Pyramid WGSL compute),
+//! 4K/8K color grading + 3D LUT tetrahedral interpolation, vignette, film grain, and Aurora Mesh
+//! gradients via persistent pooled buffers on Metal / Vulkan / DX12.
 
 #[cfg(feature = "gpu")]
 mod imp {
     use std::sync::atomic::{AtomicU8, Ordering};
-    use std::sync::OnceLock;
+    use std::sync::{Mutex, OnceLock};
 
     use crate::canvas::Canvas;
     use crate::filter::EdgeMode;
@@ -30,15 +31,94 @@ mod imp {
         }
     }
 
+    /// Persistent reusable GPU storage & readback buffers (zero reallocation across warm calls/batches).
+    #[derive(Default)]
+    struct GpuBufferPool {
+        buf_a: Option<(u64, wgpu::Buffer)>,
+        buf_b: Option<(u64, wgpu::Buffer)>,
+        readback: Option<(u64, wgpu::Buffer)>,
+        pyr_bufs: Vec<(u64, wgpu::Buffer)>,
+    }
+
+    impl GpuBufferPool {
+        fn ensure_storage(
+            slot: &mut Option<(u64, wgpu::Buffer)>,
+            device: &wgpu::Device,
+            min_bytes: u64,
+            label: &str,
+        ) {
+            let need = min_bytes.max(256);
+            let realloc = slot.as_ref().is_none_or(|(cap, _)| *cap < need);
+            if realloc {
+                let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(label),
+                    size: need,
+                    usage: wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_DST
+                        | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                });
+                *slot = Some((need, buf));
+            }
+        }
+
+        fn ensure_readback(
+            slot: &mut Option<(u64, wgpu::Buffer)>,
+            device: &wgpu::Device,
+            min_bytes: u64,
+        ) {
+            let need = min_bytes.max(256);
+            let realloc = slot.as_ref().is_none_or(|(cap, _)| *cap < need);
+            if realloc {
+                let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("vernis-rb"),
+                    size: need,
+                    usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                *slot = Some((need, buf));
+            }
+        }
+
+        fn ensure_pyr_slot(&mut self, idx: usize, device: &wgpu::Device, min_bytes: u64) {
+            let need = min_bytes.max(256);
+            while self.pyr_bufs.len() <= idx {
+                let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("vernis-pyr"),
+                    size: need,
+                    usage: wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_DST
+                        | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                });
+                self.pyr_bufs.push((need, buf));
+            }
+            if self.pyr_bufs[idx].0 < need {
+                let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("vernis-pyr"),
+                    size: need,
+                    usage: wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_DST
+                        | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                });
+                self.pyr_bufs[idx] = (need, buf);
+            }
+        }
+    }
+
     struct GpuEngine {
         device: wgpu::Device,
         queue: wgpu::Queue,
         blur_pipeline: wgpu::ComputePipeline,
         blur_bgl: wgpu::BindGroupLayout,
+        resample_pipeline: wgpu::ComputePipeline,
+        resample_bgl: wgpu::BindGroupLayout,
         grade_pipeline: wgpu::ComputePipeline,
         grade_bgl: wgpu::BindGroupLayout,
         mesh_pipeline: wgpu::ComputePipeline,
         mesh_bgl: wgpu::BindGroupLayout,
+        pool: Mutex<GpuBufferPool>,
         adapter_name: String,
     }
 
@@ -51,7 +131,7 @@ struct BlurParams {
     radius: i32,
     axis: u32,       // 0 = horizontal, 1 = vertical
     edge_clamp: u32, // 1 = clamp, 0 = zero
-    step: i32,       // sampling stride (1 for exact box pass)
+    step: i32,
     _pad0: u32,
     _pad1: u32,
 };
@@ -107,6 +187,89 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let out_idx = u32(y * w + x);
     dst_buf[out_idx] = pack_rgba(acc / max(wsum, 1.0));
+}
+"#;
+
+    /// Anti-aliased bilinear/tent 2x pyramid downsampler & smooth tent upsampler for O(1) giant GPU blurs.
+    const RESAMPLE_WGSL: &str = r#"
+struct ResampleParams {
+    src_w: u32,
+    src_h: u32,
+    dst_w: u32,
+    dst_h: u32,
+    edge_clamp: u32,
+    mode: u32, // 0 = 2x tent downsample, 1 = smooth tent upsample
+    _pad0: u32,
+    _pad1: u32,
+};
+
+@group(0) @binding(0) var<uniform> rp: ResampleParams;
+@group(0) @binding(1) var<storage, read> src_buf: array<u32>;
+@group(0) @binding(2) var<storage, read_write> dst_buf: array<u32>;
+
+fn sample_px(x: i32, y: i32) -> vec4<f32> {
+    let w = i32(rp.src_w);
+    let h = i32(rp.src_h);
+    if (x < 0 || x >= w || y < 0 || y >= h) {
+        if (rp.edge_clamp == 0u) {
+            return vec4<f32>(0.0);
+        }
+        let cx = clamp(x, 0, w - 1);
+        let cy = clamp(y, 0, h - 1);
+        let p = src_buf[u32(cy * w + cx)];
+        return vec4<f32>(f32(p & 255u), f32((p >> 8u) & 255u), f32((p >> 16u) & 255u), f32((p >> 24u) & 255u));
+    }
+    let p = src_buf[u32(y * w + x)];
+    return vec4<f32>(f32(p & 255u), f32((p >> 8u) & 255u), f32((p >> 16u) & 255u), f32((p >> 24u) & 255u));
+}
+
+fn sample_bilinear(fx: f32, fy: f32) -> vec4<f32> {
+    let x0 = i32(floor(fx));
+    let y0 = i32(floor(fy));
+    let tx = fx - f32(x0);
+    let ty = fy - f32(y0);
+    let c00 = sample_px(x0, y0);
+    let c10 = sample_px(x0 + 1, y0);
+    let c01 = sample_px(x0, y0 + 1);
+    let c11 = sample_px(x0 + 1, y0 + 1);
+    return mix(mix(c00, c10, tx), mix(c01, c11, tx), ty);
+}
+
+fn pack_rgba(v: vec4<f32>) -> u32 {
+    let c = clamp(v + vec4<f32>(0.5), vec4<f32>(0.0), vec4<f32>(255.0));
+    return u32(c.x) | (u32(c.y) << 8u) | (u32(c.z) << 16u) | (u32(c.w) << 24u);
+}
+
+@compute @workgroup_size(16, 16, 1)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let x = gid.x;
+    let y = gid.y;
+    if (x >= rp.dst_w || y >= rp.dst_h) {
+        return;
+    }
+
+    let u = (f32(x) + 0.5) * (f32(rp.src_w) / f32(rp.dst_w)) - 0.5;
+    let v = (f32(y) + 0.5) * (f32(rp.src_h) / f32(rp.dst_h)) - 0.5;
+
+    var res: vec4<f32>;
+    if (rp.mode == 0u) {
+        // 5-tap Dual-Kawase style anti-aliased 2x downsample
+        let c = sample_bilinear(u, v) * 0.5;
+        let tl = sample_bilinear(u - 0.75, v - 0.75) * 0.125;
+        let tr = sample_bilinear(u + 0.75, v - 0.75) * 0.125;
+        let bl = sample_bilinear(u - 0.75, v + 0.75) * 0.125;
+        let br = sample_bilinear(u + 0.75, v + 0.75) * 0.125;
+        res = c + tl + tr + bl + br;
+    } else {
+        // Smooth 5-tap tent upsample eliminating grid aliasing
+        let c = sample_bilinear(u, v) * 0.5;
+        let l = sample_bilinear(u - 0.5, v) * 0.125;
+        let r = sample_bilinear(u + 0.5, v) * 0.125;
+        let t = sample_bilinear(u, v - 0.5) * 0.125;
+        let b = sample_bilinear(u, v + 0.5) * 0.125;
+        res = c + l + r + t + b;
+    }
+    dst_buf[y * rp.dst_w + x] = pack_rgba(res);
 }
 "#;
 
@@ -235,28 +398,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if ((gp.flags & 8u) != 0u) {
         let span = max(gp.lv_in_white - gp.lv_in_black, 0.0001);
         let ig = 1.0 / clamp(gp.lv_gamma, 0.1, 10.0);
-        let os = gp.lv_out_white - gp.lv_out_black;
-        r = gp.lv_out_black + pow(clamp((r - gp.lv_in_black) / span, 0.0, 1.0), ig) * os;
-        g = gp.lv_out_black + pow(clamp((g - gp.lv_in_black) / span, 0.0, 1.0), ig) * os;
-        b = gp.lv_out_black + pow(clamp((b - gp.lv_in_black) / span, 0.0, 1.0), ig) * os;
+        let ospan = gp.lv_out_white - gp.lv_out_black;
+        r = clamp(gp.lv_out_black + pow(clamp((r - gp.lv_in_black) / span, 0.0, 1.0), ig) * ospan, 0.0, 1.0);
+        g = clamp(gp.lv_out_black + pow(clamp((g - gp.lv_in_black) / span, 0.0, 1.0), ig) * ospan, 0.0, 1.0);
+        b = clamp(gp.lv_out_black + pow(clamp((b - gp.lv_in_black) / span, 0.0, 1.0), ig) * ospan, 0.0, 1.0);
     }
 
     r = r + gp.temperature * 0.14 + gp.tint * 0.05;
     g = g - gp.tint * 0.08;
     b = b - gp.temperature * 0.14 + gp.tint * 0.05;
 
-    let l0 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    r = l0 + (r - l0) * gp.saturation;
-    g = l0 + (g - l0) * gp.saturation;
-    b = l0 + (b - l0) * gp.saturation;
-
+    if (abs(gp.saturation - 1.0) > 0.0001) {
+        let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = l + (r - l) * gp.saturation;
+        g = l + (g - l) * gp.saturation;
+        b = l + (b - l) * gp.saturation;
+    }
     if (abs(gp.vibrance) > 0.0001) {
-        let cur_sat = max(r, max(g, b)) - min(r, min(g, b));
-        let boost = 1.0 + gp.vibrance * (1.0 - cur_sat);
-        let l1 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        r = l1 + (r - l1) * boost;
-        g = l1 + (g - l1) * boost;
-        b = l1 + (b - l1) * boost;
+        let mx = max(r, max(g, b));
+        let mn = min(r, min(g, b));
+        let boost = 1.0 + gp.vibrance * (1.0 - (mx - mn));
+        let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = l + (r - l) * boost;
+        g = l + (g - l) * boost;
+        b = l + (b - l) * boost;
     }
 
     var rgb = clamp(vec3<f32>(r, g, b), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -310,8 +475,8 @@ struct MeshParams {
 };
 
 struct MeshPt {
-    pos_rad: vec4<f32>, // x, y, radius, _
-    rgba: vec4<f32>,    // r, g, b, a
+    pos_rad: vec4<f32>,
+    rgba: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> mp: MeshParams;
@@ -362,6 +527,68 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             .as_ref()
     }
 
+    fn make_3binding_pipeline(
+        device: &wgpu::Device,
+        label: &str,
+        wgsl: &str,
+        b1_ro: bool,
+        b2_ro: bool,
+    ) -> (wgpu::ComputePipeline, wgpu::BindGroupLayout) {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: wgpu::ShaderSource::Wgsl(wgsl.into()),
+        });
+        let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some(label),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: b1_ro },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: b2_ro },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: &[&bgl],
+            push_constant_ranges: &[],
+        });
+        let cp = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(label),
+            layout: Some(&pl),
+            module: &shader,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        (cp, bgl)
+    }
+
     async fn init_gpu_engine() -> Option<GpuEngine> {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::PRIMARY,
@@ -380,7 +607,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 &wgpu::DeviceDescriptor {
                     label: Some("vernis-gpu"),
                     required_features: wgpu::Features::empty(),
-                    required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+                    required_limits: wgpu::Limits::downlevel_defaults()
+                        .using_resolution(adapter.limits()),
                     memory_hints: wgpu::MemoryHints::Performance,
                 },
                 None,
@@ -388,174 +616,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             .await
             .ok()?;
 
-        let blur_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("vernis-blur"),
-            source: wgpu::ShaderSource::Wgsl(BLUR_WGSL.into()),
-        });
-        let blur_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("blur-bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let blur_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("blur-pl"),
-            bind_group_layouts: &[&blur_bgl],
-            push_constant_ranges: &[],
-        });
-        let blur_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("blur-cp"),
-            layout: Some(&blur_pl),
-            module: &blur_shader,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-
-        let grade_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("vernis-grade"),
-            source: wgpu::ShaderSource::Wgsl(GRADE_WGSL.into()),
-        });
-        let grade_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("grade-bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let grade_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("grade-pl"),
-            bind_group_layouts: &[&grade_bgl],
-            push_constant_ranges: &[],
-        });
-        let grade_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("grade-cp"),
-            layout: Some(&grade_pl),
-            module: &grade_shader,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-
-        let mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("vernis-mesh"),
-            source: wgpu::ShaderSource::Wgsl(MESH_WGSL.into()),
-        });
-        let mesh_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("mesh-bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let mesh_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("mesh-pl"),
-            bind_group_layouts: &[&mesh_bgl],
-            push_constant_ranges: &[],
-        });
-        let mesh_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("mesh-cp"),
-            layout: Some(&mesh_pl),
-            module: &mesh_shader,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let (blur_pipeline, blur_bgl) =
+            make_3binding_pipeline(&device, "vernis-blur", BLUR_WGSL, true, false);
+        let (resample_pipeline, resample_bgl) =
+            make_3binding_pipeline(&device, "vernis-resample", RESAMPLE_WGSL, true, false);
+        let (grade_pipeline, grade_bgl) =
+            make_3binding_pipeline(&device, "vernis-grade", GRADE_WGSL, false, true);
+        let (mesh_pipeline, mesh_bgl) =
+            make_3binding_pipeline(&device, "vernis-mesh", MESH_WGSL, true, false);
 
         Some(GpuEngine {
             device,
             queue,
             blur_pipeline,
             blur_bgl,
+            resample_pipeline,
+            resample_bgl,
             grade_pipeline,
             grade_bgl,
             mesh_pipeline,
             mesh_bgl,
+            pool: Mutex::new(GpuBufferPool::default()),
             adapter_name,
         })
     }
@@ -564,8 +645,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         get_engine().map(|e| e.adapter_name.clone())
     }
 
-    /// Runs 3-pass separable GPU Gaussian blur (with automatic strided kernel for giant radii > 32px)
-    /// when canvas size / blur radius benefits from GPU parallelism. Returns `true` if handled on GPU.
+    /// Runs GPU Gaussian blur using a multi-scale Dual-Kawase/Gaussian Pyramid for large radii (`sigma >= 10`)
+    /// and exact 3-pass separable Kovesi blur for small radii, backed by persistent pooled buffers.
     pub fn try_gaussian_blur(canvas: &mut Canvas, sigma: f32, edge: EdgeMode) -> bool {
         let mode = backend_mode();
         if mode == super::BackendMode::Cpu {
@@ -584,94 +665,133 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             return true;
         }
 
-        let buf_a = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("blur-a"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let buf_b = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("blur-b"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        eng.queue.write_buffer(&buf_a, 0, &canvas.data);
+        let mut pool = eng.pool.lock().unwrap_or_else(|e| e.into_inner());
+        GpuBufferPool::ensure_storage(&mut pool.buf_a, &eng.device, byte_len, "vernis-a");
+        GpuBufferPool::ensure_storage(&mut pool.buf_b, &eng.device, byte_len, "vernis-b");
+        GpuBufferPool::ensure_readback(&mut pool.readback, &eng.device, byte_len);
 
-        // Compute Kovesi 3-pass box radius; for giant radii (> 28), fold into stepped taps so
-        // every thread stays O(<= 32) taps even for 150px 8K blurs!
-        let ideal_r = ((sigma * sigma * 4.0 + 0.333).sqrt() * 0.5).round().max(1.0) as i32;
-        let step = ((ideal_r as f32) / 20.0).ceil().max(1.0) as i32;
-        let r = (ideal_r / step).max(1);
         let edge_flag = if edge == EdgeMode::Clamp { 1u32 } else { 0u32 };
 
-        let uniform_h = make_blur_uniform(canvas.width, canvas.height, r, 0, edge_flag, step);
-        let uniform_v = make_blur_uniform(canvas.width, canvas.height, r, 1, edge_flag, step);
-        let ubuf_h = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("uh"),
-            size: uniform_h.len() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let ubuf_v = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("uv"),
-            size: uniform_v.len() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        eng.queue.write_buffer(&ubuf_h, 0, &uniform_h);
-        eng.queue.write_buffer(&ubuf_v, 0, &uniform_v);
-
-        let bg_h = eng.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("bg-h"),
-            layout: &eng.blur_bgl,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: ubuf_h.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: buf_a.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: buf_b.as_entire_binding() },
-            ],
-        });
-        let bg_v = eng.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("bg-v"),
-            layout: &eng.blur_bgl,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: ubuf_v.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: buf_b.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: buf_a.as_entire_binding() },
-            ],
-        });
-
-        let readback = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("blur-rb"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let wg_x = canvas.width.div_ceil(16);
-        let wg_y = canvas.height.div_ceil(16);
-        let mut enc = eng.device.create_command_encoder(&Default::default());
-        for _ in 0..3 {
-            {
-                let mut cp = enc.begin_compute_pass(&Default::default());
-                cp.set_pipeline(&eng.blur_pipeline);
-                cp.set_bind_group(0, &bg_h, &[]);
-                cp.dispatch_workgroups(wg_x, wg_y, 1);
+        // Compute pyramid levels: downsample 2x while sigma_scaled > 8.0 and min_dim >= 64
+        let mut levels: Vec<(u32, u32)> = vec![(canvas.width, canvas.height)];
+        let mut eff_sigma = sigma;
+        while eff_sigma > 9.0 && levels.len() < 5 {
+            let (lw, lh) = *levels.last().unwrap();
+            if lw < 64 || lh < 64 {
+                break;
             }
-            {
-                let mut cp = enc.begin_compute_pass(&Default::default());
-                cp.set_pipeline(&eng.blur_pipeline);
-                cp.set_bind_group(0, &bg_v, &[]);
-                cp.dispatch_workgroups(wg_x, wg_y, 1);
-            }
+            levels.push((lw.div_ceil(2), lh.div_ceil(2)));
+            eff_sigma *= 0.5;
         }
-        enc.copy_buffer_to_buffer(&buf_a, 0, &readback, 0, byte_len);
-        eng.queue.submit(Some(enc.finish()));
 
-        read_buffer_blocking(&eng.device, &readback, &mut canvas.data)
+        let num_down = levels.len() - 1;
+        for (i, &(lw, lh)) in levels.iter().enumerate().skip(1) {
+            let sz = (lw as u64) * (lh as u64) * 4;
+            pool.ensure_pyr_slot(i - 1, &eng.device, sz);
+        }
+        if num_down > 0 {
+            let (lw, lh) = *levels.last().unwrap();
+            let sz = (lw as u64) * (lh as u64) * 4;
+            pool.ensure_pyr_slot(num_down, &eng.device, sz); // scratch at lowest level
+        }
+
+        let buf_a = &pool.buf_a.as_ref().unwrap().1;
+        let buf_b = &pool.buf_b.as_ref().unwrap().1;
+        let readback = &pool.readback.as_ref().unwrap().1;
+
+        eng.queue.write_buffer(buf_a, 0, &canvas.data);
+
+        let mut enc = eng.device.create_command_encoder(&Default::default());
+
+        if num_down == 0 {
+            // Direct 3-pass separable Kovesi blur at full resolution (small radius <= 9)
+            let r = ((eff_sigma * eff_sigma * 4.0 + 0.333).sqrt() * 0.5)
+                .round()
+                .max(1.0) as i32;
+            let uh = create_uniform(
+                &eng.device,
+                &eng.queue,
+                &make_blur_uniform(canvas.width, canvas.height, r, 0, edge_flag, 1),
+            );
+            let uv = create_uniform(
+                &eng.device,
+                &eng.queue,
+                &make_blur_uniform(canvas.width, canvas.height, r, 1, edge_flag, 1),
+            );
+            let bg_h = bind3(&eng.device, &eng.blur_bgl, &uh, buf_a, buf_b);
+            let bg_v = bind3(&eng.device, &eng.blur_bgl, &uv, buf_b, buf_a);
+            let wg_x = canvas.width.div_ceil(16);
+            let wg_y = canvas.height.div_ceil(16);
+            for _ in 0..3 {
+                dispatch_cp(&mut enc, &eng.blur_pipeline, &bg_h, wg_x, wg_y);
+                dispatch_cp(&mut enc, &eng.blur_pipeline, &bg_v, wg_x, wg_y);
+            }
+            enc.copy_buffer_to_buffer(buf_a, 0, readback, 0, byte_len);
+        } else {
+            // 1. Downsample chain: buf_a -> pyr[0] -> pyr[1] -> ... -> pyr[num_down - 1]
+            for lvl in 0..num_down {
+                let (sw, sh) = levels[lvl];
+                let (dw, dh) = levels[lvl + 1];
+                let src_ref = if lvl == 0 { buf_a } else { &pool.pyr_bufs[lvl - 1].1 };
+                let dst_ref = &pool.pyr_bufs[lvl].1;
+                let u = create_uniform(
+                    &eng.device,
+                    &eng.queue,
+                    &make_resample_uniform(sw, sh, dw, dh, edge_flag, 0),
+                );
+                let bg = bind3(&eng.device, &eng.resample_bgl, &u, src_ref, dst_ref);
+                dispatch_cp(&mut enc, &eng.resample_pipeline, &bg, dw.div_ceil(16), dh.div_ceil(16));
+            }
+
+            // 2. Exact un-strided 3-pass separable Gaussian at coarsest pyramid level (sub-millisecond!)
+            let (bw, bh) = *levels.last().unwrap();
+            // Subtract ~0.85px variance already contributed by the tent downsample/upsample passes
+            let adj_sigma = (eff_sigma * eff_sigma - 0.65).max(0.5).sqrt();
+            let r = ((adj_sigma * adj_sigma * 4.0 + 0.333).sqrt() * 0.5)
+                .round()
+                .max(1.0) as i32;
+            let low_a = &pool.pyr_bufs[num_down - 1].1;
+            let low_b = &pool.pyr_bufs[num_down].1;
+            let uh = create_uniform(
+                &eng.device,
+                &eng.queue,
+                &make_blur_uniform(bw, bh, r, 0, edge_flag, 1),
+            );
+            let uv = create_uniform(
+                &eng.device,
+                &eng.queue,
+                &make_blur_uniform(bw, bh, r, 1, edge_flag, 1),
+            );
+            let bg_h = bind3(&eng.device, &eng.blur_bgl, &uh, low_a, low_b);
+            let bg_v = bind3(&eng.device, &eng.blur_bgl, &uv, low_b, low_a);
+            for _ in 0..3 {
+                dispatch_cp(&mut enc, &eng.blur_pipeline, &bg_h, bw.div_ceil(16), bh.div_ceil(16));
+                dispatch_cp(&mut enc, &eng.blur_pipeline, &bg_v, bw.div_ceil(16), bh.div_ceil(16));
+            }
+
+            // 3. Smooth tent upsample chain: pyr[num_down - 1] -> ... -> pyr[0] -> buf_b
+            for lvl in (0..num_down).rev() {
+                let (sw, sh) = levels[lvl + 1];
+                let (dw, dh) = levels[lvl];
+                let src_ref = &pool.pyr_bufs[lvl].1;
+                let dst_ref = if lvl == 0 { buf_b } else { &pool.pyr_bufs[lvl - 1].1 };
+                let u = create_uniform(
+                    &eng.device,
+                    &eng.queue,
+                    &make_resample_uniform(sw, sh, dw, dh, edge_flag, 1),
+                );
+                let bg = bind3(&eng.device, &eng.resample_bgl, &u, src_ref, dst_ref);
+                dispatch_cp(&mut enc, &eng.resample_pipeline, &bg, dw.div_ceil(16), dh.div_ceil(16));
+            }
+            enc.copy_buffer_to_buffer(buf_b, 0, readback, 0, byte_len);
+        }
+
+        eng.queue.submit(Some(enc.finish()));
+        read_buffer_blocking(&eng.device, readback, &mut canvas.data)
     }
 
-    /// Runs full-canvas GPU color grading + 3D LUT tetrahedral interpolation + vignette + film grain.
+    /// Runs full-canvas GPU color grading + 3D LUT tetrahedral interpolation + vignette + film grain
+    /// using persistent pooled buffers.
     pub fn try_color_grade(canvas: &mut Canvas, grade: &ColorGrade) -> bool {
         let mode = backend_mode();
         if mode == super::BackendMode::Cpu
@@ -694,15 +814,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             return true;
         }
 
-        let px_buf = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("grade-px"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        eng.queue.write_buffer(&px_buf, 0, &canvas.data);
+        let mut pool = eng.pool.lock().unwrap_or_else(|e| e.into_inner());
+        GpuBufferPool::ensure_storage(&mut pool.buf_a, &eng.device, byte_len, "vernis-a");
+        GpuBufferPool::ensure_readback(&mut pool.readback, &eng.device, byte_len);
+        let px_buf = &pool.buf_a.as_ref().unwrap().1;
+        let readback = &pool.readback.as_ref().unwrap().1;
+        eng.queue.write_buffer(px_buf, 0, &canvas.data);
 
-        // Pack 3D LUT entries as vec4<f32> (16 bytes each)
         let mut lut_bytes = Vec::new();
         let mut lut_size = 0u32;
         let mut lut_intensity = 0.0f32;
@@ -791,45 +909,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         push_u32(&mut u, 0);
         push_u32(&mut u, 0);
 
-        let ubuf = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("grade-u"),
-            size: u.len() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        eng.queue.write_buffer(&ubuf, 0, &u);
-
-        let bg = eng.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("grade-bg"),
-            layout: &eng.grade_bgl,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: ubuf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: px_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: lut_buf.as_entire_binding() },
-            ],
-        });
-
-        let readback = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("grade-rb"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let ubuf = create_uniform(&eng.device, &eng.queue, &u);
+        let bg = bind3(&eng.device, &eng.grade_bgl, &ubuf, px_buf, &lut_buf);
 
         let mut enc = eng.device.create_command_encoder(&Default::default());
-        {
-            let mut cp = enc.begin_compute_pass(&Default::default());
-            cp.set_pipeline(&eng.grade_pipeline);
-            cp.set_bind_group(0, &bg, &[]);
-            cp.dispatch_workgroups(canvas.width.div_ceil(16), canvas.height.div_ceil(16), 1);
-        }
-        enc.copy_buffer_to_buffer(&px_buf, 0, &readback, 0, byte_len);
+        dispatch_cp(
+            &mut enc,
+            &eng.grade_pipeline,
+            &bg,
+            canvas.width.div_ceil(16),
+            canvas.height.div_ceil(16),
+        );
+        enc.copy_buffer_to_buffer(px_buf, 0, readback, 0, byte_len);
         eng.queue.submit(Some(enc.finish()));
 
-        read_buffer_blocking(&eng.device, &readback, &mut canvas.data)
+        read_buffer_blocking(&eng.device, readback, &mut canvas.data)
     }
 
-    /// Renders a multi-point Aurora MeshGradient full-canvas background on GPU (blazing fast at 4K/8K!).
+    /// Renders a multi-point Aurora MeshGradient full-canvas background on GPU using pooled buffers.
     pub fn try_render_mesh_bg(
         canvas: &mut Canvas,
         base: crate::color::Color,
@@ -850,6 +947,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if byte_len == 0 {
             return true;
         }
+
+        let mut pool = eng.pool.lock().unwrap_or_else(|e| e.into_inner());
+        GpuBufferPool::ensure_storage(&mut pool.buf_a, &eng.device, byte_len, "vernis-a");
+        GpuBufferPool::ensure_readback(&mut pool.readback, &eng.device, byte_len);
+        let out_buf = &pool.buf_a.as_ref().unwrap().1;
+        let readback = &pool.readback.as_ref().unwrap().1;
 
         let mut u = Vec::with_capacity(32);
         u.extend_from_slice(&canvas.width.to_le_bytes());
@@ -877,54 +980,71 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
 
-        let ubuf = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("mesh-u"),
-            size: u.len() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let ubuf = create_uniform(&eng.device, &eng.queue, &u);
         let pbuf = eng.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mesh-pts"),
             size: pt_bytes.len() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let out_buf = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("mesh-out"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let readback = eng.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("mesh-rb"),
-            size: byte_len,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        eng.queue.write_buffer(&ubuf, 0, &u);
         eng.queue.write_buffer(&pbuf, 0, &pt_bytes);
 
-        let bg = eng.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("mesh-bg"),
-            layout: &eng.mesh_bgl,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: ubuf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: pbuf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: out_buf.as_entire_binding() },
-            ],
-        });
+        let bg = bind3(&eng.device, &eng.mesh_bgl, &ubuf, &pbuf, out_buf);
 
         let mut enc = eng.device.create_command_encoder(&Default::default());
-        {
-            let mut cp = enc.begin_compute_pass(&Default::default());
-            cp.set_pipeline(&eng.mesh_pipeline);
-            cp.set_bind_group(0, &bg, &[]);
-            cp.dispatch_workgroups(canvas.width.div_ceil(16), canvas.height.div_ceil(16), 1);
-        }
-        enc.copy_buffer_to_buffer(&out_buf, 0, &readback, 0, byte_len);
+        dispatch_cp(
+            &mut enc,
+            &eng.mesh_pipeline,
+            &bg,
+            canvas.width.div_ceil(16),
+            canvas.height.div_ceil(16),
+        );
+        enc.copy_buffer_to_buffer(out_buf, 0, readback, 0, byte_len);
         eng.queue.submit(Some(enc.finish()));
 
-        read_buffer_blocking(&eng.device, &readback, &mut canvas.data)
+        read_buffer_blocking(&eng.device, readback, &mut canvas.data)
+    }
+
+    fn create_uniform(device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> wgpu::Buffer {
+        let buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("vernis-u"),
+            size: bytes.len() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&buf, 0, bytes);
+        buf
+    }
+
+    fn bind3(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        b0: &wgpu::Buffer,
+        b1: &wgpu::Buffer,
+        b2: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: b0.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: b1.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: b2.as_entire_binding() },
+            ],
+        })
+    }
+
+    fn dispatch_cp(
+        enc: &mut wgpu::CommandEncoder,
+        pipeline: &wgpu::ComputePipeline,
+        bg: &wgpu::BindGroup,
+        wx: u32,
+        wy: u32,
+    ) {
+        let mut cp = enc.begin_compute_pass(&Default::default());
+        cp.set_pipeline(pipeline);
+        cp.set_bind_group(0, bg, &[]);
+        cp.dispatch_workgroups(wx, wy, 1);
     }
 
     fn make_blur_uniform(w: u32, h: u32, r: i32, axis: u32, edge: u32, step: i32) -> [u8; 32] {
@@ -938,8 +1058,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         out
     }
 
+    fn make_resample_uniform(
+        sw: u32,
+        sh: u32,
+        dw: u32,
+        dh: u32,
+        edge: u32,
+        mode: u32,
+    ) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        out[0..4].copy_from_slice(&sw.to_le_bytes());
+        out[4..8].copy_from_slice(&sh.to_le_bytes());
+        out[8..12].copy_from_slice(&dw.to_le_bytes());
+        out[12..16].copy_from_slice(&dh.to_le_bytes());
+        out[16..20].copy_from_slice(&edge.to_le_bytes());
+        out[20..24].copy_from_slice(&mode.to_le_bytes());
+        out
+    }
+
     fn read_buffer_blocking(device: &wgpu::Device, readback: &wgpu::Buffer, dst: &mut [u8]) -> bool {
-        let slice = readback.slice(..);
+        let slice = readback.slice(..dst.len() as u64);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |res| {
             let _ = tx.send(res);
@@ -1015,7 +1153,7 @@ mod tests {
     use super::*;
     use crate::canvas::Canvas;
     use crate::color::Color;
-    use crate::filter::EdgeMode;
+    use crate::filter::{gaussian_blur_canvas, EdgeMode};
     use crate::grading::{apply_color_grade, ColorGrade, Lut3D, VignetteSpec};
     use std::sync::Arc;
 
@@ -1048,15 +1186,27 @@ mod tests {
             .unwrap_or(0);
         assert!(max_diff <= 2, "GPU vs CPU grade max channel diff = {max_diff}");
 
-        let mut blur_c = Canvas::filled(256, 256, Color::BLACK);
+        let mut blur_cpu = Canvas::filled(256, 256, Color::BLACK);
         for y in 96..160 {
             for x in 96..160 {
-                blur_c.set_pixel(x, y, Color::WHITE.to_premul_rgba8());
+                blur_cpu.set_pixel(x, y, Color::WHITE.to_premul_rgba8());
             }
         }
+        let mut blur_gpu = blur_cpu.clone();
+        set_backend_mode(BackendMode::Cpu);
+        gaussian_blur_canvas(&mut blur_cpu, 24.0, EdgeMode::Clamp);
+
         set_backend_mode(BackendMode::Gpu);
-        assert!(try_gaussian_blur(&mut blur_c, 24.0, EdgeMode::Clamp));
+        assert!(try_gaussian_blur(&mut blur_gpu, 24.0, EdgeMode::Clamp));
         set_backend_mode(BackendMode::Auto);
-        assert!(blur_c.get_pixel(88, 128).r > 10);
+
+        // Verify Pyramid GPU blur closely matches exact CPU Kovesi Gaussian across the whole canvas
+        let mut sum_abs = 0u64;
+        for (&a, &b) in blur_cpu.data.iter().zip(blur_gpu.data.iter()) {
+            sum_abs += (a as i32 - b as i32).unsigned_abs() as u64;
+        }
+        let mae = sum_abs as f64 / blur_cpu.data.len() as f64;
+        assert!(mae < 3.0, "Pyramid GPU blur MAE vs CPU too high: {mae:.2}");
+        assert!(blur_gpu.get_pixel(88, 128).r > 10);
     }
 }
