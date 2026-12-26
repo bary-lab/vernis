@@ -13,6 +13,7 @@ use vernis::dsl::parse_scene;
 use vernis::error::{Result, VernisError};
 use vernis::eval::{autofix_scene, evaluate_scene, render_debug_overlay};
 use vernis::font::FontRegistry;
+use vernis::gpu::{self, BackendMode};
 use vernis::grading::Lut3D;
 use vernis::scene::render_scene;
 use vernis::VERSION;
@@ -23,7 +24,7 @@ fn print_help() {
 USAGE:\n\
   vernis <COMMAND> [OPTIONS]\n\n\
 COMMANDS:\n\
-  render <scene.vrn> -o <out.png|jpg|webp|svg> [--param k=v] [--quality 92] [--font-dir DIR]\n\
+  render <scene.vrn> -o <out.png|jpg|webp|svg> [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
   batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg]\n\
          [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5] [--quality 90]\n\
   eval   <scene.vrn> [--autofix] [--render <out.png>] [--debug-overlay <dbg.png>]\n\
@@ -49,7 +50,11 @@ fn main() -> ExitCode {
         } else {
             "lite-cpu"
         };
-        println!("vernis {VERSION} ({tier})");
+        if let Some(gpu_name) = gpu::adapter_info() {
+            println!("vernis {VERSION} ({tier} · {gpu_name})");
+        } else {
+            println!("vernis {VERSION} ({tier})");
+        }
         return ExitCode::SUCCESS;
     }
 
@@ -114,6 +119,20 @@ fn cmd_render(args: &[String]) -> Result<()> {
                 font_dirs.push(PathBuf::from(args.get(i).ok_or_else(|| {
                     VernisError::Cli("Missing directory after --font-dir".into())
                 })?));
+            }
+            "--backend" => {
+                i += 1;
+                let b = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --backend".into()))?
+                    .to_ascii_lowercase();
+                let mode = match b.as_str() {
+                    "auto" => BackendMode::Auto,
+                    "cpu" => BackendMode::Cpu,
+                    "gpu" => BackendMode::Gpu,
+                    _ => return Err(VernisError::Cli(format!("Unknown backend '{b}' (auto|cpu|gpu)"))),
+                };
+                gpu::set_backend_mode(mode);
             }
             "--stats" => stats = true,
             s if !s.starts_with('-') && input.is_none() => {

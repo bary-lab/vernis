@@ -64,6 +64,9 @@ pub fn gaussian_blur_canvas(canvas: &mut Canvas, sigma: f32, edge: EdgeMode) {
     if sigma <= 0.15 || canvas.width == 0 || canvas.height == 0 {
         return;
     }
+    if crate::gpu::try_gaussian_blur(canvas, sigma, edge) {
+        return;
+    }
     let w = canvas.width as usize;
     let h = canvas.height as usize;
 

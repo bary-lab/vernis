@@ -97,3 +97,10 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Switched `FontRegistry::new_system()` to zero-read lazy system font indexing (`SF Pro`, `New York`, `Avenir Next`, `Didot`, `DIN Condensed`, `PingFang SC`, `Songti SC`), eliminating ~150 MB of eager unused font I/O on startup, while adding cached `cmap`, `advance`, and `metrics` tables.
 - Implemented tight bounding-box ROI isolation for blurred/blended leaf layers (e.g., aurora light orbs) in `src/scene.rs`, cutting blur/composite work by 4×–30× on high-res posters.
 - Optimized `src/codec/png.rs` adaptive filter pass to reuse row buffers with fast deflate level 4.
+
+## v1.7.0 — Optional `wgpu` GPU Compute Acceleration Tier (`--features gpu`)
+- Implemented `src/gpu/mod.rs` with headless Metal/Vulkan/DX12 `wgpu` compute shaders (WGSL) for ultra-large separable Gaussian/backdrop blur and full-canvas 3D LUT tetrahedral grading + Levels + Vignette + Film Grain.
+- Added `--backend auto|cpu|gpu` runtime dispatch flag to `vernis render` and GPU adapter reporting in `vernis --version`.
+- Verified both tiers with zero warnings (`RUSTFLAGS="-D warnings"` + `clippy -D warnings`):
+  - `release-lite` (CPU SIMD): **1.00 MB (1,051,760 bytes)** (budget `<= 1.8 MB`)
+  - `release-full` (`--features gpu`, Apple M5 Metal `wgpu`): **1.94 MB (2,037,280 bytes)** (budget `<= 4.5 MB`)

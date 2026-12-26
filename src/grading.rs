@@ -354,6 +354,9 @@ pub fn apply_color_grade(canvas: &mut Canvas, grade: &ColorGrade) {
     if grade.is_noop() || canvas.width == 0 || canvas.height == 0 {
         return;
     }
+    if crate::gpu::try_color_grade(canvas, grade) {
+        return;
+    }
     let w = canvas.width as f32;
     let h = canvas.height as f32;
     let exposure_mul = 2.0f32.powf(grade.exposure);

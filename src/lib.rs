@@ -8,6 +8,7 @@ pub mod error;
 pub mod eval;
 pub mod filter;
 pub mod font;
+pub mod gpu;
 pub mod grading;
 pub mod layout;
 pub mod mcp;
