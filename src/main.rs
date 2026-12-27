@@ -13,13 +13,17 @@ use vernis::color::Color;
 use vernis::dsl::tokens::load_design_tokens_file;
 use vernis::dsl::{parse_scene, parse_scene_with_tokens};
 use vernis::error::{Result, VernisError};
-use vernis::eval::{autofix_scene, evaluate_scene, render_debug_overlay};
+use vernis::eval::{
+    autofix_scene, evaluate_scene, evaluate_scene_print, render_debug_overlay, PrintAuditOptions,
+};
 use vernis::font::FontRegistry;
 use vernis::gpu::{self, BackendMode};
 use vernis::grading::Lut3D;
+use vernis::import_html::{import_html_to_vrn, parse_size_arg, HtmlImportOptions};
 use vernis::kit::{run_kit, KitConfig, KitPreset};
 use vernis::scene::render_scene;
 use vernis::studio::{run_studio_blocking, StudioConfig};
+use vernis::templates::{get_template, list_templates};
 use vernis::VERSION;
 
 fn print_help() {
@@ -28,17 +32,19 @@ fn print_help() {
 USAGE:\n\
   vernis <COMMAND> [OPTIONS]\n\n\
 COMMANDS:\n\
-  render <scene.vrn> -o <out.png|jpg|webp|svg|pdf> [--scale 1|2|3] [--tokens <brand.json>]\n\
-         [--bleed <px>] [--crop-marks] [--dpi 300] [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
-  kit    <scene.vrn> --presets og,twitter,ig-story,xhs,youtube -o <DIR> [--tokens <brand.json>]\n\
-         [--format png|jpg|webp|svg|pdf] [--scale 1] [--autofix] [--contact-sheet <sheet.png>]\n\
-         [--pdf <campaign_book.pdf>] [--bleed <px>] [--crop-marks]\n\
-  studio <scene.vrn> [--port 4174] [--host 127.0.0.1]\n\
-  batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg|pdf]\n\
-         [--tokens <brand.json>] [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5]\n\
-         [--pdf <deck.pdf>] [--bleed <px>] [--crop-marks] [--quality 90]\n\
-  eval   <scene.vrn> [--tokens <brand.json>] [--autofix] [--render <out.png>]\n\
-         [--debug-overlay <dbg.png>] [--before-after <cmp.png>] [--json]\n\
+  render      <scene.vrn> -o <out.png|jpg|webp|svg|pdf> [--scale 1|2|3] [--tokens <brand.json>]\n\
+              [--bleed <px>] [--crop-marks] [--dpi 300] [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
+  init        [--list] [--template og|product|appstore|infographic|poster|kit] [-o poster.vrn]\n\
+  import-html <file.html> -o <out.vrn> [--size 1200x630]\n\
+  kit         <scene.vrn> --presets og,twitter,ig-story,xhs,youtube -o <DIR> [--tokens <brand.json>]\n\
+              [--format png|jpg|webp|svg|pdf] [--scale 1] [--autofix] [--contact-sheet <sheet.png>]\n\
+              [--pdf <campaign_book.pdf>] [--bleed <px>] [--crop-marks]\n\
+  studio      <scene.vrn> [--port 4174] [--host 127.0.0.1]\n\
+  batch       <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg|pdf]\n\
+              [--tokens <brand.json>] [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5]\n\
+              [--pdf <deck.pdf>] [--bleed <px>] [--crop-marks] [--quality 90]\n\
+  eval        <scene.vrn> [--tokens <brand.json>] [--print [--dpi 300] [--bleed-mm 3]]\n\
+              [--autofix] [--render <out.png>] [--debug-overlay <dbg.png>] [--before-after <cmp.png>] [--json]\n\
   inspect fonts [filter]            List discovered system/custom fonts\n\
   inspect lut <preset|file.cube>    Inspect a 3D LUT preset or .cube file\n\
   inspect scene <scene.vrn>         Dump layout bounding boxes for a scene\n\
@@ -71,6 +77,8 @@ fn main() -> ExitCode {
 
     let res = match args[0].as_str() {
         "render" => cmd_render(&args[1..]),
+        "init" => cmd_init(&args[1..]),
+        "import-html" => cmd_import_html(&args[1..]),
         "kit" => cmd_kit(&args[1..]),
         "studio" => cmd_studio(&args[1..]),
         "batch" => cmd_batch(&args[1..]),
@@ -434,6 +442,9 @@ fn cmd_eval(args: &[String]) -> Result<()> {
     let mut input: Option<PathBuf> = None;
     let mut autofix = false;
     let mut json_out = false;
+    let mut print_mode = false;
+    let mut print_dpi: f32 = 300.0;
+    let mut print_bleed_mm: f32 = 3.0;
     let mut render_out: Option<PathBuf> = None;
     let mut debug_out: Option<PathBuf> = None;
     let mut cmp_out: Option<PathBuf> = None;
@@ -444,6 +455,23 @@ fn cmd_eval(args: &[String]) -> Result<()> {
         match args[i].as_str() {
             "--autofix" => autofix = true,
             "--json" => json_out = true,
+            "--print" => print_mode = true,
+            "--dpi" => {
+                i += 1;
+                print_dpi = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --dpi".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --dpi (expected number, e.g. 300)".into()))?;
+            }
+            "--bleed-mm" => {
+                i += 1;
+                print_bleed_mm = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --bleed-mm".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --bleed-mm (expected number, e.g. 3)".into()))?;
+            }
             "--tokens" => {
                 i += 1;
                 token_files.push(PathBuf::from(args.get(i).ok_or_else(|| {
@@ -474,8 +502,9 @@ fn cmd_eval(args: &[String]) -> Result<()> {
         i += 1;
     }
 
-    let in_path =
-        input.ok_or_else(|| VernisError::Cli("Usage: vernis eval <scene.vrn> [--autofix]".into()))?;
+    let in_path = input.ok_or_else(|| {
+        VernisError::Cli("Usage: vernis eval <scene.vrn> [--print] [--autofix]".into())
+    })?;
     let src = std::fs::read_to_string(&in_path)?;
     let base_dir = in_path.parent().unwrap_or_else(|| Path::new("."));
     let mut tokens = HashMap::new();
@@ -553,7 +582,19 @@ fn cmd_eval(args: &[String]) -> Result<()> {
             }
         }
     } else {
-        let (report, rendered) = evaluate_scene(&scene, &fonts)?;
+        let (report, rendered) = if print_mode {
+            evaluate_scene_print(
+                &scene,
+                &fonts,
+                PrintAuditOptions {
+                    dpi: print_dpi,
+                    bleed_mm: print_bleed_mm,
+                    ..Default::default()
+                },
+            )?
+        } else {
+            evaluate_scene(&scene, &fonts)?
+        };
         if let Some(p) = &debug_out {
             let dbg = render_debug_overlay(&rendered.canvas, &report);
             save_canvas(&dbg, p, 92)?;
@@ -570,6 +611,22 @@ fn cmd_eval(args: &[String]) -> Result<()> {
                 report.passed,
                 report.issues.len()
             );
+            if let Some(pm) = &report.print_metrics {
+                println!(
+                    "  [PREPRESS] {:.1}x{:.1} mm @ {:.0} DPI | safe-zone {:.1} mm ({:.0}px) | CMYK TAC max={:.1}% p99={:.0}% (>300%: {:.1}%) | min-type={}",
+                    pm.physical_width_mm,
+                    pm.physical_height_mm,
+                    pm.dpi,
+                    pm.safe_margin_mm,
+                    pm.safe_margin_px,
+                    pm.max_tac_percent,
+                    pm.p99_tac_percent,
+                    pm.over_limit_pixel_pct,
+                    pm.min_font_pt_found
+                        .map(|pt| format!("{pt:.1}pt"))
+                        .unwrap_or_else(|| "n/a".into())
+                );
+            }
             for c in &report.contrast_checks {
                 println!(
                     "  [WCAG {}] #{:<16} ratio={:.2}:1 (worst {:.2}:1, req {:.1}:1)",
@@ -943,4 +1000,122 @@ fn cmd_studio(args: &[String]) -> Result<()> {
         host,
         port,
     })
+}
+
+fn cmd_init(args: &[String]) -> Result<()> {
+    let mut template_name = String::from("og");
+    let mut output: Option<PathBuf> = None;
+    let mut list_only = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--list" | "-l" => list_only = true,
+            "--template" | "-t" => {
+                i += 1;
+                template_name = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing template name after --template".into()))?
+                    .clone();
+            }
+            "-o" | "--out" | "--output" => {
+                i += 1;
+                output = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing output path after -o/--out".into())
+                })?));
+            }
+            s if !s.starts_with('-') => {
+                // Allow positional template name: `vernis init poster -o out.vrn`
+                template_name = s.to_string();
+            }
+            other => return Err(VernisError::Cli(format!("Unknown init option '{other}'"))),
+        }
+        i += 1;
+    }
+
+    if list_only {
+        println!("Available Vernis {VERSION} starter templates:");
+        for t in list_templates() {
+            println!(
+                "  {:<12} {:<22} {} — {}",
+                t.id, t.dimensions, t.title, t.description
+            );
+        }
+        return Ok(());
+    }
+
+    let tmpl = get_template(&template_name).ok_or_else(|| {
+        let names: Vec<&str> = list_templates().iter().map(|t| t.id).collect();
+        VernisError::Cli(format!(
+            "Unknown template '{template_name}'. Available templates: {}",
+            names.join(", ")
+        ))
+    })?;
+
+    let out_path = output.unwrap_or_else(|| PathBuf::from(format!("{}.vrn", tmpl.id)));
+    if let Some(parent) = out_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&out_path, tmpl.source)?;
+    println!(
+        "Initialized '{}' ({}) -> {}",
+        tmpl.id,
+        tmpl.dimensions,
+        out_path.display()
+    );
+    Ok(())
+}
+
+fn cmd_import_html(args: &[String]) -> Result<()> {
+    let mut input: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut size: Option<(u32, u32)> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out" | "--output" => {
+                i += 1;
+                output = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing output path after -o/--out".into())
+                })?));
+            }
+            "--size" | "-s" => {
+                i += 1;
+                let raw = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing WxH after --size".into()))?;
+                size = Some(parse_size_arg(raw)?);
+            }
+            s if !s.starts_with('-') && input.is_none() => input = Some(PathBuf::from(s)),
+            other => {
+                return Err(VernisError::Cli(format!(
+                    "Unknown import-html option '{other}'"
+                )));
+            }
+        }
+        i += 1;
+    }
+
+    let in_path = input.ok_or_else(|| {
+        VernisError::Cli("Usage: vernis import-html <file.html> -o <out.vrn> [--size 1200x630]".into())
+    })?;
+    let out_path = output.unwrap_or_else(|| in_path.with_extension("vrn"));
+    let html = std::fs::read_to_string(&in_path)?;
+    let vrn = import_html_to_vrn(&html, &HtmlImportOptions { size })?;
+    if let Some(parent) = out_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&out_path, &vrn)?;
+    println!(
+        "Imported HTML '{}' -> {} ({} bytes)",
+        in_path.display(),
+        out_path.display(),
+        vrn.len()
+    );
+    Ok(())
 }

@@ -39,6 +39,10 @@ pub enum IssueKind {
     LowWcagContrast,
     SubjectOcclusion,
     QrScannability,
+    PrintLowResolution,
+    PrintSafeZoneViolation,
+    PrintInkLimitExceeded,
+    PrintMicroText,
 }
 
 impl IssueKind {
@@ -51,8 +55,47 @@ impl IssueKind {
             IssueKind::LowWcagContrast => "low_wcag_contrast",
             IssueKind::SubjectOcclusion => "subject_occlusion",
             IssueKind::QrScannability => "qr_scannability",
+            IssueKind::PrintLowResolution => "print_low_resolution",
+            IssueKind::PrintSafeZoneViolation => "print_safe_zone_violation",
+            IssueKind::PrintInkLimitExceeded => "print_ink_limit_exceeded",
+            IssueKind::PrintMicroText => "print_micro_text",
         }
     }
+}
+
+/// Configuration for print prepress CMYK gamut, safe-zone, resolution & micro-text audit.
+#[derive(Debug, Clone, Copy)]
+pub struct PrintAuditOptions {
+    pub dpi: f32,
+    pub bleed_mm: f32,
+    pub max_tac_percent: f32,
+    pub min_font_pt: f32,
+}
+
+impl Default for PrintAuditOptions {
+    fn default() -> Self {
+        Self {
+            dpi: 300.0,
+            bleed_mm: 3.0,
+            max_tac_percent: 300.0,
+            min_font_pt: 6.0,
+        }
+    }
+}
+
+/// Measured prepress telemetry returned when `vernis eval --print` is enabled.
+#[derive(Debug, Clone)]
+pub struct PrintAuditMetrics {
+    pub dpi: f32,
+    pub bleed_mm: f32,
+    pub safe_margin_mm: f32,
+    pub safe_margin_px: f32,
+    pub physical_width_mm: f32,
+    pub physical_height_mm: f32,
+    pub max_tac_percent: f32,
+    pub p99_tac_percent: f32,
+    pub over_limit_pixel_pct: f32,
+    pub min_font_pt_found: Option<f32>,
 }
 
 #[derive(Debug, Clone)]
@@ -90,6 +133,7 @@ pub struct AuditReport {
     pub contrast_checks: Vec<ContrastSample>,
     pub focal_region: Option<[f32; 4]>,
     pub detected_skin_face: bool,
+    pub print_metrics: Option<PrintAuditMetrics>,
 }
 
 impl AuditReport {
@@ -170,6 +214,47 @@ impl AuditReport {
             })
             .collect();
         root.insert("contrast_checks".into(), JsonValue::Array(contrast_json));
+
+        if let Some(pm) = &self.print_metrics {
+            let mut p = BTreeMap::new();
+            p.insert("dpi".into(), JsonValue::Number(pm.dpi as f64));
+            p.insert("bleed_mm".into(), JsonValue::Number(pm.bleed_mm as f64));
+            p.insert(
+                "safe_margin_mm".into(),
+                JsonValue::Number(((pm.safe_margin_mm as f64) * 100.0).round() / 100.0),
+            );
+            p.insert(
+                "safe_margin_px".into(),
+                JsonValue::Number(((pm.safe_margin_px as f64) * 100.0).round() / 100.0),
+            );
+            p.insert(
+                "physical_width_mm".into(),
+                JsonValue::Number(((pm.physical_width_mm as f64) * 10.0).round() / 10.0),
+            );
+            p.insert(
+                "physical_height_mm".into(),
+                JsonValue::Number(((pm.physical_height_mm as f64) * 10.0).round() / 10.0),
+            );
+            p.insert(
+                "max_tac_percent".into(),
+                JsonValue::Number(((pm.max_tac_percent as f64) * 10.0).round() / 10.0),
+            );
+            p.insert(
+                "p99_tac_percent".into(),
+                JsonValue::Number(((pm.p99_tac_percent as f64) * 10.0).round() / 10.0),
+            );
+            p.insert(
+                "over_limit_pixel_pct".into(),
+                JsonValue::Number(((pm.over_limit_pixel_pct as f64) * 100.0).round() / 100.0),
+            );
+            if let Some(min_pt) = pm.min_font_pt_found {
+                p.insert(
+                    "min_font_pt_found".into(),
+                    JsonValue::Number(((min_pt as f64) * 100.0).round() / 100.0),
+                );
+            }
+            root.insert("print_prepress".into(), JsonValue::Object(p));
+        }
 
         JsonValue::Object(root)
     }
@@ -466,9 +551,273 @@ pub fn evaluate_scene(scene: &Scene, fonts: &FontRegistry) -> Result<(AuditRepor
             contrast_checks,
             focal_region,
             detected_skin_face,
+            print_metrics: None,
         },
         full,
     ))
+}
+
+/// Converts straight sRGB `Color` into approximate commercial offset CMYK `[C, M, Y, K]` (0..=1)
+/// using a realistic SWOP / ISO Coated UCR-GCR separation curve and returns `(cmyk, tac_percent)`.
+/// Deep unclamped blacks (`#000000`) reach ~325% TAC, while press-safe charcoals (`#1A1C24`)
+/// stay safely below the 300% offset press ink limit.
+pub fn srgb_to_cmyk_tac(c: Color) -> ([f32; 4], f32) {
+    let c0 = 1.0 - c.r.clamp(0.0, 1.0);
+    let m0 = 1.0 - c.g.clamp(0.0, 1.0);
+    let y0 = 1.0 - c.b.clamp(0.0, 1.0);
+    let k_raw = c0.min(m0).min(y0);
+    let k = if k_raw <= 0.25 {
+        0.0
+    } else {
+        ((k_raw - 0.25) / 0.75).powf(1.25).clamp(0.0, 1.0)
+    };
+    let ucr = 0.25 * k;
+    let cv = (c0 - ucr).clamp(0.0, 1.0);
+    let mv = (m0 - ucr).clamp(0.0, 1.0);
+    let yv = (y0 - ucr).clamp(0.0, 1.0);
+    let tac = (cv + mv + yv + k) * 100.0;
+    ([cv, mv, yv, k], tac)
+}
+
+/// Runs standard visual/WCAG auditing PLUS commercial print prepress checks:
+/// 1. Effective 300-DPI raster resolution & physical print dimensions
+/// 2. Safe-zone margin (`>= max(3mm, bleed_mm)`) for text, QR codes, and barcodes
+/// 3. Approximate CMYK Total Area Coverage (`TAC <= 300%`) rich-black ink-limit audit
+/// 4. Physical print micro-text legibility (`>= 6 pt` at target DPI)
+pub fn evaluate_scene_print(
+    scene: &Scene,
+    fonts: &FontRegistry,
+    opts: PrintAuditOptions,
+) -> Result<(AuditReport, RenderOutput)> {
+    let (mut report, full) = evaluate_scene(scene, fonts)?;
+    let dpi = opts.dpi.clamp(72.0, 2400.0);
+    let bleed_mm = opts.bleed_mm.clamp(0.0, 25.0);
+    let safe_margin_mm = bleed_mm.max(3.0);
+    let safe_margin_px = safe_margin_mm / 25.4 * dpi;
+    let physical_width_mm = (scene.width as f32 / dpi) * 25.4;
+    let physical_height_mm = (scene.height as f32 / dpi) * 25.4;
+    let cw = scene.width as f32;
+    let ch = scene.height as f32;
+
+    // 1. Effective 300-DPI raster resolution check
+    if dpi < 150.0 {
+        report.issues.push(AuditIssue {
+            kind: IssueKind::PrintLowResolution,
+            severity: Severity::Error,
+            node_id: "root".into(),
+            other_id: None,
+            rect: [0.0, 0.0, cw, ch],
+            message: format!(
+                "Target print resolution ({dpi:.0} DPI) is below minimum commercial press floor (150 DPI)"
+            ),
+            metric: dpi,
+            threshold: 300.0,
+            suggestion: "Re-render at 300 DPI (`--dpi 300 --scale 2`) for sharp offset output".into(),
+        });
+    } else if dpi < 300.0 {
+        report.issues.push(AuditIssue {
+            kind: IssueKind::PrintLowResolution,
+            severity: Severity::Warning,
+            node_id: "root".into(),
+            other_id: None,
+            rect: [0.0, 0.0, cw, ch],
+            message: format!(
+                "Target print resolution ({dpi:.0} DPI) is below recommended 300 DPI print standard"
+            ),
+            metric: dpi,
+            threshold: 300.0,
+            suggestion: "Use `--dpi 300` with high-resolution canvas or `--scale 2`".into(),
+        });
+    } else {
+        let min_dim_px = scene.width.min(scene.height);
+        let min_expected_px = (dpi * 2.0).round() as u32;
+        if min_dim_px < min_expected_px {
+            report.issues.push(AuditIssue {
+                kind: IssueKind::PrintLowResolution,
+                severity: Severity::Warning,
+                node_id: "root".into(),
+                other_id: None,
+                rect: [0.0, 0.0, cw, ch],
+                message: format!(
+                    "Canvas {}x{} ({:.1}x{:.1} mm @ {:.0} DPI) is below standard 2-inch ({min_expected_px}px) print width",
+                    scene.width, scene.height, physical_width_mm, physical_height_mm, dpi
+                ),
+                metric: min_dim_px as f32,
+                threshold: min_expected_px as f32,
+                suggestion: "Upscale raster output with `--scale 2` or `--scale 3` before printing".into(),
+            });
+        }
+    }
+
+    // 2. Safe-zone margin check (>= 3 mm from trim edge) & 4. Micro-text legibility (>= 6 pt)
+    let mut min_font_pt_found: Option<f32> = None;
+    for n in &full.nodes {
+        if n.id == "root" || n.is_mask || is_decorative(n) {
+            continue;
+        }
+        let is_critical_print_el = matches!(n.kind_tag, "text" | "qr" | "barcode");
+        if is_critical_print_el {
+            let [x, y, w, h] = n.rect;
+            if w > 0.5 && h > 0.5 {
+                let min_edge_px = x.min(y).min(cw - (x + w)).min(ch - (y + h));
+                if min_edge_px < safe_margin_px - 0.5 {
+                    let edge_mm = (min_edge_px / dpi) * 25.4;
+                    let severity = if min_edge_px < safe_margin_px * 0.5 {
+                        Severity::Error
+                    } else {
+                        Severity::Warning
+                    };
+                    report.issues.push(AuditIssue {
+                        kind: IssueKind::PrintSafeZoneViolation,
+                        severity,
+                        node_id: n.id.clone(),
+                        other_id: None,
+                        rect: n.rect,
+                        message: format!(
+                            "Print safe-zone violation on '#{}' ({}): {:.1} mm from trim edge (need >= {:.1} mm / {:.0}px @ {:.0} DPI)",
+                            n.id, n.kind_tag, edge_mm, safe_margin_mm, safe_margin_px, dpi
+                        ),
+                        metric: edge_mm,
+                        threshold: safe_margin_mm,
+                        suggestion: format!(
+                            "Move '#{}' at least {:.0}px ({:.1} mm) inward from trim edge",
+                            n.id, safe_margin_px.ceil(), safe_margin_mm
+                        ),
+                    });
+                }
+            }
+        }
+
+        if n.kind_tag == "text"
+            && let Some(fs_px) = n.font_size
+        {
+            let pt = fs_px * 72.0 / dpi;
+            min_font_pt_found = Some(match min_font_pt_found {
+                Some(cur) => cur.min(pt),
+                None => pt,
+            });
+            if pt + 1e-3 < opts.min_font_pt {
+                let severity = if pt < 4.5 {
+                    Severity::Error
+                } else {
+                    Severity::Warning
+                };
+                let min_px = (opts.min_font_pt * dpi / 72.0).ceil();
+                report.issues.push(AuditIssue {
+                    kind: IssueKind::PrintMicroText,
+                    severity,
+                    node_id: n.id.clone(),
+                    other_id: None,
+                    rect: n.rect,
+                    message: format!(
+                        "Micro-text '#{}' prints at {:.2} pt ({:.1}px @ {:.0} DPI, minimum {:.1} pt)",
+                        n.id, pt, fs_px, dpi, opts.min_font_pt
+                    ),
+                    metric: pt,
+                    threshold: opts.min_font_pt,
+                    suggestion: format!(
+                        "Increase font-size to >= {:.0}px (>= {:.1} pt @ {:.0} DPI) or render at --scale 2",
+                        min_px, opts.min_font_pt, dpi
+                    ),
+                });
+            }
+        }
+    }
+
+    // 3. CMYK Total Area Coverage (TAC <= 300%) pixel ink-limit audit
+    let total_pixels = (full.canvas.width as usize) * (full.canvas.height as usize);
+    let stride = if total_pixels > 2_500_000 { 2u32 } else { 1u32 };
+    let mut sampled = 0usize;
+    let mut over_limit = 0usize;
+    let mut max_tac = 0.0f32;
+    // 401 integer buckets (0%..=400%) for O(1)-memory exact p99 TAC computation
+    let mut hist = [0usize; 401];
+
+    let mut y = 0u32;
+    while y < full.canvas.height {
+        let mut x = 0u32;
+        while x < full.canvas.width {
+            let px = full.canvas.get_pixel(x, y).to_straight_color();
+            let (_cmyk, tac) = srgb_to_cmyk_tac(px);
+            if tac > max_tac {
+                max_tac = tac;
+            }
+            if tac > opts.max_tac_percent + 0.05 {
+                over_limit += 1;
+            }
+            let b = (tac.round() as usize).min(400);
+            hist[b] += 1;
+            sampled += 1;
+            x += stride;
+        }
+        y += stride;
+    }
+
+    let over_limit_pixel_pct = if sampled > 0 {
+        (over_limit as f32 / sampled as f32) * 100.0
+    } else {
+        0.0
+    };
+    let mut p99_tac = 0.0f32;
+    if sampled > 0 {
+        let target_rank = (sampled * 99) / 100;
+        let mut acc = 0usize;
+        for (bucket, &cnt) in hist.iter().enumerate() {
+            acc += cnt;
+            if acc >= target_rank {
+                p99_tac = bucket as f32;
+                break;
+            }
+        }
+    }
+
+    if over_limit_pixel_pct > 1.0 {
+        let severity = if over_limit_pixel_pct > 10.0 {
+            Severity::Error
+        } else {
+            Severity::Warning
+        };
+        report.issues.push(AuditIssue {
+            kind: IssueKind::PrintInkLimitExceeded,
+            severity,
+            node_id: "root".into(),
+            other_id: None,
+            rect: [0.0, 0.0, cw, ch],
+            message: format!(
+                "CMYK ink limit exceeded: {:.1}% of pixels surpass {:.0}% TAC (max {:.1}%, p99 {:.0}%)",
+                over_limit_pixel_pct, opts.max_tac_percent, max_tac, p99_tac
+            ),
+            metric: max_tac,
+            threshold: opts.max_tac_percent,
+            suggestion: "Lift pure blacks (#000000) to press-safe charcoal (>= #1A1C24) or apply GCR <= 300% TAC".into(),
+        });
+    }
+
+    // Recompute score & passed status including prepress issues
+    let mut penalty = 0i32;
+    for iss in &report.issues {
+        penalty += match iss.severity {
+            Severity::Error => 20,
+            Severity::Warning => 10,
+            Severity::Info => 3,
+        };
+    }
+    report.score = (100 - penalty).clamp(0, 100) as u8;
+    report.passed = !report.issues.iter().any(|i| i.severity == Severity::Error);
+    report.print_metrics = Some(PrintAuditMetrics {
+        dpi,
+        bleed_mm,
+        safe_margin_mm,
+        safe_margin_px,
+        physical_width_mm,
+        physical_height_mm,
+        max_tac_percent: max_tac,
+        p99_tac_percent: p99_tac,
+        over_limit_pixel_pct,
+        min_font_pt_found,
+    });
+
+    Ok((report, full))
 }
 
 #[derive(Debug, Clone)]
@@ -756,6 +1105,10 @@ pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResul
                         changed = true;
                     }
                 }
+                IssueKind::PrintLowResolution
+                | IssueKind::PrintSafeZoneViolation
+                | IssueKind::PrintInkLimitExceeded
+                | IssueKind::PrintMicroText => {}
             }
         }
 
@@ -1100,5 +1453,76 @@ mod tests {
             "Expected autofix to resolve all errors, remaining: {:?}",
             fixed.after.issues
         );
+    }
+
+    #[test]
+    fn test_print_prepress_catches_tac_safe_zone_micro_text_and_passes_clean_print() {
+        // 1. Failing print scene: pure #000000 ink (>300% TAC), edge-kissing text (<3mm safe zone), tiny 10px text (2.4pt @ 300 DPI)
+        let bad_print = r##"
+            canvas 800x600 {
+                bg: #000000;
+                text#edge_tiny "Too close and too small for offset press" {
+                    position: absolute;
+                    x: 8; y: 8; w: 500;
+                    font: "sans" 10 400;
+                    fill: #FFFFFF;
+                }
+            }
+        "##;
+        let scene = parse_scene(bad_print, &HashMap::new(), Path::new(".")).unwrap();
+        let fonts = FontRegistry::new_system();
+        let (rep, _) = evaluate_scene_print(&scene, &fonts, PrintAuditOptions::default()).unwrap();
+        assert!(!rep.passed);
+        assert!(
+            rep.issues.iter().any(|i| i.kind == IssueKind::PrintInkLimitExceeded),
+            "Expected TAC > 300% issue, got: {:?}",
+            rep.issues
+        );
+        assert!(
+            rep.issues.iter().any(|i| i.kind == IssueKind::PrintSafeZoneViolation),
+            "Expected safe-zone violation, got: {:?}",
+            rep.issues
+        );
+        assert!(
+            rep.issues.iter().any(|i| i.kind == IssueKind::PrintMicroText),
+            "Expected micro-text < 6pt violation, got: {:?}",
+            rep.issues
+        );
+        let pm = rep.print_metrics.as_ref().expect("print_metrics populated");
+        assert!(pm.max_tac_percent > 300.0);
+        assert!(pm.over_limit_pixel_pct > 50.0);
+        assert!(pm.min_font_pt_found.unwrap() < 6.0);
+
+        // 2. Clean print-ready scene: warm paper stock, press-safe #1C1E26 ink, >= 60px margin, >= 28px (>= 6.7pt @ 300 DPI)
+        let good_print = r##"
+            canvas 1200x1600 {
+                bg: #F4F1EA;
+                text#headline "PRESS READY EDITION" {
+                    position: absolute;
+                    x: 80; y: 96; w: 1040;
+                    font: "display" 64 800;
+                    fill: #1C1E26;
+                }
+                text#body "All inks stay below 300% total area coverage with crisp 7pt+ type." {
+                    position: absolute;
+                    x: 80; y: 200; w: 1040;
+                    font: "sans" 30 500;
+                    fill: #334155;
+                }
+            }
+        "##;
+        let clean_scene = parse_scene(good_print, &HashMap::new(), Path::new(".")).unwrap();
+        let (clean_rep, _) =
+            evaluate_scene_print(&clean_scene, &fonts, PrintAuditOptions::default()).unwrap();
+        assert!(
+            clean_rep.passed && clean_rep.score == 100,
+            "Expected 100/100 PASS on clean print scene, got {}/100: {:?}",
+            clean_rep.score,
+            clean_rep.issues
+        );
+        let cpm = clean_rep.print_metrics.as_ref().unwrap();
+        assert!(cpm.max_tac_percent <= 300.0);
+        assert!(cpm.min_font_pt_found.unwrap() >= 6.0);
+        assert!(clean_rep.to_json().get("print_prepress").is_some());
     }
 }

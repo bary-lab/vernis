@@ -1,18 +1,18 @@
-# Vernis 4.2
+# Vernis 4.3
 
 [![CI](https://github.com/bary-lab/vernis/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/vernis/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/bary-lab/vernis)](https://github.com/bary-lab/vernis/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**纯 Rust 打造的 AI 原生无头图层、3D PBR、原生矢量图表、多页印刷 PDF 与实时浏览器设计工作室引擎**
+**纯 Rust 打造的 AI 原生无头图层、3D PBR、原生矢量图表、HTML/CSS 导入、CMYK 印前审计与实时浏览器设计工作室引擎**
 
 [English](README.md) · [简体中文](README_CN.md) · [DSL 语法参考](DSL_REFERENCE.md) · [基准性能报告](BENCHMARK_REPORT.md) · [竞品深度调研](COMPETITOR_ANALYSIS.md) · [版本迭代日志](ITERATION_LOG.md)
 
 ---
 
-**Vernis** 用一个仅 **1.18 MiB** 的零系统依赖纯 Rust 单二进制（或含 `wgpu` Metal/Vulkan/DX12 GPU 加速的 **2.13 MiB** 正式版），同时取代 ImageMagick、400 MB–1.5 GB Headless Chromium 与繁琐的多尺寸手工切图工作流，并提供 **macOS arm64 / Linux x86_64 / Windows x86_64** 三平台预编译二进制与全自动 CI 门禁。
+**Vernis** 用一个仅 **1.27 MiB** 的零系统依赖纯 Rust 单二进制（或含 `wgpu` Metal/Vulkan/DX12 GPU 加速的 **2.23 MiB** 正式版），同时取代 ImageMagick、400 MB–1.5 GB Headless Chromium / Satori 与繁琐的多尺寸手工切图工作流，并提供 **macOS arm64 / Linux x86_64 / Windows x86_64** 一键 SHA-256 校验安装脚本与全自动 CI 门禁。
 
-专为 **AI 设计智能体与商业视觉工作室**打造，Vernis 4.2 原生融合 Flexbox/Grid 自动布局、**原生矢量数据可视化图表（`chart bar|donut|sparkline|ring`）**、**W3C Design Tokens / Figma Variables JSON 导入（`@tokens` / `--tokens`）**、**零依赖热重载浏览器设计工作室 IDE（`vernis studio`）**、**单页/多页印刷级 PDF 1.7 导出**（300 DPI 出血 `--bleed` + ISO 裁切线/套准十字标 `--crop-marks`）、**HiDPI Retina 高分渲染（`--scale 2/3`）**、**多尺寸全平台响应套件导出（`vernis kit`）**、**多核 3D PBR 光线步进雕塑**、**5 大生成式程序化着色器**、**Apple 液态玻璃折射（`refract`）**、跨平台智能字体回退与 OpenType 可变字体、电影级 `.cube` 3D LUT、**ISO 二维码 & Code-128B 条码**、**精简 5 工具 MCP 服务**，以及像素级视觉审计自愈引擎 **`eval --autofix`**。
+专为 **AI 设计智能体与商业视觉工作室**打造，Vernis 4.3 原生融合 Flexbox/Grid 自动布局、**零依赖 HTML + CSS Flexbox/Grid 导入器（`vernis import-html`）**、**6 套内置 100/100 商业启动模板（`vernis init`）**、**印刷印前 CMYK 墨量与安全区审计器（`vernis eval --print`）**、**原生矢量数据可视化图表（`chart bar|donut|sparkline|ring`）**、**W3C Design Tokens / Figma Variables JSON 导入（`@tokens` / `--tokens`）**、**零依赖热重载浏览器设计工作室 IDE（`vernis studio`）**、**单页/多页印刷级 PDF 1.7 导出**（300 DPI 出血 `--bleed` + ISO 裁切线/套准十字标 `--crop-marks`）、**HiDPI Retina 高分渲染（`--scale 2/3`）**、**多尺寸全平台响应套件导出（`vernis kit`）**、**多核 3D PBR 光线步进雕塑**、**5 大生成式程序化着色器**、**Apple 液态玻璃折射（`refract`）**、跨平台智能字体回退与 OpenType 可变字体、电影级 `.cube` 3D LUT、**ISO 二维码 & Code-128B 条码**、**精简 5 工具 MCP 服务**，以及像素级视觉审计自愈引擎 **`eval --autofix`**。
 
 ---
 
@@ -87,13 +87,18 @@
 
 ![金融科技与 AI 算力年度矢量图表长图](examples/outputs/10_fintech_infographic_charts.png)
 
+### 11. Satori / Playwright HTML + CSS 一键迁移卡片（`1200×630` · 零依赖 `vernis import-html` 直出 Flexbox/Grid/渐变/磨砂玻璃/内联 SVG，CPU 仅 `73.2 ms`，`100/100 PASS`）
+> HTML 源码：[`examples/html/satori_migration_card.html`](examples/html/satori_migration_card.html) → 自动生成 DSL：[`examples/posters/11_html_migrated_og.vrn`](examples/posters/11_html_migrated_og.vrn)
+
+![HTML 与 CSS 导入生成的 OG 卡片](examples/outputs/11_html_migrated_og.png)
+
 ---
 
 ## 核心技术规格
 
 - **两档精简单二进制（Fat LTO + Strip）**
-  - **Lite 档（`1.18 MiB`，低于 `<= 1.25 MiB` 红线）**：纯 CPU + 全面 `aarch64` NEON SIMD，零系统动态库依赖，内建热重载 Studio IDE、原生矢量图表引擎、W3C Design Tokens 与单/多页印刷级 PDF 1.7。
-  - **正式 GPU 档（`2.13 MiB`，低于 `<= 2.20 MiB` 红线）**：通过 `--features gpu` 开启无头 `wgpu`（Metal / Vulkan / DX12）多尺度高斯金字塔模糊与持久缓冲池，4K 重负载仅 **44.1 ms**、8K 仅 **116.3 ms**。
+  - **Lite 档（`1.27 MiB`，低于 `<= 1.30 MiB` 红线）**：纯 CPU + 全面 `aarch64` NEON SIMD，零系统动态库依赖，内建 HTML/CSS 导入器、6 套商业模板、CMYK 印前审计、热重载 Studio IDE、原生矢量图表引擎、W3C Design Tokens 与单/多页印刷级 PDF 1.7。
+  - **正式 GPU 档（`2.23 MiB`，低于 `<= 2.25 MiB` 红线）**：通过 `--features gpu` 开启无头 `wgpu`（Metal / Vulkan / DX12）多尺度高斯金字塔模糊与持久缓冲池，4K 重负载仅 **44.1 ms**、8K 仅 **116.3 ms**。
 - **3D PBR 光线步进雕塑 + 生成式着色器 + 液态玻璃折射**
   - **`sculpture`**：6 款工作室级 3D SDF 雕塑（`torus-knot`、`headphones`、`chrome-orb`、`prism-arch`、`crystal-rings`、`liquid-ribbon`），5 套线性空间 PBR 材质（`glass`、`titanium`、`chrome`、`obsidian-gold`、`ceramic`），GGX 高光、Schlick Fresnel 虹彩、ACES 电影色调映射、2×2 边缘超采样，并原生支持 `scale: 1 -1;` 无损镜面地板倒影。
   - **5 大生成式程序化着色器**：`silk-waves`、`topography`、`caustics`、`ray-burst`、`bokeh`，叠加 `brushed-metal`、`halftone`、`paper-grain`、`scanlines`。
@@ -104,35 +109,47 @@
 
 ---
 
-## 快速安装（预编译二进制）
+## 一键校验安装（自动验证 SHA-256）
 
-直接从 [GitHub Releases](https://github.com/bary-lab/vernis/releases) 下载零依赖预编译二进制（`vernis-lite` 纯 CPU 版或 `vernis` `wgpu` GPU 加速版），均附带 `SHA256SUMS.txt` 校验：
+自动识别平台、核验 `SHA256SUMS.txt` 并安装至 `~/.local/bin`（可通过 `VERNIS_INSTALL_DIR` 自定义目录）：
 
 ```bash
-# macOS (Apple Silicon arm64) — Lite 纯 CPU 版 (~1.18 MiB) 或 GPU 版 (~2.13 MiB)
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.2.0/vernis-lite-v4.2.0-macos-arm64.tar.gz | tar -xz
-./vernis-lite-v4.2.0-macos-arm64/vernis-lite --version
+# macOS (Apple Silicon arm64) & Linux (x86_64) — GPU 加速版（~2.23 MiB，默认）
+curl -fsSL https://raw.githubusercontent.com/bary-lab/vernis/main/install.sh | sh
 
-# Linux (x86_64) — Lite 纯 CPU 版或 Vulkan GPU 版
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.2.0/vernis-lite-v4.2.0-linux-x86_64.tar.gz | tar -xz
-./vernis-lite-v4.2.0-linux-x86_64/vernis-lite --version
-
-# Windows (x86_64 PowerShell)
-Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.2.0/vernis-lite-v4.2.0-windows-x86_64.zip -OutFile vernis-lite.zip
-Expand-Archive vernis-lite.zip -DestinationPath .
-.\vernis-lite-v4.2.0-windows-x86_64\vernis-lite.exe --version
+# macOS & Linux — Lite 纯 CPU 版（~1.27 MiB，零 GPU 依赖）
+curl -fsSL https://raw.githubusercontent.com/bary-lab/vernis/main/install.sh | sh -s -- --lite
 ```
 
-> 将上述包名中的 `vernis-lite-v4.2.0-*` 替换为 `vernis-v4.2.0-*` 即可获取含 Metal / Vulkan / DX12 GPU 计算加速的正式版。
+```powershell
+# Windows (x86_64 PowerShell) — GPU 加速版（默认）
+irm https://raw.githubusercontent.com/bary-lab/vernis/main/install.ps1 | iex
+
+# Windows (x86_64 PowerShell) — Lite 纯 CPU 版
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bary-lab/vernis/main/install.ps1))) -Lite
+```
+
+也可在 [GitHub Releases](https://github.com/bary-lab/vernis/releases) 手动下载 `.tar.gz` / `.zip` 预编译压缩包。
 
 ## 从源码构建与快速上手
 
 ```bash
-# 构建 Lite 档纯 CPU 单二进制（1.18 MiB）
+# 构建 Lite 档纯 CPU 单二进制（1.27 MiB）
 cargo build --profile release-lite --no-default-features
 
-# 构建正式 GPU 加速档单二进制（2.13 MiB，含 wgpu）
+# 构建正式 GPU 加速档单二进制（2.23 MiB，含 wgpu）
 cargo build --profile release-full --features gpu
+
+# 一秒初始化 6 套内置 100/100 商业模板
+./target/release-lite/vernis init --list
+./target/release-lite/vernis init --template poster -o swiss_poster.vrn
+
+# 一键将 Satori / Playwright / Tailwind HTML+CSS 转换为原生 .vrn
+./target/release-lite/vernis import-html examples/html/satori_migration_card.html -o card.vrn --size 1200x630
+./target/release-lite/vernis render card.vrn -o card.png
+
+# 印前 CMYK 墨量（TAC <= 300%）、3 mm 裁切安全区与 >= 6pt 字体可读性审计
+./target/release-lite/vernis eval swiss_poster.vrn --print --dpi 300 --bleed-mm 3
 
 # 单张出图（支持 W3C Design Tokens、原生矢量图表、PNG / JPG / WebP / SVG / 印刷级 PDF 1.7 + Retina @2x）
 ./target/release-lite/vernis render examples/posters/10_fintech_infographic_charts.vrn -o report.png

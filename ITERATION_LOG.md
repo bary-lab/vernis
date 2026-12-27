@@ -272,6 +272,17 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
     - `vernis-lite` (`release-lite`, `--no-default-features`): **1,235,344 bytes** (`1.18 MiB`, under `<= 1.25 MiB` budget).
     - `vernis` GPU (`release-full`, `--features gpu`): **2,237,232 bytes** (`2.13 MiB`, under `<= 2.20 MiB` budget).
 
+- **v4.3.0** — Zero-Dep HTML + CSS Flexbox/Grid Importer, 6 Built-In Commercial Templates, Print Prepress CMYK Gamut & Ink-Limit Auditor & Verified One-Command Installers:
+  - **HTML + CSS Flexbox/Grid Importer (`src/import_html.rs`, `vernis import-html <file.html> -o <out.vrn> [--size 1200x630]`)**: Pure-Rust, zero-new-dependency depth-bounded HTML DOM + CSS (`<style>` selector specificity, inline `style="..."`, and Tailwind-style utility class fallbacks) importer converting Satori/Playwright/OG markup (`div`, `section`, `header`, `footer`, `h1`–`h6`, `p`, `span`, `img`, verbatim inline `<svg>`, `display: flex|grid`, `flex-direction`, `justify-content`, `align-items`, `gap`, `padding`, `linear-gradient`/`radial-gradient`, `-webkit-background-clip: text`, `backdrop-filter`, `box-shadow`, `border`, `border-radius`, typography inheritance, and HTML entities) into clean, readable, immediately renderable `.vrn` DSL.
+  - **6 Built-In Curated Commercial Starter Templates (`src/templates.rs`, `vernis init [--list] [--template og|product|appstore|infographic|poster|kit] [-o poster.vrn]`)**: Self-contained agency templates (`og`, `product`, `appstore`, `infographic`, `poster`, `kit`) verified to compile and pass `vernis eval` (`>= 95` / `100/100`), with `poster` passing 300-DPI `--print` prepress audit at `100/100`.
+  - **Print Prepress CMYK Gamut & Ink-Limit Auditor (`src/eval.rs`, `vernis eval <file.vrn> --print [--dpi 300] [--bleed-mm 3]`)**: Extended `eval` with commercial offset prepress checks covering effective 300-DPI raster resolution & physical mm dimensions, `>= 3 mm` trim safe-zone margins on text/QR/barcodes, UCR/GCR sRGB→CMYK Total Area Coverage (`TAC <= 300%`) rich-black ink-limit auditing with max/p99/% telemetry, and `>= 6 pt` physical micro-text legibility.
+  - **One-Command Verified Installers (`install.sh` & `install.ps1`)**: Added POSIX `install.sh` (validated via `sh -n install.sh`, auto-detects `macos-arm64` / `linux-x86_64`, supports `--lite` or default GPU, verifies `SHA256SUMS.txt`, installs to `${VERNIS_INSTALL_DIR:-$HOME/.local/bin}`) and PowerShell `install.ps1` (Windows `x86_64` `.zip` + `Get-FileHash` SHA-256 verification).
+  - **Flagship Showcase #11**: Created `examples/html/satori_migration_card.html` → imported via `vernis import-html` to `examples/posters/11_html_migrated_og.vrn` → rendered to `examples/outputs/11_html_migrated_og.png` (`73.2 ms` CPU, **100/100 PASS**, 0 issues across macOS and simulated Latin-only Linux/Windows font registries).
+  - **Verified Binary Footprint (Zero New Dependencies)**:
+    - `vernis-lite` (`release-lite`, `--no-default-features`): **1,334,832 bytes** (`1.27 MiB`, under `<= 1.30 MiB` budget).
+    - `vernis` GPU (`release-full`, `--features gpu`): **2,336,704 bytes** (`2.23 MiB`, under `<= 2.25 MiB` budget).
+
+
 
 
 

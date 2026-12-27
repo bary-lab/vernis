@@ -1,18 +1,18 @@
-# Vernis 4.2
+# Vernis 4.3
 
 [![CI](https://github.com/bary-lab/vernis/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/vernis/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/bary-lab/vernis)](https://github.com/bary-lab/vernis/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**World-Class AI-Native Headless Layer, 3D PBR, Data-Viz Charts, Multi-Page PDF & Live Studio Engine in Pure Rust**
+**World-Class AI-Native Headless Layer, 3D PBR, Data-Viz Charts, HTML/CSS Importer, Print Prepress & Live Studio Engine in Pure Rust**
 
 [English](README.md) · [简体中文](README_CN.md) · [DSL Reference](DSL_REFERENCE.md) · [Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
 ---
 
-**Vernis** replaces clunky **ImageMagick** pipelines, **400 MB–1.5 GB Headless Chromium** stacks, and manual Figma/InDesign resizing workflows with a single **1.18 MiB** zero-dependency Rust binary (or **2.13 MiB** with optional `wgpu` Metal/Vulkan/DX12 GPU acceleration) — shipping with prebuilt cross-platform binaries and 3-OS CI across **macOS arm64**, **Linux x86_64**, and **Windows x86_64**.
+**Vernis** replaces clunky **ImageMagick** pipelines, **400 MB–1.5 GB Headless Chromium / Satori** stacks, and manual Figma/InDesign resizing workflows with a single **1.27 MiB** zero-dependency Rust binary (or **2.23 MiB** with optional `wgpu` Metal/Vulkan/DX12 GPU acceleration) — shipping with one-command verified installers and 3-OS CI across **macOS arm64**, **Linux x86_64**, and **Windows x86_64**.
 
-Designed from the ground up for **AI design agents and commercial agency studios**, Vernis 4.2 unifies Figma/CSS Flexbox & Grid layout, **first-class native vector Data-Viz charts (`chart bar|donut|sparkline|ring`)**, **W3C Design Tokens / Figma Variables JSON import (`@tokens` / `--tokens`)**, a **zero-dep live hot-reload browser Studio IDE (`vernis studio`)**, **single- and multi-page print-ready PDF 1.7 export** with full bleed & ISO crop/registration marks, **HiDPI Retina scaling (`--scale 2/3`)**, **multi-size responsive social/print campaign kits (`vernis kit`)**, **multi-core 3D PBR raymarched studio sculptures**, **5 generative procedural shaders**, **Apple Liquid Glass optical bevel refraction (`refract`)**, mixed CJK + Latin OpenType variable typography, 24 blend modes, cinema `.cube` 3D LUTs, **ISO QR codes** & **Code-128B barcodes**, **multi-shape SVG import**, a **Slim 5-Tool MCP Server**, and an autonomous **`eval --autofix`** pixel visual auditor.
+Designed from the ground up for **AI design agents and commercial agency studios**, Vernis 4.3 unifies Figma/CSS Flexbox & Grid layout, a **zero-dep HTML + CSS Flexbox/Grid Importer (`vernis import-html`)**, **6 built-in commercial starter templates (`vernis init`)**, a **Print Prepress CMYK Gamut & Ink-Limit Auditor (`vernis eval --print`)**, **first-class native vector Data-Viz charts (`chart bar|donut|sparkline|ring`)**, **W3C Design Tokens / Figma Variables JSON import (`@tokens` / `--tokens`)**, a **zero-dep live hot-reload browser Studio IDE (`vernis studio`)**, **single- and multi-page print-ready PDF 1.7 export** with full bleed & ISO crop/registration marks, **HiDPI Retina scaling (`--scale 2/3`)**, **multi-size responsive social/print campaign kits (`vernis kit`)**, **multi-core 3D PBR raymarched studio sculptures**, **5 generative procedural shaders**, **Apple Liquid Glass optical bevel refraction (`refract`)**, mixed CJK + Latin OpenType variable typography, 24 blend modes, cinema `.cube` 3D LUTs, **ISO QR codes** & **Code-128B barcodes**, **multi-shape SVG import**, a **Slim 5-Tool MCP Server**, and an autonomous **`eval --autofix`** pixel visual auditor.
 
 ---
 
@@ -87,11 +87,16 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 
 ![Fintech Annual Infographic with Native Vector Charts](examples/outputs/10_fintech_infographic_charts.png)
 
+### 11. Satori / Playwright HTML + CSS Drop-In Migration (`1200×630` — Zero-Dep `vernis import-html` → Native Flexbox, Grid, Gradients, Backdrop Blur & Inline SVGs, `73.2 ms` CPU, `100/100 PASS`)
+> HTML Source: [`examples/html/satori_migration_card.html`](examples/html/satori_migration_card.html) → Generated DSL: [`examples/posters/11_html_migrated_og.vrn`](examples/posters/11_html_migrated_og.vrn)
+
+![HTML and CSS Imported OG Card](examples/outputs/11_html_migrated_og.png)
+
 ---
 
 ## Core Capabilities
 
-| Subsystem | What Vernis 4.2 Ships Out of the Box |
+| Subsystem | What Vernis 4.3 Ships Out of the Box |
 | :--- | :--- |
 | **3D PBR Raymarched Sculptures** | Pure-Rust multi-core SDF raymarcher (`sculpture`): 6 hero sculptures (`torus-knot`, `headphones`, `chrome-orb`, `prism-arch`, `crystal-rings`, `liquid-ribbon`), 5 linear-space PBR materials (`glass`, `titanium`, `chrome`, `obsidian-gold`, `ceramic`), GGX microfacet speculars, Schlick Fresnel iridescence, ACES filmic tone mapping, soft shadows, AO, 2×2 edge AA, and lossless `scale: 1 -1;` mirror floor reflections |
 | **Generative Studio Shaders** | **`silk-waves`** (2-level Inigo Quilez domain-warped fBm), **`topography`** (gradient-normalized AA contour isolines), **`caustics`** (Voronoi refracted light filaments), **`ray-burst`** (seamless C∞ volumetric god-rays with incandescent core), **`bokeh`** (f/1.4 optical Fresnel orbs), plus **`brushed-metal`**, **`halftone`**, **`paper-grain`**, and **`scanlines`** |
@@ -101,38 +106,40 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 | **Compositing, Grading & GPU** | `aarch64` NEON SIMD, 24 Porter-Duff & Photoshop blend modes, tight-ROI clipping, alpha/luminance masks, 2-transpose Kovesi blur, `.cube` 3D LUT + 6 presets, **Bloom/Halation**, **Chromatic Aberration**, **Unsharp Mask**, **3-Way Color Wheels**, and optional `--features gpu` (`wgpu` Metal/Vulkan/DX12 pyramid compute shaders) |
 | **Data-Viz Charts & Design Tokens** | First-class native vector **`chart bar`** (vertical/horizontal), **`chart donut`** (annular wedges), **`chart sparkline`** (Catmull-Rom cubic Bézier + area glow + peak dot), and **`chart ring`** (radial KPI arcs) across PNG/WebP/SVG/PDF; plus **W3C Design Tokens / Figma Variables JSON** (`@tokens "brand.json";` / `--tokens`) with `{alias.path}` resolution |
 | **Codecs, Multi-Page PDF & Live Studio** | Pure-Rust PNG, JPEG, WebP, Vector SVG & **Single/Multi-Page Print-Ready PDF 1.7** (300 DPI Flate/DCT + `--bleed` + ISO `--crop-marks`, `vernis kit --pdf`, `vernis batch --pdf`), **HiDPI Retina `--scale 2/3`**, **`vernis kit`** responsive exporter, **Zero-Dep Live Hot-Reload Browser Studio (`vernis studio`)**, **Slim 5-Tool MCP Server**, and **`eval --autofix`** |
+| **Migration, Templates & Print Prepress** | Zero-dep **HTML + CSS Flexbox/Grid Importer (`vernis import-html`)**, **6 curated `100/100` starter templates (`vernis init --template og\|product\|appstore\|infographic\|poster\|kit`)**, and **Print Prepress CMYK Auditor (`vernis eval --print`)** checking 300-DPI resolution, 3 mm safe-zone margins, `TAC <= 300%` rich-black ink limits, and `>= 6 pt` micro-text legibility |
 
 ---
 
-## Quick Install (Prebuilt Binaries)
+## One-Command Verified Install
 
-Download prebuilt zero-dependency binaries (`vernis-lite` CPU-only or `vernis` with `wgpu` Metal/Vulkan/DX12 GPU acceleration) from [GitHub Releases](https://github.com/bary-lab/vernis/releases) with verified `SHA256SUMS.txt`:
+Install prebuilt binaries with automatic **SHA-256 verification** against `SHA256SUMS.txt` into `~/.local/bin` (override via `VERNIS_INSTALL_DIR`):
 
 ```bash
-# macOS (Apple Silicon arm64) — Lite CPU tier (~1.18 MiB) or Full GPU tier (~2.13 MiB)
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.2.0/vernis-lite-v4.2.0-macos-arm64.tar.gz | tar -xz
-./vernis-lite-v4.2.0-macos-arm64/vernis-lite --version
+# macOS (Apple Silicon arm64) & Linux (x86_64) — Full GPU tier (~2.23 MiB, default)
+curl -fsSL https://raw.githubusercontent.com/bary-lab/vernis/main/install.sh | sh
 
-# Linux (x86_64) — Lite CPU tier or Full Vulkan GPU tier
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.2.0/vernis-lite-v4.2.0-linux-x86_64.tar.gz | tar -xz
-./vernis-lite-v4.2.0-linux-x86_64/vernis-lite --version
-
-# Windows (x86_64 PowerShell)
-Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.2.0/vernis-lite-v4.2.0-windows-x86_64.zip -OutFile vernis-lite.zip
-Expand-Archive vernis-lite.zip -DestinationPath .
-.\vernis-lite-v4.2.0-windows-x86_64\vernis-lite.exe --version
+# macOS & Linux — Lite CPU-only tier (~1.27 MiB, zero GPU deps)
+curl -fsSL https://raw.githubusercontent.com/bary-lab/vernis/main/install.sh | sh -s -- --lite
 ```
 
-> Replace `vernis-lite-v4.2.0-*` with `vernis-v4.2.0-*` to grab the `wgpu` Metal / Vulkan / DX12 GPU-accelerated build.
+```powershell
+# Windows (x86_64 PowerShell) — Full GPU tier (default)
+irm https://raw.githubusercontent.com/bary-lab/vernis/main/install.ps1 | iex
+
+# Windows (x86_64 PowerShell) — Lite CPU-only tier
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bary-lab/vernis/main/install.ps1))) -Lite
+```
+
+Manual archive downloads (`.tar.gz` / `.zip` + `SHA256SUMS.txt`) are also available on [GitHub Releases](https://github.com/bary-lab/vernis/releases).
 
 ## Building Both Tiers from Source
 
 ```bash
-# 1. Lite Tier (Pure CPU + Multi-Core NEON SIMD — 1.18 MiB single binary)
+# 1. Lite Tier (Pure CPU + Multi-Core NEON SIMD — 1.27 MiB single binary)
 cargo build --profile release-lite --no-default-features
 ./target/release-lite/vernis --version
 
-# 2. Full GPU Tier (Adds wgpu Metal/Vulkan/DX12 pyramid compute shaders — 2.13 MiB single binary)
+# 2. Full GPU Tier (Adds wgpu Metal/Vulkan/DX12 pyramid compute shaders — 2.23 MiB single binary)
 cargo build --profile release-full --features gpu
 ./target/release-full/vernis --version
 ```
@@ -142,6 +149,18 @@ cargo build --profile release-full --features gpu
 ## Quick Start CLI
 
 ```bash
+# Scaffold any of 6 curated 100/100 starter templates in 1 second
+vernis init --list
+vernis init --template og -o launch_og.vrn
+vernis init --template poster -o swiss_poster.vrn
+
+# Migrate existing Satori / Playwright / Tailwind HTML+CSS directly into .vrn
+vernis import-html examples/html/satori_migration_card.html -o card.vrn --size 1200x630
+vernis render card.vrn -o card.png
+
+# Print Prepress CMYK ink-limit (TAC <= 300%), 3mm safe-zone & >= 6pt type audit
+vernis eval swiss_poster.vrn --print --dpi 300 --bleed-mm 3
+
 # Render data-viz infographics (with W3C Design Tokens), Retina @2x PNG, SVG, or Print PDF 1.7
 vernis render examples/posters/10_fintech_infographic_charts.vrn -o report.png
 vernis render examples/posters/10_fintech_infographic_charts.vrn --tokens examples/tokens/fintech_brand.json -o report.svg

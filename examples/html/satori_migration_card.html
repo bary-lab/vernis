@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vernis 4.3 — Satori / HTML-to-VRN Migration Showcase</title>
+  <style>
+    .og-canvas {
+      width: 1200px;
+      height: 630px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 48px;
+      gap: 20px;
+      background: linear-gradient(135deg, #050816 0%, #0E1635 48%, #071A30 100%);
+      color: #F8FAFC;
+      font-family: Inter, sans-serif;
+    }
+
+    .glow-left {
+      position: absolute;
+      left: -80px;
+      top: -90px;
+      width: 460px;
+      height: 460px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.26) 0%, rgba(56, 189, 248, 0.0) 70%);
+    }
+
+    .glow-right {
+      position: absolute;
+      left: 780px;
+      top: 140px;
+      width: 520px;
+      height: 520px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.28) 0%, rgba(236, 72, 153, 0.0) 72%);
+    }
+
+    .topbar {
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand-group {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #38BDF8 0%, #6366F1 55%, #EC4899 100%);
+      border: 1.2px solid rgba(255, 255, 255, 0.55);
+    }
+
+    .brand-pill {
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(8, 13, 28, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.54);
+      backdrop-filter: blur(14px) saturate(1.35);
+      font-family: monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 1.3px;
+      color: #F0F9FF;
+    }
+
+    .status-pill {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.20);
+      border: 1px solid rgba(52, 211, 153, 0.54);
+      backdrop-filter: blur(12px);
+    }
+
+    .status-text {
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      color: #A7F3D0;
+    }
+
+    .hero {
+      width: 100%;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      gap: 36px;
+    }
+
+    .hero-copy {
+      flex-grow: 1;
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 13px;
+    }
+
+    .eyebrow-row {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .eyebrow-bar {
+      width: 28px;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38BDF8 0%, #F472B6 100%);
+    }
+
+    .eyebrow {
+      flex-shrink: 0;
+      font-family: monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: #7DD3FC;
+    }
+
+    h1 {
+      flex-shrink: 0;
+      font-family: Display, sans-serif;
+      font-size: 56px;
+      font-weight: 800;
+      line-height: 1.04;
+      letter-spacing: -1.8px;
+      background: linear-gradient(95deg, #FFFFFF 0%, #E0F2FE 56%, #7DD3FC 100%);
+      -webkit-background-clip: text;
+      text-shadow: 0 10px 28px rgba(56, 189, 248, 0.28);
+    }
+
+    .sub-zh {
+      flex-shrink: 0;
+      font-family: "PingFang SC", sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: #F8FAFC;
+    }
+
+    .sub-en {
+      flex-shrink: 0;
+      font-size: 16.5px;
+      font-weight: 400;
+      line-height: 1.46;
+      color: #CBD5E1;
+    }
+
+    .compare-card {
+      flex-shrink: 0;
+      width: 404px;
+      padding: 22px 24px;
+      border-radius: 24px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.10) 0%, rgba(10, 15, 32, 0.84) 60%, rgba(6, 10, 22, 0.92) 100%);
+      border: 1.4px solid rgba(125, 211, 252, 0.36);
+      backdrop-filter: blur(20px) saturate(1.45);
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.62);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-header {
+      width: 100%;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-kicker {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: #7DD3FC;
+    }
+
+    .card-tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.24);
+      border: 1px solid rgba(167, 139, 250, 0.50);
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #EDE9FE;
+    }
+
+    .row-legacy {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .row-vernis {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: linear-gradient(95deg, rgba(14, 116, 144, 0.38) 0%, rgba(79, 70, 229, 0.34) 100%);
+      border: 1.2px solid rgba(56, 189, 248, 0.62);
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .row-label-muted {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #CBD5E1;
+    }
+
+    .row-val-muted {
+      font-family: monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #FDA4AF;
+    }
+
+    .row-label-bright {
+      font-size: 15px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .row-val-bright {
+      font-family: monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #A7F3D0;
+    }
+
+    .cli-box {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(3, 7, 18, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #E0F2FE;
+    }
+
+    .metrics-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .metric-card {
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: rgba(9, 14, 28, 0.80);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .metric-icon {
+      flex-shrink: 0;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .metric-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-val {
+      font-family: Display, sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: #FFFFFF;
+    }
+
+    .metric-sub {
+      font-size: 13px;
+      font-weight: 400;
+      color: #CBD5E1;
+    }
+  </style>
+</head>
+<body>
+  <section class="og-canvas">
+    <div class="glow-left"></div>
+    <div class="glow-right"></div>
+
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="logo-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#FFFFFF">
+            <path d="M4 5 L10.5 19 L13.5 19 L20 5 L16.5 5 L12 15.2 L7.5 5 Z" />
+          </svg>
+        </div>
+        <span class="brand-pill">VERNIS 4.3 &middot; HTML + CSS IMPORTER</span>
+      </div>
+      <div class="status-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <span class="status-text">ZERO CHROMIUM &middot; PURE RUST</span>
+      </div>
+    </header>
+
+    <div class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow-row">
+          <div class="eyebrow-bar"></div>
+          <span class="eyebrow">SATORI &amp; PLAYWRIGHT DROP-IN MIGRATION</span>
+        </div>
+        <h1>Drop Headless<br />Chrome Forever.</h1>
+        <p class="sub-zh">一条命令将 HTML/CSS Flexbox &amp; Grid 直接编译为原生 .vrn 渲染管线</p>
+        <p class="sub-en">Keep your existing Flexbox, CSS Grid, gradients, glass cards &amp; inline SVGs &mdash; unlock 305&times; faster cold starts and 1.2 MiB deploys.</p>
+      </div>
+
+      <div class="compare-card">
+        <div class="card-header">
+          <div class="card-kicker">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+            <span class="card-title">MIGRATION TELEMETRY</span>
+          </div>
+          <span class="card-tag">VERIFIED</span>
+        </div>
+
+        <div class="row-legacy">
+          <span class="row-label-muted">Headless Chrome</span>
+          <span class="row-val-muted">1,504 MB &middot; 604 ms</span>
+        </div>
+
+        <div class="row-vernis">
+          <span class="row-label-bright">Vernis 4.3 Lite</span>
+          <span class="row-val-bright">1.2 MiB &middot; 1.9 ms</span>
+        </div>
+
+        <svg width="356" height="50" viewBox="0 0 356 50">
+          <rect x="0" y="6" width="356" height="12" rx="6" fill="#1E293B" />
+          <rect x="0" y="6" width="356" height="12" rx="6" fill="#F43F5E" opacity="0.65" />
+          <rect x="0" y="30" width="356" height="12" rx="6" fill="#1E293B" />
+          <rect x="0" y="30" width="18" height="12" rx="6" fill="#34D399" />
+          <circle cx="18" cy="36" r="5" fill="#A7F3D0" />
+        </svg>
+
+        <div class="cli-box">$ vernis import-html card.html -o card.vrn</div>
+      </div>
+    </div>
+
+    <footer class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+        </div>
+        <div class="metric-copy">
+          <span class="metric-val">305&times; Faster</span>
+          <span class="metric-sub">1.98 ms native cold start</span>
+        </div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+        </div>
+        <div class="metric-copy">
+          <span class="metric-val">Flex + Grid + SVG</span>
+          <span class="metric-sub">Zero-dep CSS &amp; inline SVG</span>
+        </div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="8.5 12.5 11 15 16 9.5" />
+          </svg>
+        </div>
+        <div class="metric-copy">
+          <span class="metric-val">100/100 Audit</span>
+          <span class="metric-sub">WCAG AA + CMYK Prepress</span>
+        </div>
+      </div>
+    </footer>
+  </section>
+</body>
+</html>

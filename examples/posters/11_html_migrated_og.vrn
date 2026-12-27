@@ -1,0 +1,352 @@
+// Generated from HTML + CSS by `vernis import-html`
+
+canvas 1200x630 {
+  bg: linear(135deg, #050816 0%, #0E1635 48%, #071A30 100%);
+  display: flex-col;
+  justify: space-between;
+  align: stretch;
+  padding: 40 48;
+  gap: 20;
+  frame#glow-left {
+    position: absolute;
+    x: -80;
+    y: -90;
+    w: 460;
+    h: 460;
+    radius: 999;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0.0) 70%);
+  }
+  frame#glow-right {
+    position: absolute;
+    x: 780;
+    y: 140;
+    w: 520;
+    h: 520;
+    radius: 999;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.28) 0%, rgba(236,72,153,0.0) 72%);
+  }
+  frame#topbar {
+    w: 100%;
+    display: flex-row;
+    justify: space-between;
+    align: center;
+    frame#brand-group {
+      display: flex-row;
+      align: center;
+      gap: 12;
+      frame#logo-mark {
+        w: 38;
+        h: 38;
+        display: flex-row;
+        justify: center;
+        align: center;
+        radius: 11;
+        fill: linear(135deg, #38BDF8 0%, #6366F1 55%, #EC4899 100%);
+        stroke: 1.2 inside rgba(255,255,255,0.55);
+        svg#svg "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"#FFFFFF\"> <path d=\"M4 5 L10.5 19 L13.5 19 L20 5 L16.5 5 L12 15.2 L7.5 5 Z\" /> </svg>" {
+          w: 20; h: 20;
+          fill: #F8FAFC;
+        }
+      }
+      frame#brand-pill {
+        padding: 7 16;
+        radius: 999;
+        fill: rgba(8,13,28,0.78);
+        stroke: 1 inside rgba(56,189,248,0.54);
+        backdrop-blur: 14 saturate(1.35);
+        text#brand-pill_text "VERNIS 4.3 · HTML + CSS IMPORTER" {
+          font: "mono" 12.5 700;
+          tracking: 1.3;
+          fill: #F0F9FF;
+        }
+      }
+    }
+    frame#status-pill {
+      display: flex-row;
+      align: center;
+      gap: 8;
+      padding: 7 16;
+      radius: 999;
+      fill: rgba(16,185,129,0.20);
+      stroke: 1 inside rgba(52,211,153,0.54);
+      backdrop-blur: 12;
+      svg#svg_1 "<svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#34D399\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polyline points=\"20 6 9 17 4 12\" /> </svg>" {
+        w: 14; h: 14;
+        fill: #F8FAFC;
+      }
+      text#status-text "ZERO CHROMIUM · PURE RUST" {
+        font: "mono" 12 700;
+        tracking: 1.1;
+        fill: #A7F3D0;
+      }
+    }
+  }
+  frame#hero {
+    w: 100%;
+    grow: 1;
+    display: flex-row;
+    justify: space-between;
+    align: center;
+    gap: 36;
+    frame#hero-copy {
+      grow: 1;
+      display: flex-col;
+      justify: center;
+      align: start;
+      align-self: stretch;
+      gap: 13;
+      frame#eyebrow-row {
+        shrink: 0;
+        display: flex-row;
+        align: center;
+        gap: 10;
+        frame#eyebrow-bar {
+          w: 28;
+          h: 4;
+          radius: 999;
+          fill: linear(90deg, #38BDF8 0%, #F472B6 100%);
+        }
+        text#eyebrow "SATORI & PLAYWRIGHT DROP-IN MIGRATION" {
+          shrink: 0;
+          font: "mono" 12.5 700;
+          tracking: 1.6;
+          fill: #7DD3FC;
+        }
+      }
+      text#h1 "Drop Headless\nChrome Forever." {
+        shrink: 0;
+        font: "display" 56 800;
+        leading: 1.04;
+        tracking: -1.8;
+        fill: linear(95deg, #FFFFFF 0%, #E0F2FE 56%, #7DD3FC 100%);
+        text-shadow: 0 10 28 rgba(56,189,248,0.28);
+      }
+      text#sub-zh "一条命令将 HTML/CSS Flexbox & Grid 直接编译为原生 .vrn 渲染管线" {
+        shrink: 0;
+        font: "pingfang" 20 600;
+        leading: 1.3;
+        fill: #F8FAFC;
+      }
+      text#sub-en "Keep your existing Flexbox, CSS Grid, gradients, glass cards & inline SVGs — unlock 305× faster cold starts and 1.2 MiB deploys." {
+        shrink: 0;
+        font: "sans" 16.5 400;
+        leading: 1.46;
+        fill: #CBD5E1;
+      }
+    }
+    frame#compare-card {
+      w: 404;
+      shrink: 0;
+      display: flex-col;
+      align: stretch;
+      gap: 14;
+      padding: 22 24;
+      radius: 24;
+      fill: linear(150deg, rgba(255,255,255,0.10) 0%, rgba(10,15,32,0.84) 60%, rgba(6,10,22,0.92) 100%);
+      stroke: 1.4 inside rgba(125,211,252,0.36);
+      backdrop-blur: 20 saturate(1.45);
+      shadow: 0 26 60 rgba(0,0,0,0.62);
+      frame#card-header {
+        w: 100%;
+        display: flex-row;
+        justify: space-between;
+        align: center;
+        frame#card-kicker {
+          display: flex-row;
+          align: center;
+          gap: 8;
+          svg#svg_2 "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#38BDF8\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polyline points=\"4 17 10 11 4 5\" /> <line x1=\"12\" y1=\"19\" x2=\"20\" y2=\"19\" /> </svg>" {
+            w: 16; h: 16;
+            fill: #F8FAFC;
+          }
+          text#card-title "MIGRATION TELEMETRY" {
+            font: "mono" 12 700;
+            tracking: 1.4;
+            fill: #7DD3FC;
+          }
+        }
+        frame#card-tag {
+          padding: 4 10;
+          radius: 999;
+          fill: rgba(139,92,246,0.24);
+          stroke: 1 inside rgba(167,139,250,0.50);
+          text#card-tag_text "VERIFIED" {
+            font: "mono" 11 700;
+            fill: #EDE9FE;
+          }
+        }
+      }
+      frame#row-legacy {
+        w: 100%;
+        display: flex-row;
+        justify: space-between;
+        align: center;
+        padding: 12 14;
+        radius: 14;
+        fill: rgba(15,23,42,0.72);
+        stroke: 1 inside rgba(148,163,184,0.24);
+        text#row-label-muted "Headless Chrome" {
+          font: "sans" 14.5 600;
+          fill: #CBD5E1;
+        }
+        text#row-val-muted "1,504 MB · 604 ms" {
+          font: "mono" 13.5 700;
+          fill: #FDA4AF;
+        }
+      }
+      frame#row-vernis {
+        w: 100%;
+        display: flex-row;
+        justify: space-between;
+        align: center;
+        padding: 13 14;
+        radius: 14;
+        fill: linear(95deg, rgba(14,116,144,0.38) 0%, rgba(79,70,229,0.34) 100%);
+        stroke: 1.2 inside rgba(56,189,248,0.62);
+        text#row-label-bright "Vernis 4.3 Lite" {
+          font: "sans" 15 700;
+          fill: #FFFFFF;
+        }
+        text#row-val-bright "1.2 MiB · 1.9 ms" {
+          font: "mono" 14 700;
+          fill: #A7F3D0;
+        }
+      }
+      svg#svg_3 "<svg width=\"356\" height=\"50\" viewBox=\"0 0 356 50\"> <rect x=\"0\" y=\"6\" width=\"356\" height=\"12\" rx=\"6\" fill=\"#1E293B\" /> <rect x=\"0\" y=\"6\" width=\"356\" height=\"12\" rx=\"6\" fill=\"#F43F5E\" opacity=\"0.65\" /> <rect x=\"0\" y=\"30\" width=\"356\" height=\"12\" rx=\"6\" fill=\"#1E293B\" /> <rect x=\"0\" y=\"30\" width=\"18\" height=\"12\" rx=\"6\" fill=\"#34D399\" /> <circle cx=\"18\" cy=\"36\" r=\"5\" fill=\"#A7F3D0\" /> </svg>" {
+        w: 356; h: 50;
+        fill: #F8FAFC;
+      }
+      frame#cli-box {
+        w: 100%;
+        padding: 11 14;
+        radius: 12;
+        fill: rgba(3,7,18,0.86);
+        stroke: 1 inside rgba(255,255,255,0.14);
+        text#cli-box_text "$ vernis import-html card.html -o card.vrn" {
+          font: "mono" 12 600;
+          fill: #E0F2FE;
+        }
+      }
+    }
+  }
+  frame#metrics-grid {
+    w: 100%;
+    display: grid;
+    cols: 1fr 1fr 1fr;
+    gap: 18;
+    frame#metric-card {
+      display: flex-row;
+      align: center;
+      gap: 14;
+      padding: 14 18;
+      radius: 16;
+      fill: rgba(9,14,28,0.80);
+      stroke: 1 inside rgba(255,255,255,0.18);
+      backdrop-blur: 14;
+      frame#metric-icon {
+        w: 38;
+        h: 38;
+        shrink: 0;
+        display: flex-row;
+        justify: center;
+        align: center;
+        radius: 11;
+        fill: rgba(56,189,248,0.16);
+        stroke: 1 inside rgba(56,189,248,0.38);
+        svg#svg_4 "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#38BDF8\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polygon points=\"13 2 3 14 12 14 11 22 21 10 12 10 13 2\" /> </svg>" {
+          w: 18; h: 18;
+          fill: #F8FAFC;
+        }
+      }
+      frame#metric-copy {
+        display: flex-col;
+        align: stretch;
+        gap: 3;
+        text#metric-val "305× Faster" {
+          font: "display" 20 800;
+          fill: #FFFFFF;
+        }
+        text#metric-sub "1.98 ms native cold start" {
+          font: "sans" 13 400;
+          fill: #CBD5E1;
+        }
+      }
+    }
+    frame#metric-card_5 {
+      display: flex-row;
+      align: center;
+      gap: 14;
+      padding: 14 18;
+      radius: 16;
+      fill: rgba(9,14,28,0.80);
+      stroke: 1 inside rgba(255,255,255,0.18);
+      backdrop-blur: 14;
+      frame#metric-icon_6 {
+        w: 38;
+        h: 38;
+        shrink: 0;
+        display: flex-row;
+        justify: center;
+        align: center;
+        radius: 11;
+        fill: rgba(56,189,248,0.16);
+        stroke: 1 inside rgba(56,189,248,0.38);
+        svg#svg_7 "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#A78BFA\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\" /> <rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\" /> <rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\" /> <rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\" /> </svg>" {
+          w: 18; h: 18;
+          fill: #F8FAFC;
+        }
+      }
+      frame#metric-copy_8 {
+        display: flex-col;
+        align: stretch;
+        gap: 3;
+        text#metric-val_9 "Flex + Grid + SVG" {
+          font: "display" 20 800;
+          fill: #FFFFFF;
+        }
+        text#metric-sub_10 "Zero-dep CSS & inline SVG" {
+          font: "sans" 13 400;
+          fill: #CBD5E1;
+        }
+      }
+    }
+    frame#metric-card_11 {
+      display: flex-row;
+      align: center;
+      gap: 14;
+      padding: 14 18;
+      radius: 16;
+      fill: rgba(9,14,28,0.80);
+      stroke: 1 inside rgba(255,255,255,0.18);
+      backdrop-blur: 14;
+      frame#metric-icon_12 {
+        w: 38;
+        h: 38;
+        shrink: 0;
+        display: flex-row;
+        justify: center;
+        align: center;
+        radius: 11;
+        fill: rgba(56,189,248,0.16);
+        stroke: 1 inside rgba(56,189,248,0.38);
+        svg#svg_13 "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#34D399\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <circle cx=\"12\" cy=\"12\" r=\"9\" /> <polyline points=\"8.5 12.5 11 15 16 9.5\" /> </svg>" {
+          w: 18; h: 18;
+          fill: #F8FAFC;
+        }
+      }
+      frame#metric-copy_14 {
+        display: flex-col;
+        align: stretch;
+        gap: 3;
+        text#metric-val_15 "100/100 Audit" {
+          font: "display" 20 800;
+          fill: #FFFFFF;
+        }
+        text#metric-sub_16 "WCAG AA + CMYK Prepress" {
+          font: "sans" 13 400;
+          fill: #CBD5E1;
+        }
+      }
+    }
+  }
+}

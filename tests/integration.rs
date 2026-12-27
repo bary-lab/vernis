@@ -11,14 +11,18 @@ use vernis::codec::{decode_image_bytes, encode_canvas, ImageFormat};
 use vernis::dsl::json::{parse_json, JsonValue};
 use vernis::dsl::tokens::{load_design_tokens_file, parse_design_tokens_str};
 use vernis::dsl::{parse_scene, parse_scene_with_tokens};
-use vernis::eval::{autofix_scene, evaluate_scene};
+use vernis::eval::{
+    autofix_scene, evaluate_scene, evaluate_scene_print, IssueKind, PrintAuditOptions,
+};
 use vernis::font::FontRegistry;
 use vernis::grading::Lut3D;
+use vernis::import_html::{import_html_to_vrn, HtmlImportOptions};
 use vernis::kit::{run_kit, KitConfig, KitPreset};
 use vernis::mcp::handle_jsonrpc_message;
 use vernis::scene::{render_scene, Scene};
 use vernis::studio::{start_studio_server, StudioConfig};
 use vernis::svg_import::parse_svg;
+use vernis::templates::{get_template, list_templates};
 
 #[test]
 fn integration_external_cube_lut_and_all_output_formats() {
@@ -147,6 +151,7 @@ fn integration_all_four_hero_posters_score_100() {
         "examples/posters/08_swiss_exhibition_3d.vrn",
         "examples/posters/09_responsive_social_kit.vrn",
         "examples/posters/10_fintech_infographic_charts.vrn",
+        "examples/posters/11_html_migrated_og.vrn",
     ];
     for p in posters {
         let path = Path::new(p);
@@ -637,6 +642,7 @@ fn cross_platform_macos_font_names_graceful_fallback() {
             "examples/posters/08_swiss_exhibition_3d.vrn",
             "examples/posters/09_responsive_social_kit.vrn",
             "examples/posters/10_fintech_infographic_charts.vrn",
+            "examples/posters/11_html_migrated_og.vrn",
         ] {
             let path = Path::new(p);
             let src = std::fs::read_to_string(path).unwrap();
@@ -1164,4 +1170,120 @@ fn integration_v42_vector_charts_w3c_tokens_and_multipage_batch_pdf() {
     assert!(deck_txt.contains(" l S") && deck_txt.ends_with("%%EOF\n"));
 
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn integration_v43_html_import_templates_and_print_prepress() {
+    let fonts = FontRegistry::new_system();
+
+    // 1. Live HTML -> .vrn import of Showcase #11 (`examples/html/satori_migration_card.html`)
+    let html_src = std::fs::read_to_string("examples/html/satori_migration_card.html").unwrap();
+    let imported_vrn = import_html_to_vrn(
+        &html_src,
+        &HtmlImportOptions {
+            size: Some((1200, 630)),
+        },
+    )
+    .unwrap();
+    assert!(imported_vrn.contains("canvas 1200x630"));
+    assert!(imported_vrn.contains("display: grid;"));
+    assert!(imported_vrn.contains("svg#"));
+
+    let imported_scene = parse_scene(&imported_vrn, &HashMap::new(), Path::new(".")).unwrap();
+    let (rep, out) = evaluate_scene(&imported_scene, &fonts).unwrap();
+    assert_eq!(
+        rep.score, 100,
+        "Imported Satori HTML card should score 100/100, got {} with issues: {:?}",
+        rep.score, rep.issues
+    );
+    let png = encode_canvas(&out.canvas, ImageFormat::Png, 92).unwrap();
+    assert_eq!(decode_image_bytes(&png).unwrap().width, 1200);
+
+    // 2. Built-in 6 commercial starter templates + kit template responsiveness
+    assert_eq!(list_templates().len(), 6);
+    for id in ["og", "product", "appstore", "infographic", "poster", "kit"] {
+        let tmpl = get_template(id).unwrap_or_else(|| panic!("Missing starter template '{id}'"));
+        let sc = parse_scene(tmpl.source, &HashMap::new(), Path::new(".")).unwrap();
+        let (eval_rep, _) = evaluate_scene(&sc, &fonts).unwrap();
+        assert!(
+            eval_rep.passed && eval_rep.score >= 95,
+            "Starter template '{id}' failed eval ({}/100): {:?}",
+            eval_rep.score,
+            eval_rep.issues
+        );
+    }
+
+    // Verify `kit` starter template reflows cleanly across landscape + vertical portrait
+    let tmp = std::env::temp_dir().join("vernis_int_v43_kit");
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(&tmp);
+    let kit_vrn = tmp.join("kit.vrn");
+    std::fs::write(&kit_vrn, get_template("kit").unwrap().source).unwrap();
+    let kit_sum = run_kit(
+        &KitConfig {
+            template_path: kit_vrn,
+            presets: KitPreset::parse_list("og,ig-story").unwrap(),
+            out_dir: tmp.join("out"),
+            format: ImageFormat::Png,
+            quality: 90,
+            scale: 1.0,
+            autofix: true,
+            params: HashMap::new(),
+            tokens: HashMap::new(),
+            contact_sheet: None,
+            pdf_book: None,
+            pdf_options: PdfOptions::default(),
+        },
+        &fonts,
+    )
+    .unwrap();
+    assert_eq!(kit_sum.items.len(), 2);
+    assert_eq!(kit_sum.items[0].eval_score, Some(100));
+    assert_eq!(kit_sum.items[1].eval_score, Some(100));
+    let _ = std::fs::remove_dir_all(&tmp);
+
+    // 3. Print Prepress CMYK TAC, safe-zone, micro-text & resolution audit
+    let poster_sc =
+        parse_scene(get_template("poster").unwrap().source, &HashMap::new(), Path::new(".")).unwrap();
+    let (clean_print, _) =
+        evaluate_scene_print(&poster_sc, &fonts, PrintAuditOptions::default()).unwrap();
+    assert_eq!(
+        clean_print.score, 100,
+        "Print starter poster should score 100/100 in --print mode: {:?}",
+        clean_print.issues
+    );
+    assert!(clean_print.to_json().get("print_prepress").is_some());
+
+    // Verify low-DPI + TAC > 300% + safe-zone + micro-text triggers all fire cleanly
+    let bad_print_dsl = r##"
+    canvas 400x300 {
+      bg: #000000;
+      text#micro "Tiny edge text" {
+        position: absolute; x: 6; y: 6; w: 200;
+        font: "sans" 10 400; fill: #FFFFFF;
+      }
+    }
+    "##;
+    let bad_sc = parse_scene(bad_print_dsl, &HashMap::new(), Path::new(".")).unwrap();
+    let (bad_print, _) = evaluate_scene_print(
+        &bad_sc,
+        &fonts,
+        PrintAuditOptions {
+            dpi: 300.0,
+            bleed_mm: 3.0,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(!bad_print.passed);
+    assert!(bad_print.issues.iter().any(|i| i.kind == IssueKind::PrintLowResolution));
+    assert!(bad_print.issues.iter().any(|i| i.kind == IssueKind::PrintSafeZoneViolation));
+    assert!(bad_print.issues.iter().any(|i| i.kind == IssueKind::PrintInkLimitExceeded));
+    assert!(bad_print.issues.iter().any(|i| i.kind == IssueKind::PrintMicroText));
+
+    // 4. Verify one-command verified installer scripts exist and target bary-lab/vernis
+    let sh = std::fs::read_to_string("install.sh").unwrap();
+    let ps1 = std::fs::read_to_string("install.ps1").unwrap();
+    assert!(sh.contains("bary-lab/vernis") && sh.contains("SHA256SUMS.txt") && sh.contains("--lite"));
+    assert!(ps1.contains("bary-lab/vernis") && ps1.contains("SHA256SUMS.txt") && ps1.contains("-Lite"));
 }
