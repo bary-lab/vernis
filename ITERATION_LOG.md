@@ -193,3 +193,11 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 ## v3.3.0 — Multi-Core Physically-Based 3D Raymarched Studio Sculpture Engine (`sculpture#id`)
 - Built `src/sculpture.rs`: zero-dependency multi-core 3D SDF raymarcher with GGX microfacet speculars, Schlick Fresnel thin-film iridescence, ACES filmic tone mapping, 3-point photographic softbox HDRI lighting, soft raymarched shadows, 3-tap analytical AO, and 2×2 edge supersampling.
 - Added 6 studio hero 3D sculptures (`torus-knot`, `headphones`, `chrome-orb`, `prism-arch`, `crystal-rings`, `liquid-ribbon`) and 5 PBR materials (`glass`, `titanium`, `chrome`, `obsidian-gold`, `ceramic`) integrated directly into `.vrn` DSL with automatic 3D silhouette drop-shadow casting.
+
+## v3.4.0 — Generative Studio Shaders (`silk-waves`, `topography`, `caustics`, `ray-burst`, `bokeh`)
+- Implemented 5 resolution-independent multi-core generative paints in `src/paint.rs` & `.vrn` DSL:
+  - `silk-waves`: 2-level Inigo Quilez domain-warped fBm liquid-silk aurora ribbons with folded ridge highlights.
+  - `topography`: Screen-space gradient-normalized anti-aliased architectural/acoustic contour isoline maps.
+  - `caustics`: Voronoi intersecting liquid-glass light filament networks.
+  - `ray-burst`: Volumetric radial god-rays with harmonic variation.
+  - `bokeh`: Fast-prime f/1.4 lens depth-of-field bokeh orbs with optical Fresnel rims.

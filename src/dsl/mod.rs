@@ -1478,6 +1478,89 @@ pub fn parse_paint(val: &str, _base_dir: &Path) -> Result<Paint> {
             thickness: toks.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(1.0),
         });
     }
+    if let Some(inner) = strip_call(s, "silk-waves") {
+        let args = split_top_level_commas(inner);
+        if args.len() < 4 {
+            return Err(VernisError::Parse(format!(
+                "silk-waves expects 'silk-waves(base, c1, c2, c3, [scale], [angle])', got '{s}'"
+            )));
+        }
+        let scale = args.get(4).map(|v| parse_f32(v)).transpose()?.unwrap_or(1.2);
+        let angle = args
+            .get(5)
+            .map(|a| parse_angle_opt(a).or_else(|_| parse_f32(a)))
+            .transpose()?
+            .unwrap_or(25.0);
+        return Ok(Paint::SilkWaves {
+            base: Color::parse(args[0])?,
+            c1: Color::parse(args[1])?,
+            c2: Color::parse(args[2])?,
+            c3: Color::parse(args[3])?,
+            scale,
+            angle_deg: angle,
+        });
+    }
+    if let Some(inner) = strip_call(s, "topography") {
+        let args = split_top_level_commas(inner);
+        if args.len() < 2 {
+            return Err(VernisError::Parse(format!(
+                "topography expects 'topography(bg, line_color, [scale], [levels], [width])', got '{s}'"
+            )));
+        }
+        return Ok(Paint::Topography {
+            bg: Color::parse(args[0])?,
+            line_color: Color::parse(args[1])?,
+            scale: args.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(1.2),
+            levels: args.get(3).map(|v| parse_f32(v)).transpose()?.unwrap_or(14.0),
+            line_width: args.get(4).map(|v| parse_f32(v)).transpose()?.unwrap_or(1.1),
+        });
+    }
+    if let Some(inner) = strip_call(s, "caustics") {
+        let args = split_top_level_commas(inner);
+        if args.len() < 2 {
+            return Err(VernisError::Parse(format!(
+                "caustics expects 'caustics(base, glow, [scale], [intensity])', got '{s}'"
+            )));
+        }
+        return Ok(Paint::Caustics {
+            base: Color::parse(args[0])?,
+            glow: Color::parse(args[1])?,
+            scale: args.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(1.4),
+            intensity: args.get(3).map(|v| parse_f32(v)).transpose()?.unwrap_or(0.85),
+        });
+    }
+    if let Some(inner) = strip_call(s, "ray-burst") {
+        let args = split_top_level_commas(inner);
+        if args.len() < 3 {
+            return Err(VernisError::Parse(format!(
+                "ray-burst expects 'ray-burst(cx, cy, color, [rays], [twist], [softness])', got '{s}'"
+            )));
+        }
+        return Ok(Paint::RayBurst {
+            cx: parse_f32(args[0])?,
+            cy: parse_f32(args[1])?,
+            color: Color::parse(args[2])?,
+            rays: args.get(3).map(|v| parse_f32(v)).transpose()?.unwrap_or(14.0),
+            twist: args.get(4).map(|v| parse_f32(v)).transpose()?.unwrap_or(0.0),
+            softness: args.get(5).map(|v| parse_f32(v)).transpose()?.unwrap_or(0.55),
+        });
+    }
+    if let Some(inner) = strip_call(s, "bokeh") {
+        let args = split_top_level_commas(inner);
+        if args.len() < 2 {
+            return Err(VernisError::Parse(format!(
+                "bokeh expects 'bokeh(c1, c2, [count], [min_r], [max_r], [seed])', got '{s}'"
+            )));
+        }
+        return Ok(Paint::Bokeh {
+            c1: Color::parse(args[0])?,
+            c2: Color::parse(args[1])?,
+            count: args.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(28.0) as usize,
+            min_r: args.get(3).map(|v| parse_f32(v)).transpose()?.unwrap_or(18.0),
+            max_r: args.get(4).map(|v| parse_f32(v)).transpose()?.unwrap_or(72.0),
+            seed: args.get(5).map(|v| parse_f32(v)).transpose()?.unwrap_or(42.0) as u32,
+        });
+    }
     Ok(Paint::Solid(Color::parse(s)?))
 }
 

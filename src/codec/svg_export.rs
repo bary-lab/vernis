@@ -423,6 +423,11 @@ fn emit_paint_ref(
             defs.push_str("    </pattern>\n");
             format!("url(#{pid})")
         }
+        Paint::SilkWaves { base, .. } => css_rgba(*base),
+        Paint::Topography { bg, .. } => css_rgba(*bg),
+        Paint::Caustics { base, .. } => css_rgba(*base),
+        Paint::RayBurst { color, .. } => css_rgba(*color),
+        Paint::Bokeh { c1, .. } => css_rgba(*c1),
         Paint::Image { .. } => "none".to_string(),
     }
 }
