@@ -28,6 +28,9 @@ pub struct BackdropBlurSpec {
     pub brightness: f32,
     /// Subtle frosted glass micro-grain (0.0..0.15).
     pub frost_noise: f32,
+    /// Apple Liquid Glass optical edge bevel refraction strength in px (`0.0` = flat frosted glass,
+    /// `8.0..20.0` = curved refractive bevel with chromatic dispersion & Fresnel rim specular).
+    pub refract: f32,
 }
 
 impl Default for BackdropBlurSpec {
@@ -37,6 +40,7 @@ impl Default for BackdropBlurSpec {
             saturate: 1.35,
             brightness: 1.0,
             frost_noise: 0.0,
+            refract: 0.0,
         }
     }
 }
@@ -218,7 +222,21 @@ pub fn apply_backdrop_blur(dst: &mut Canvas, mask: &AlphaMask, spec: &BackdropBl
     let ch = (sy1 - sy0) as u32;
     let mut patch = dst.crop(sx0, sy0, cw, ch);
 
+    // For Apple Liquid Glass (`refract > 0.1`), retain a crisper optical copy for curved bevel magnification!
+    let crisp_patch = if spec.refract.abs() > 0.1 {
+        let mut c = patch.clone();
+        gaussian_blur_canvas(&mut c, (sigma * 0.18).min(2.2), EdgeMode::Clamp);
+        Some(c)
+    } else {
+        None
+    };
+
     gaussian_blur_canvas(&mut patch, sigma, EdgeMode::Clamp);
+
+    // Apply Liquid Glass curved bevel refraction + prismatic RGB dispersion + Fresnel specular rim!
+    if let Some(crisp) = crisp_patch {
+        apply_liquid_glass_refraction(&mut patch, &crisp, mask, sx0, sy0, spec.refract);
+    }
 
     // Vibrancy boost (saturation + brightness + optional subtle frosted micro-grain)
     let do_sat = (spec.saturate - 1.0).abs() > 1e-3;
@@ -293,6 +311,140 @@ pub fn apply_backdrop_blur(dst: &mut Canvas, mask: &AlphaMask, spec: &BackdropBl
             m_slice,
         );
     }
+}
+
+/// Applies **Apple Liquid Glass** curved optical bevel refraction, RGB chromatic dispersion,
+/// and directional Fresnel rim specular highlights along the rounded perimeter of `mask`.
+fn apply_liquid_glass_refraction(
+    blurred: &mut Canvas,
+    crisp: &Canvas,
+    mask: &AlphaMask,
+    patch_x0: i32,
+    patch_y0: i32,
+    refract_px: f32,
+) {
+    let mw = mask.width as usize;
+    let mh = mask.height as usize;
+    if mw < 4 || mh < 4 {
+        return;
+    }
+    let bevel_w = (refract_px.abs() * 2.5).clamp(14.0, 48.0);
+    let max_d = bevel_w + 4.0;
+
+    // 1. Fast 2-pass Chamfer Euclidean distance transform from the mask silhouette boundary
+    let mut dist = vec![max_d; mw * mh];
+    for y in 0..mh {
+        let row = y * mw;
+        for x in 0..mw {
+            if x == 0 || y == 0 || x + 1 == mw || y + 1 == mh || mask.data[row + x] < 128 {
+                dist[row + x] = 0.0;
+            }
+        }
+    }
+    const DIAG: f32 = std::f32::consts::SQRT_2;
+    for y in 1..mh {
+        let row = y * mw;
+        let prev = (y - 1) * mw;
+        for x in 1..mw - 1 {
+            let mut d = dist[row + x];
+            if d > 0.0 {
+                d = d.min(dist[row + x - 1] + 1.0);
+                d = d.min(dist[prev + x] + 1.0);
+                d = d.min(dist[prev + x - 1] + DIAG);
+                d = d.min(dist[prev + x + 1] + DIAG);
+                dist[row + x] = d;
+            }
+        }
+    }
+    for y in (0..mh - 1).rev() {
+        let row = y * mw;
+        let next = (y + 1) * mw;
+        for x in (1..mw - 1).rev() {
+            let mut d = dist[row + x];
+            if d > 0.0 {
+                d = d.min(dist[row + x + 1] + 1.0);
+                d = d.min(dist[next + x] + 1.0);
+                d = d.min(dist[next + x - 1] + DIAG);
+                d = d.min(dist[next + x + 1] + DIAG);
+                dist[row + x] = d;
+            }
+        }
+    }
+
+    // 2. Refracted RGB sampling + crisp lens rim blend + Fresnel specular caustic highlight
+    let src_blur = blurred.clone();
+    let pw = blurred.width as i32;
+    let lx_off = mask.x - patch_x0;
+    let ly_off = mask.y - patch_y0;
+
+    blurred.parallel_rows_mut(|py, row| {
+        let ly = py as i32 - ly_off;
+        if ly <= 0 || ly >= mh as i32 - 1 {
+            return;
+        }
+        let lyu = ly as usize;
+        let mrow = lyu * mw;
+        for px in 0..pw as usize {
+            let lx = px as i32 - lx_off;
+            if lx <= 0 || lx >= mw as i32 - 1 {
+                continue;
+            }
+            let lxu = lx as usize;
+            if mask.data[mrow + lxu] == 0 {
+                continue;
+            }
+            let d = dist[mrow + lxu];
+            if d >= bevel_w {
+                continue;
+            }
+            // Inward surface normal from central finite differences
+            let gx = dist[mrow + lxu + 1] - dist[mrow + lxu - 1];
+            let gy = dist[(lyu + 1) * mw + lxu] - dist[(lyu - 1) * mw + lxu];
+            let glen = (gx * gx + gy * gy).sqrt().max(1e-4);
+            let nx = gx / glen;
+            let ny = gy / glen;
+
+            let u = (1.0 - d / bevel_w).clamp(0.0, 1.0);
+            let slope = u * u * (3.0 - 2.0 * u);
+            let disp = slope * refract_px;
+
+            // Prismatic RGB chromatic dispersion across the curved glass bevel
+            let fx = px as f32;
+            let fy = py as f32;
+            let s_r_b = src_blur.sample_bilinear(fx - nx * disp * 1.15, fy - ny * disp * 1.15);
+            let s_g_b = src_blur.sample_bilinear(fx - nx * disp, fy - ny * disp);
+            let s_b_b = src_blur.sample_bilinear(fx - nx * disp * 0.85, fy - ny * disp * 0.85);
+
+            let s_r_c = crisp.sample_bilinear(fx - nx * disp * 1.15, fy - ny * disp * 1.15);
+            let s_g_c = crisp.sample_bilinear(fx - nx * disp, fy - ny * disp);
+            let s_b_c = crisp.sample_bilinear(fx - nx * disp * 0.85, fy - ny * disp * 0.85);
+
+            // Outer rim shows crisper refracted lens magnification; inner area transitions seamlessly to frost
+            let crisp_w = (slope * 0.58).clamp(0.0, 0.65);
+            let mut r = s_r_b[0] * (1.0 - crisp_w) + s_r_c[0] * crisp_w;
+            let mut g = s_g_b[1] * (1.0 - crisp_w) + s_g_c[1] * crisp_w;
+            let mut b = s_b_b[2] * (1.0 - crisp_w) + s_b_c[2] * crisp_w;
+            let a = (s_g_b[3] * (1.0 - crisp_w) + s_g_c[3] * crisp_w).clamp(0.0, 1.0);
+
+            // Top-left studio key-light Fresnel specular caustic + subtle bottom-right bounce rim
+            let key_fresnel = (nx * 0.62 + ny * 0.78).max(0.0);
+            let bounce_fresnel = (-nx * 0.55 - ny * 0.83).max(0.0);
+            let rim_band = (-((u - 0.84) / 0.16).powi(2)).exp();
+            let spec_glint = (key_fresnel.powf(1.5) * 0.24 + bounce_fresnel.powf(2.0) * 0.09)
+                * rim_band
+                * a;
+
+            r = (r + spec_glint).min(a);
+            g = (g + spec_glint * 1.01).min(a);
+            b = (b + spec_glint * 1.04).min(a);
+
+            let off = px * 4;
+            row[off] = (r.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            row[off + 1] = (g.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            row[off + 2] = (b.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            row[off + 3] = (a * 255.0 + 0.5) as u8;
+        }
+    });
 }
 
 /// Renders an outer drop shadow from a shape's `AlphaMask` directly onto `dst`.
@@ -938,6 +1090,28 @@ mod tests {
         // Edge inside glass card should have smoothed glow, outside stays untouched black
         assert!(c.get_pixel(44, 64).r > 5);
         assert_eq!(c.get_pixel(4, 4).r, 0);
+
+        // Liquid Glass bevel refraction with chromatic dispersion & Fresnel rim highlight
+        let mut c2 = Canvas::filled(128, 128, Color::from_rgb8(20, 30, 80));
+        let bright = Color::from_rgb8(255, 160, 40).to_premul_rgba8();
+        for y in 20..108 {
+            for x in 20..50 {
+                c2.set_pixel(x, y, bright);
+            }
+        }
+        apply_backdrop_blur(
+            &mut c2,
+            &mask,
+            &BackdropBlurSpec {
+                radius: 16.0,
+                saturate: 1.4,
+                brightness: 1.0,
+                frost_noise: 0.0,
+                refract: 12.0,
+            },
+        );
+        // Bevel rim inside top-left of card should receive Fresnel + refracted light lift
+        assert!(c2.get_pixel(36, 38).r > 30);
     }
 
     #[test]

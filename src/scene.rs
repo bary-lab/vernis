@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::barcode::Code128;
 use crate::blend::{apply_alpha_mask, apply_canvas_mask, composite_canvas, BlendMode};
 use crate::canvas::{num_threads, Canvas};
 use crate::codec::load_image;
@@ -174,6 +175,11 @@ pub enum LayerKind {
         /// Dot corner rounding ratio `0.0..=0.48` (0 = sharp classic squares, 0.35 = modern squircle dots).
         dot_radius: f32,
         /// Foreground paint for dark QR modules (defaults to white/dark contrasting with container `bg:`).
+        fg: Paint,
+    },
+    /// Scannable ISO/IEC 15417 Code-128B vector barcode (`barcode#ean "VRN-2026-042"`).
+    Barcode {
+        data: String,
         fg: Paint,
     },
     /// Multi-shape SVG icon/illustration from file path or inline `<svg>...</svg>` string.
@@ -413,7 +419,20 @@ fn render_layer(
     record_node(layer, lbox, parent_id, record_off, nodes);
 
     let needs_3d = layer.transform.has_3d_perspective();
-    let needs_group_transform = (!layer.transform.is_identity() && !layer.children.is_empty()) || needs_3d;
+    let is_sculpture_pure_flip = matches!(layer.kind, LayerKind::Sculpture { .. })
+        && layer.children.is_empty()
+        && !needs_3d
+        && layer.transform.rotate_deg.abs() < 1e-4
+        && layer.transform.skew_x.abs() < 1e-4
+        && layer.transform.skew_y.abs() < 1e-4
+        && (layer.transform.scale_x.abs() - 1.0).abs() < 1e-4
+        && (layer.transform.scale_y.abs() - 1.0).abs() < 1e-4
+        && layer.transform.translate_x.abs() < 1e-4
+        && layer.transform.translate_y.abs() < 1e-4;
+    let needs_group_transform = (!layer.transform.is_identity()
+        && (!layer.children.is_empty()
+            || (matches!(layer.kind, LayerKind::Sculpture { .. }) && !is_sculpture_pure_flip)))
+        || needs_3d;
     let needs_isolated = layer.blend_mode != BlendMode::Normal
         || layer.opacity < 0.999
         || layer.blur > 0.1
@@ -599,7 +618,10 @@ fn render_layer_contents(
     let needs_shape_mask = !layer.fills.is_empty()
         || matches!(
             layer.kind,
-            LayerKind::Image { .. } | LayerKind::Qr { .. } | LayerKind::Svg { .. }
+            LayerKind::Image { .. }
+                | LayerKind::Qr { .. }
+                | LayerKind::Barcode { .. }
+                | LayerKind::Svg { .. }
         )
         || (!layer.shadows.is_empty() && !matches!(layer.kind, LayerKind::Sculpture { .. }))
         || (allow_backdrop_blur && layer.backdrop_blur.is_some())
@@ -717,6 +739,33 @@ fn render_layer_contents(
                 paint_mask(dst, &qr_mask, &paint, lbox);
             }
         }
+        LayerKind::Barcode { data, fg } => {
+            if let Some(mask) = &shape_mask {
+                for fill in &layer.fills {
+                    if !matches!(fill, Paint::None) {
+                        paint_mask(dst, mask, fill, lbox);
+                    }
+                }
+            }
+            if let Ok(bc) = Code128::encode(data) {
+                let pad_l = layer.layout.padding[3];
+                let pad_t = layer.layout.padding[0];
+                let pad_r = layer.layout.padding[1];
+                let pad_b = layer.layout.padding[2];
+                let bx = lbox.x + pad_l;
+                let by = lbox.y + pad_t;
+                let bw = (lbox.w - pad_l - pad_r).max(16.0);
+                let bh = (lbox.h - pad_t - pad_b).max(8.0);
+                let bc_path = bc.to_path(bx, by, bw, bh);
+                let bc_mask = bc_path.rasterize_mask(dst.width, dst.height, FillRule::NonZero, &mat);
+                let paint = if matches!(fg, Paint::None) {
+                    Paint::Solid(Color::WHITE)
+                } else {
+                    fg.clone()
+                };
+                paint_mask(dst, &bc_mask, &paint, lbox);
+            }
+        }
         LayerKind::Svg { source } => {
             let xml = if source.trim_start().starts_with('<') {
                 Some(source.clone())
@@ -802,7 +851,32 @@ fn render_layer_contents(
         LayerKind::Sculpture { spec } => {
             let sw = lbox.w.round().max(1.0) as u32;
             let sh = lbox.h.round().max(1.0) as u32;
-            let rendered = render_sculpture(sw, sh, spec);
+            let mut rendered = render_sculpture(sw, sh, spec);
+            // Local lossless axis flips (e.g., `scale: 1 -1` glossy studio floor mirror reflections!)
+            if layer.transform.scale_y < 0.0 {
+                let row_bytes = (sw as usize) * 4;
+                let mut tmp_row = vec![0u8; row_bytes];
+                for y in 0..(sh as usize / 2) {
+                    let top = y * row_bytes;
+                    let bot = (sh as usize - 1 - y) * row_bytes;
+                    tmp_row.copy_from_slice(&rendered.data[top..top + row_bytes]);
+                    rendered.data.copy_within(bot..bot + row_bytes, top);
+                    rendered.data[bot..bot + row_bytes].copy_from_slice(&tmp_row);
+                }
+            }
+            if layer.transform.scale_x < 0.0 {
+                let swu = sw as usize;
+                for y in 0..sh as usize {
+                    let row = &mut rendered.data[y * swu * 4..(y + 1) * swu * 4];
+                    for x in 0..(swu / 2) {
+                        let a = x * 4;
+                        let b = (swu - 1 - x) * 4;
+                        for c in 0..4 {
+                            row.swap(a + c, b + c);
+                        }
+                    }
+                }
+            }
             let ox = lbox.x.round() as i32;
             let oy = lbox.y.round() as i32;
             // Render optional outer drop shadows from the sculpture's exact 3D rendered silhouette!
@@ -1113,6 +1187,7 @@ pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillR
         | LayerKind::Image { .. }
         | LayerKind::Text { .. }
         | LayerKind::Qr { .. }
+        | LayerKind::Barcode { .. }
         | LayerKind::Svg { .. }
         | LayerKind::Sculpture { .. } => Some((
             VPath::rounded_rect(
@@ -1198,6 +1273,7 @@ fn record_node(
         LayerKind::Text { .. } => "text",
         LayerKind::Image { .. } => "image",
         LayerKind::Qr { .. } => "qr",
+        LayerKind::Barcode { .. } => "barcode",
         LayerKind::Svg { .. } => "svg",
         LayerKind::Sculpture { .. } => "sculpture",
     };

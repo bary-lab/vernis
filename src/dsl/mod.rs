@@ -439,6 +439,7 @@ impl<'a> DslParser<'a> {
                 | "image"
                 | "img"
                 | "qr"
+                | "barcode"
                 | "svg"
                 | "sculpture"
         );
@@ -480,6 +481,10 @@ impl<'a> DslParser<'a> {
                     dot_radius: 0.25,
                     fg: Paint::Solid(Color::WHITE),
                 },
+                "barcode" => LayerKind::Barcode {
+                    data: String::new(),
+                    fg: Paint::Solid(Color::WHITE),
+                },
                 "svg" => LayerKind::Svg {
                     source: String::new(),
                 },
@@ -512,7 +517,7 @@ impl<'a> DslParser<'a> {
                 LayerKind::Text { content, .. } => *content = expanded,
                 LayerKind::Image { src, .. } => *src = expanded,
                 LayerKind::Path { d, .. } => *d = expanded,
-                LayerKind::Qr { data, .. } => *data = expanded,
+                LayerKind::Qr { data, .. } | LayerKind::Barcode { data, .. } => *data = expanded,
                 LayerKind::Svg { source } => *source = expanded,
                 LayerKind::Sculpture { spec } => {
                     spec.kind = SculptureKind::parse(&expanded)?;
@@ -531,7 +536,7 @@ impl<'a> DslParser<'a> {
                 LayerKind::Text { content, .. } => *content = resolved,
                 LayerKind::Image { src, .. } => *src = resolved,
                 LayerKind::Path { d, .. } => *d = resolved,
-                LayerKind::Qr { data, .. } => *data = resolved,
+                LayerKind::Qr { data, .. } | LayerKind::Barcode { data, .. } => *data = resolved,
                 LayerKind::Svg { source } => *source = resolved,
                 LayerKind::Sculpture { spec } => {
                     spec.kind = SculptureKind::parse(&resolved)?;
@@ -841,7 +846,7 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
                         style.fill = paint;
                     }
                 }
-                LayerKind::Qr { fg, .. } => {
+                LayerKind::Qr { fg, .. } | LayerKind::Barcode { fg, .. } => {
                     if key == "bg" {
                         layer.fills.push(paint);
                     } else {
@@ -857,7 +862,7 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
             }
         }
         "data" => {
-            if let LayerKind::Qr { data, .. } = &mut layer.kind {
+            if let LayerKind::Qr { data, .. } | LayerKind::Barcode { data, .. } = &mut layer.kind {
                 *data = unquote(val);
             }
         }
@@ -1662,6 +1667,8 @@ fn parse_backdrop_blur(val: &str) -> Result<BackdropBlurSpec> {
             spec.brightness = parse_f32(inner)?;
         } else if let Some(inner) = strip_call(&tok, "noise") {
             spec.frost_noise = parse_f32(inner)?;
+        } else if let Some(inner) = strip_call(&tok, "refract") {
+            spec.refract = parse_f32(inner)?;
         } else if let Ok(r) = parse_f32(&tok) {
             spec.radius = r;
         }

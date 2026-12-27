@@ -592,6 +592,7 @@ pub fn autofix_scene(scene: &Scene, fonts: &FontRegistry) -> Result<AutofixResul
                             saturate: 1.35,
                             brightness: if fg_light { 0.92 } else { 1.05 },
                             frost_noise: 0.015,
+                            refract: 0.0,
                         });
                         layer.corner_radii = [14.0; 4];
                         layer.corner_smoothing = 0.6;

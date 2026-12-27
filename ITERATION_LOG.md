@@ -201,3 +201,8 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
   - `caustics`: Voronoi intersecting liquid-glass light filament networks.
   - `ray-burst`: Volumetric radial god-rays with harmonic variation.
   - `bokeh`: Fast-prime f/1.4 lens depth-of-field bokeh orbs with optical Fresnel rims.
+
+- **v3.5.0** — Apple Liquid Glass Bevel Refraction, Code-128B Vector Barcodes & 3D Glossy Floor Mirror Reflections:
+  - Upgraded `BackdropBlurSpec` + `apply_backdrop_blur` in `src/filter.rs` with `refract(N)`: fast 2-pass Chamfer Euclidean distance-to-edge bevel field, curved optical lens rim magnification blending crisp & frosted patches, prismatic RGB chromatic dispersion, and directional Fresnel specular rim glints.
+  - Added zero-dependency ISO/IEC 15417 Code-128B vector barcode primitive (`src/barcode.rs`, `barcode#id "..."`) with modulo-103 checksum and full SVG export.
+  - Enabled full affine & 3D perspective transforms (`scale: 1 -1;`, rotations, perspective) directly on `LayerKind::Sculpture` for glossy studio-floor mirror reflections.
