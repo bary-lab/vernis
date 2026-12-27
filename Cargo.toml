@@ -1,6 +1,6 @@
 [package]
 name = "vernis"
-version = "3.5.0"
+version = "3.6.0"
 edition = "2024"
 description = "AI-native headless layer and poster design compositing engine in pure Rust"
 license = "MIT"

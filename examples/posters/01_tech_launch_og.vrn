@@ -1,436 +1,428 @@
 // Vernis Commercial Showcase #1: Tech Launch OG Cover (1200x630)
-// Art direction: Obsidian Liquid Glass, 3D perspective floating inspector cards, optical bloom & SVG vector icons
+// Art direction: Apple WWDC x Stripe Keynote — 3D PBR raymarched iridescent glass torus knot,
+// flowing domain-warped silk waves + liquid caustics + topography, Apple Liquid Glass bevel refraction,
+// live RGB Bezier tone-curve inspector & Code-128 engine build tag.
 
 $cyan   = {{accent | "#38BDF8"}};
-$violet = {{violet | "#8B5CF6"}};
-$rose   = {{rose   | "#F43F5E"}};
-$title  = {{title  | "Vernis 3.0"}};
+$violet = {{violet | "#A855F7"}};
+$rose   = {{rose   | "#F472B6"}};
+$title  = {{title  | "Vernis 3.9"}};
 $sub_zh = {{sub_zh | "AI 原生无头图层与海报设计合成引擎"}};
-$sub_en = {{sub_en | "Replace ImageMagick & 400MB Headless Chromium with a [#E2E8F0 bold 1.0 MB] pure-Rust compositing engine."}};
+$sub_en = {{sub_en | "Replace ImageMagick & 400MB Headless Chromium with a [#FFFFFF bold 1.1 MB] pure-Rust PBR & Liquid Glass engine."}};
 
-@style glass_panel {
-  radius: 26;
-  smooth: 0.6;
-  fill: linear(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.045) 55%, rgba(255,255,255,0.08) 100%);
-  stroke: 1.5 inside linear(145deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.10) 52%, rgba(56,189,248,0.34) 100%);
-  backdrop-blur: 32 saturate(1.55) brightness(1.06) noise(0.018);
-  shadow: 0 32 72 rgba(0,0,0,0.60), 0 4 14 rgba(0,0,0,0.35);
+@style liquid_glass {
+  radius: 28;
+  smooth: 0.65;
+  fill: linear(145deg, rgba(255,255,255,0.16) 0%, rgba(10,14,28,0.42) 55%, rgba(12,18,34,0.58) 100%);
+  stroke: 1.5 inside linear(135deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.14) 48%, rgba(56,189,248,0.54) 100%);
+  backdrop-blur: 22 saturate(1.68) brightness(1.08) refract(16) noise(0.014);
+  shadow: 0 36 82 rgba(0,0,0,0.68), 0 6 18 rgba(0,0,0,0.42);
 }
 
 @style kpi_chip {
-  radius: 16;
-  smooth: 0.6;
-  padding: 14 20;
-  fill: linear(150deg, rgba(255,255,255,0.095), rgba(255,255,255,0.025));
-  stroke: 1 inside linear(145deg, rgba(255,255,255,0.32), rgba(255,255,255,0.05));
-  backdrop-blur: 18 saturate(1.3);
+  radius: 18;
+  smooth: 0.62;
+  padding: 13 18;
+  fill: linear(150deg, rgba(255,255,255,0.10), rgba(10,14,28,0.62));
+  stroke: 1.1 inside linear(140deg, rgba(255,255,255,0.42), rgba(255,255,255,0.06));
+  backdrop-blur: 18 saturate(1.4) refract(8);
   display: flex-col;
   gap: 3;
 }
 
 canvas 1200x630 {
-  bg: mesh(#050712,
-    (0.14 0.18 0.52 rgba(56,189,248,0.28)),
-    (0.76 0.28 0.52 rgba(139,92,246,0.38)),
-    (0.86 0.78 0.48 rgba(244,63,94,0.28)),
-    (0.45 0.92 0.42 rgba(14,165,233,0.18))
-  );
+  // 1. Deep flowing Cinema-4D liquid silk waves backdrop
+  bg: silk-waves(#04060E, #16103C, #0284C7, #EC4899, 1.12, 22deg);
 
   |> grade {
-    contrast: 0.05;
-    bloom: 0.74 18 0.22 #BAE6FD;
-    chromatic: 0.9;
-    vignette: 0.40 0.68 0.48 #020308;
-    grain: 0.020 1.0 mono;
+    contrast: 0.06;
+    bloom: 0.72 20 0.24 #BAE6FD;
+    chromatic: 0.75;
+    vignette: 0.42 0.66 0.50 #020308;
+    grain: 0.018 1.0 mono;
   }
 
-  // Subtle architectural coordinate dot grid
+  // 2. Liquid-glass Voronoi caustics shimmer concentrated on the right 3D stage
+  frame#caustic_stage {
+    position: absolute;
+    x: 440; y: 0; w: 760; h: 630;
+    fill: caustics(rgba(0,0,0,0), rgba(125,211,252,0.34), 1.65, 0.90);
+    blend: screen;
+    opacity: 0.46;
+    role: "decor";
+  }
+
+  // 3. Subtle Swiss cartographic elevation contours across the field
+  frame#topo_lines {
+    position: absolute;
+    x: 0; y: 0; w: 1200; h: 630;
+    fill: topography(rgba(0,0,0,0), rgba(255,255,255,0.075), 1.35, 16, 0.9);
+    role: "decor";
+  }
+
+  // 4. Volumetric cyan-violet key spotlight rays from upper-right studio softbox
+  frame#vol_rays {
+    position: absolute;
+    x: 0; y: 0; w: 1200; h: 630;
+    fill: ray-burst(0.76, 0.16, rgba(125,211,252,0.36), 12, 0.10, 0.64);
+    blend: screen;
+    role: "decor";
+  }
+
+  // 5. Fast-prime f/1.4 optical bokeh depth orbs
+  frame#studio_bokeh {
+    position: absolute;
+    x: 520; y: 0; w: 680; h: 630;
+    fill: bokeh(#38BDF8, #F472B6, 20, 14, 52, 37);
+    blend: screen;
+    opacity: 0.45;
+    role: "decor";
+  }
+
+  // 6. Left editorial dark-obsidian optical scrim so copy achieves ultra-crisp AAA legibility
+  frame#left_scrim {
+    position: absolute;
+    x: 0; y: 0; w: 860; h: 630;
+    fill: linear(90deg, rgba(4,6,14,0.92) 0%, rgba(4,6,14,0.78) 54%, rgba(4,6,14,0.0) 100%);
+    role: "decor";
+  }
+
+  // 7. Subtle architectural coordinate dot matrix
   frame#bg_grid {
     position: absolute;
     x: 0; y: 0; w: 1200; h: 630;
-    fill: dot-grid(rgba(255,255,255,0.075) 28 1.0);
+    fill: dot-grid(rgba(255,255,255,0.06) 28 1.0);
     role: "decor";
   }
 
-  // Luminous blurred aurora orbs (positioned right behind the 3D frosted glass cards!)
-  circle#orb_cyan {
+  // 8. Monumental depth-layered architectural ghost numeral BEHIND the 3D glass sculpture
+  text#ghost_mark "3.9" {
     position: absolute;
-    x: 670; y: -60; w: 420; h: 420;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.95) 0%, rgba(56,189,248,0.34) 52%, rgba(56,189,248,0.0) 100%);
-    blend: screen;
-    blur: 52;
+    x: 572; y: 12; w: 540;
+    font: "display" 290 800;
+    tracking: -12.0;
+    fill: linear(180deg, rgba(255,255,255,0.11) 0%, rgba(56,189,248,0.03) 100%);
     role: "decor";
   }
 
-  circle#orb_violet {
-    position: absolute;
-    x: 820; y: 195; w: 450; h: 450;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.92) 0%, rgba(99,102,241,0.38) 54%, rgba(99,102,241,0.0) 100%);
-    blend: screen;
-    blur: 60;
-    role: "decor";
-  }
-
-  circle#orb_rose {
-    position: absolute;
-    x: 630; y: 345; w: 340; h: 340;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(244,63,94,0.82) 0%, rgba(244,63,94,0.0) 100%);
-    blend: screen;
-    blur: 50;
-    role: "decor";
-  }
-
-  // Soft decorative diagonal light sweep
-  frame#light_beam {
-    position: absolute;
-    x: -100; y: -220; w: 1400; h: 240;
-    rotate: -14;
-    fill: linear(180deg, rgba(255,255,255,0.0), rgba(186,230,253,0.07), rgba(255,255,255,0.0));
-    blend: screen;
-    role: "decor";
-  }
-
-  // Subtle outer hairline frame
+  // 9. Swiss architectural outer hairline & corner registration crosshairs
   frame#outer_border {
     position: absolute;
     x: 20; y: 20; w: 1160; h: 590;
-    radius: 24;
-    smooth: 0.6;
-    stroke: 1 inside linear(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 50%, rgba(56,189,248,0.20));
+    radius: 24; smooth: 0.6;
+    stroke: 1 inside linear(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.05) 52%, rgba(56,189,248,0.34));
+    role: "decor";
+  }
+  path#reg_tl { position: absolute; x: 34; y: 34; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.32); role: "decor"; }
+  path#reg_tr { position: absolute; x: 1152; y: 34; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.32); role: "decor"; }
+  path#reg_bl { position: absolute; x: 34; y: 582; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.32); role: "decor"; }
+  path#reg_br { position: absolute; x: 1152; y: 582; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.32); role: "decor"; }
+
+  // =========================================================================
+  // 10. HERO 3D PBR RAYMARCHED SCULPTURE: Iridescent Liquid-Glass Torus Knot
+  // =========================================================================
+  circle#sculpture_aura {
+    position: absolute;
+    x: 688; y: 12; w: 460; h: 460;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.52) 0%, rgba(168,85,247,0.28) 52%, rgba(0,0,0,0) 100%);
+    blend: screen;
+    blur: 44;
     role: "decor";
   }
 
-  // Main 2-column editorial layout
-  frame#main_row {
+  sculpture#hero_knot "torus-knot" {
     position: absolute;
-    x: 62; y: 56; w: 1076; h: 518;
-    display: flex-row;
-    gap: 40;
-    align: center;
+    x: 636; y: -56; w: 540; h: 540;
+    material: "glass";
+    primary: #38BDF8;
+    secondary: #8B5CF6;
+    accent: #F472B6;
+    yaw: 26;
+    pitch: 28;
+    zoom: 1.08;
+    roughness: 0.13;
+    shadow: 0 32 64 rgba(0,0,0,0.72);
+    role: "product";
+  }
 
-    // LEFT COLUMN: Typography, Brand Identity & Telemetry Chips
-    frame#left_col {
-      w: 616;
-      h: 518;
-      display: flex-col;
-      justify: space-between;
-      align: start;
+  // Secondary micro curved-arc engineering ring framing upper-right telemetry
+  frame#orbit_ring {
+    position: absolute;
+    x: 1030; y: 42; w: 120; h: 120;
+    role: "decor";
 
-      // Top release badge pill
-      frame#top_bar {
-        display: flex-row;
-        align: center;
-        gap: 14;
+    circle#orb_circle {
+      position: absolute; anchor: center; w: 108; h: 108;
+      fill: rgba(6,10,22,0.54);
+      stroke: 1 inside rgba(255,255,255,0.34);
+      backdrop-blur: 14 saturate(1.4) refract(8);
+    }
+    text#orb_arc "PBR · SDF · 3D" {
+      position: absolute; anchor: center; w: 120; h: 120;
+      font: "mono" 9.5 700; tracking: 1.5;
+      arc-radius: 39; arc-angle: -90;
+      fill: #BAE6FD;
+    }
+    text#orb_bot "METAL · NEON" {
+      position: absolute; anchor: center; w: 120; h: 120;
+      font: "mono" 9.0 600; tracking: 1.3;
+      arc-radius: 39; arc-angle: 90; arc-inside: true;
+      fill: #F5D0FE;
+    }
+    text#orb_mid "v3.9" {
+      position: absolute; anchor: center;
+      font: "display" 17 800; fill: #FFFFFF; text-align: center;
+    }
+  }
 
-        frame#logo_mark {
-          w: 40; h: 40;
-          radius: 12;
-          smooth: 0.6;
-          fill: linear(135deg, #38BDF8 0%, #6366F1 55%, #A855F7 100%);
-          stroke: 1 inside rgba(255,255,255,0.48);
-          shadow: 0 8 24 rgba(56,189,248,0.45);
-          display: flex-row;
-          justify: center;
-          align: center;
+  // =========================================================================
+  // 11. FOREGROUND APPLE LIQUID GLASS 3D FLOATING COLOR & GRAPH INSPECTOR
+  //     Overlaps the lower edge of the 3D sculpture so the glass bevel refracts it!
+  // =========================================================================
+  frame#inspector_card use(liquid_glass) {
+    position: absolute;
+    x: 686; y: 274; w: 460; h: 306;
+    rotate-x: 3.5;
+    rotate-y: -7.5;
+    perspective: 1350;
+    sheen: 0.34;
+    padding: 22 24;
+    display: flex-col;
+    justify: space-between;
 
-          path#v_glyph {
-            w: 22; h: 22;
-            viewbox: 0 0 24 24;
-            d: "M 4 5 L 10.5 19 L 13.5 19 L 20 5 L 16.5 5 L 12 15.2 L 7.5 5 Z";
-            fill: #FFFFFF;
-          }
+    // Window chrome header
+    frame#win_hdr {
+      display: flex-row; justify: space-between; align: center; w: 412;
+
+      frame#dots_and_url {
+        display: flex-row; align: center; gap: 12;
+        frame#dots {
+          display: flex-row; gap: 7;
+          circle#d1 { w: 9; h: 9; fill: #FB7185; }
+          circle#d2 { w: 9; h: 9; fill: #FBBF24; }
+          circle#d3 { w: 9; h: 9; fill: #34D399; }
         }
-
-        frame#pill_badge {
-          radius: 999;
-          padding: 8 16;
-          fill: rgba(15,23,42,0.58);
-          stroke: 1 inside linear(90deg, rgba(56,189,248,0.55), rgba(168,85,247,0.40));
-          backdrop-blur: 14 saturate(1.3);
-          display: flex-row;
-          align: center;
-          gap: 9;
-
-          circle#live_dot {
-            w: 8; h: 8;
-            fill: #34D399;
-            shadow: 0 0 10 #34D399;
-          }
-
-          text#badge_txt "RELEASE v3.0  ·  PURE RUST  ·  SINGLE BINARY" {
-            font: "mono" 12.5 600;
-            tracking: 1.1;
-            fill: #E0F2FE;
-          }
-        }
-      }
-
-      // Center Headline Stack
-      frame#hero_copy {
-        display: flex-col;
-        gap: 16;
-        w: 616;
-
-        text#headline $title {
-          font: "display" 84 800;
-          tracking: -2.6;
-          leading: 1.02;
-          fill: linear(98deg, #FFFFFF 0%, #E0F2FE 52%, $cyan 100%);
-          text-shadow: 0 10 34 rgba(56,189,248,0.30);
-          role: "headline";
-        }
-
-        text#sub_zh $sub_zh {
-          font: "pingfang" 28 600;
-          tracking: 0.4;
-          leading: 1.32;
-          fill: #F1F5F9;
-        }
-
-        text#sub_en $sub_en {
-          w: 575;
-          rich: true;
-          font: "sans" 18.5 400;
-          leading: 1.48;
-          fill: #94A3B8;
+        text#win_title "vernis://color-grade-graph" {
+          font: "mono" 11.5 600;
+          fill: #E2E8F0;
         }
       }
 
-      // Bottom 3-metric KPI strip
-      frame#kpi_row {
-        display: flex-row;
-        gap: 14;
-        w: 600;
-
-        frame#kpi_1 use(kpi_chip) {
-          grow: 1;
-          text#k1_val "1.0 MB" {
-            font: "display" 25 800;
-            tracking: -0.6;
-            fill: linear(90deg, #FFFFFF, #7DD3FC);
-          }
-          text#k1_lbl "Lite Single Binary" {
-            font: "sans" 12.5 500;
-            fill: #94A3B8;
-          }
-        }
-
-        frame#kpi_2 use(kpi_chip) {
-          grow: 1;
-          text#k2_val "44 img/s" {
-            font: "display" 25 800;
-            tracking: -0.6;
-            fill: linear(90deg, #FFFFFF, #C4B5FD);
-          }
-          text#k2_lbl "10-Core NEON SIMD" {
-            font: "sans" 12.5 500;
-            fill: #94A3B8;
-          }
-        }
-
-        frame#kpi_3 use(kpi_chip) {
-          grow: 1;
-          text#k3_val "37.7 ms" {
-            font: "display" 25 800;
-            tracking: -0.6;
-            fill: linear(90deg, #FFFFFF, #6EE7B7);
-          }
-          text#k3_lbl "4K Metal wgpu GPU" {
-            font: "sans" 12.5 500;
-            fill: #94A3B8;
-          }
+      frame#audit_chip {
+        radius: 999; padding: 4 11;
+        fill: rgba(16,185,129,0.22);
+        stroke: 1 inside rgba(52,211,153,0.58);
+        text#audit_txt "100/100 PASS" {
+          font: "mono" 10.5 700; tracking: 0.8; fill: #A7F3D0;
         }
       }
     }
 
-    // RIGHT COLUMN: 3D Perspective Layered Frosted Glass Inspector Stack
-    frame#right_stage {
-      w: 420;
-      h: 518;
-      position: relative;
+    // REAL LIVE VECTOR RGB TONE-CURVE & BEZIER SPLINE PREVIEW PANEL!
+    frame#curve_viewport {
+      w: 412; h: 122;
+      radius: 14; smooth: 0.6;
+      fill: rgba(5,8,18,0.68);
+      stroke: 1 inside rgba(255,255,255,0.16);
+      clip: true;
 
-      // Secondary 3D-tilted back card (Color Grading & LUT card)
-      frame#back_card {
-        position: absolute;
-        x: 34; y: 10; w: 368; h: 170;
-        rotate: 4.5;
-        rotate-x: 7;
-        rotate-y: -12;
-        perspective: 1150;
-        sheen: 0.34;
-        radius: 22;
-        smooth: 0.6;
-        fill: linear(140deg, rgba(139,92,246,0.24), rgba(15,23,42,0.58));
-        stroke: 1 inside rgba(255,255,255,0.30);
-        backdrop-blur: 24 saturate(1.4);
-        shadow: 0 24 54 rgba(0,0,0,0.48);
-        padding: 20 22;
-        display: flex-col;
-        gap: 10;
+      frame#cv_grid {
+        position: absolute; x: 0; y: 0; w: 412; h: 122;
+        fill: line-grid(rgba(255,255,255,0.07) 41 1.0);
+      }
 
-        text#bc_hdr "COLOR PIPELINE · 3D LUT" {
-          font: "mono" 11 600;
-          tracking: 1.4;
-          fill: #DDD6FE;
-        }
+      // Diagonal linear reference line
+      path#cv_ref {
+        position: absolute; x: 16; y: 12; w: 380; h: 98;
+        viewbox: 0 0 380 98;
+        d: "M 0 94 L 380 4";
+        stroke: 1 center rgba(255,255,255,0.18) dash(4,4);
+      }
 
-        frame#lut_bar {
-          w: 320; h: 12;
-          radius: 6;
-          fill: linear(90deg, #38BDF8 0%, #818CF8 35%, #EC4899 70%, #F59E0B 100%);
-        }
+      // Rose highlights curve
+      path#cv_rose {
+        position: absolute; x: 16; y: 12; w: 380; h: 98;
+        viewbox: 0 0 380 98;
+        d: "M 0 92 C 95 88 155 44 235 28 C 295 16 340 12 380 6";
+        stroke: 2.2 center rgba(244,114,182,0.82) cap(round);
+      }
 
-        text#bc_sub "Kodak Portra · Tetrahedral 17³ · Optical Bloom" {
-          font: "sans" 12.5 500;
-          fill: rgba(226,232,240,0.82);
+      // Cyan midtones curve
+      path#cv_cyan {
+        position: absolute; x: 16; y: 12; w: 380; h: 98;
+        viewbox: 0 0 380 98;
+        d: "M 0 95 C 110 78 165 66 250 38 C 315 16 350 8 380 4";
+        stroke: 2.2 center rgba(56,189,248,0.88) cap(round);
+      }
+
+      // Master ACES filmic white S-curve
+      path#cv_master {
+        position: absolute; x: 16; y: 12; w: 380; h: 98;
+        viewbox: 0 0 380 98;
+        d: "M 0 96 C 102 92 150 56 218 36 C 282 18 332 6 380 3";
+        stroke: 2.8 center linear(90deg, #38BDF8, #FFFFFF 55%, #F472B6) cap(round);
+        shadow: 0 0 12 rgba(56,189,248,0.65);
+      }
+
+      // Bezier control handle nodes
+      circle#pt1 { position: absolute; x: 122; y: 74; w: 9; h: 9; fill: #38BDF8; stroke: 2 outside #FFFFFF; }
+      circle#pt2 { position: absolute; x: 230; y: 44; w: 10; h: 10; fill: #FFFFFF; stroke: 2 outside #38BDF8; }
+      circle#pt3 { position: absolute; x: 318; y: 20; w: 9; h: 9; fill: #F472B6; stroke: 2 outside #FFFFFF; }
+
+      text#cv_lbl_l "ACES FILMIC · 17³ LUT" {
+        position: absolute; x: 12; y: 10; w: 200;
+        font: "mono" 10 700; tracking: 1.0; fill: #BAE6FD;
+      }
+      text#cv_lbl_r "REFRACT 14px" {
+        position: absolute; x: 292; y: 98; w: 110;
+        font: "mono" 10 600; tracking: 0.8; text-align: right; fill: #F8FAFC;
+      }
+    }
+
+    // 3 Pipeline capability tags with crisp SVG icons
+    frame#cap_row {
+      display: flex-row; gap: 8; w: 412;
+
+      frame#c1 {
+        grow: 1; radius: 10; padding: 7 10;
+        fill: rgba(56,189,248,0.16); stroke: 1 inside rgba(56,189,248,0.42);
+        display: flex-row; align: center; justify: center; gap: 6;
+        svg#ic_c1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/></svg>" { size: 13 13; fill: #7DD3FC; }
+        text#t_c1 "3D PBR" { font: "mono" 10.5 700; fill: #F0F9FF; }
+      }
+      frame#c2 {
+        grow: 1; radius: 10; padding: 7 10;
+        fill: rgba(168,85,247,0.18); stroke: 1 inside rgba(168,85,247,0.44);
+        display: flex-row; align: center; justify: center; gap: 6;
+        svg#ic_c2 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2'><circle cx='12' cy='12' r='9'/><path d='M12 3v18M3 12h18'/></svg>" { size: 13 13; fill: #DDD6FE; }
+        text#t_c2 "SILK · SDF" { font: "mono" 10.5 700; fill: #F5F3FF; }
+      }
+      frame#c3 {
+        grow: 1; radius: 10; padding: 7 10;
+        fill: rgba(244,114,182,0.16); stroke: 1 inside rgba(244,114,182,0.42);
+        display: flex-row; align: center; justify: center; gap: 6;
+        svg#ic_c3 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2'><polyline points='20 6 9 17 4 12'/></svg>" { size: 13 13; fill: #FBCFE8; }
+        text#t_c3 "MCP · AUTOFIX" { font: "mono" 10.5 700; fill: #FDF2F8; }
+      }
+    }
+
+    // Bottom engine build barcode strip
+    frame#bc_footer {
+      w: 412; display: flex-row; justify: space-between; align: center;
+      barcode#eng_bc "VRN-3.9-PURE-RUST" {
+        w: 224; h: 28; color: rgba(241,245,249,0.88);
+      }
+      text#eng_sn "BUILD 3.9.0 · ZERO DEPS" {
+        font: "mono" 10.5 600; tracking: 1.0; fill: #CBD5E1;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 12. LEFT EDITORIAL HERO COLUMN: Brand, Headline, Copy & Refractive KPI Strip
+  // =========================================================================
+  frame#left_col {
+    position: absolute;
+    x: 62; y: 54; w: 590; h: 522;
+    display: flex-col;
+    justify: space-between;
+    align: start;
+
+    // Top release badge pill
+    frame#top_bar {
+      display: flex-row; align: center; gap: 14;
+
+      frame#logo_mark {
+        w: 42; h: 42; radius: 13; smooth: 0.62;
+        fill: linear(135deg, #38BDF8 0%, #6366F1 55%, #EC4899 100%);
+        stroke: 1.2 inside rgba(255,255,255,0.62);
+        shadow: 0 8 24 rgba(56,189,248,0.48);
+        display: flex-row; justify: center; align: center;
+
+        path#v_glyph {
+          w: 22; h: 22; viewbox: 0 0 24 24;
+          d: "M 4 5 L 10.5 19 L 13.5 19 L 20 5 L 16.5 5 L 12 15.2 L 7.5 5 Z";
+          fill: #FFFFFF;
         }
       }
 
-      // Front Hero 3D Frosted-Glass Layer Inspector Panel
-      frame#inspector_card use(glass_panel) {
-        position: absolute;
-        x: 2; y: 112; w: 408; h: 396;
-        rotate-x: 2.5;
-        rotate-y: -6.0;
-        perspective: 1350;
-        sheen: 0.28;
-        padding: 24 24;
-        display: flex-col;
-        gap: 16;
+      frame#pill_badge {
+        radius: 999; padding: 8 18;
+        fill: rgba(10,14,28,0.68);
+        stroke: 1.1 inside linear(90deg, rgba(56,189,248,0.68), rgba(244,114,182,0.52));
+        backdrop-blur: 16 saturate(1.4) refract(6);
+        display: flex-row; align: center; gap: 9;
 
-        // Window chrome header
-        frame#win_hdr {
-          display: flex-row;
-          justify: space-between;
-          align: center;
-          w: 360;
-
-          frame#dots {
-            display: flex-row;
-            gap: 8;
-            circle#d1 { w: 10; h: 10; fill: #FB7185; }
-            circle#d2 { w: 10; h: 10; fill: #FBBF24; }
-            circle#d3 { w: 10; h: 10; fill: #34D399; }
-          }
-
-          text#win_title "vernis://layer-tree" {
-            font: "mono" 12 500;
-            fill: rgba(226,232,240,0.75);
-          }
+        circle#live_dot { w: 8; h: 8; fill: #34D399; shadow: 0 0 10 #34D399; }
+        text#badge_txt "RELEASE v3.9  ·  3D PBR + LIQUID GLASS" {
+          font: "mono" 12.5 700; tracking: 1.1; fill: #F0F9FF;
         }
+      }
+    }
 
-        // Hairline divider
-        frame#div1 {
-          w: 360; h: 1;
-          fill: linear(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.22), rgba(255,255,255,0.04));
+    // Center Monumental Headline Stack
+    frame#hero_copy {
+      display: flex-col; gap: 16; w: 590;
+
+      text#headline $title {
+        font: "display" 88 800;
+        tracking: -3.0;
+        leading: 1.00;
+        fill: linear(96deg, #FFFFFF 0%, #E0F2FE 54%, #7DD3FC 100%);
+        text-shadow: 0 12 36 rgba(56,189,248,0.34);
+        role: "headline";
+      }
+
+      text#sub_zh $sub_zh {
+        font: "pingfang" 29 600;
+        tracking: 0.6;
+        leading: 1.30;
+        fill: #F8FAFC;
+      }
+
+      text#sub_en $sub_en {
+        w: 564;
+        rich: true;
+        font: "sans" 18.5 400;
+        leading: 1.50;
+        fill: #CBD5E1;
+      }
+    }
+
+    // Bottom 3-metric refractive Liquid Glass KPI strip
+    frame#kpi_row {
+      display: flex-row; gap: 14; w: 584;
+
+      frame#kpi_1 use(kpi_chip) {
+        grow: 1;
+        text#k1_val "1.1 MB" {
+          font: "display" 26 800; tracking: -0.6;
+          fill: linear(90deg, #FFFFFF, #7DD3FC);
         }
-
-        // Layer stack items with inline SVG vector icons
-        frame#layers_list {
-          display: flex-col;
-          gap: 10;
-          w: 360;
-
-          frame#l1 {
-            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
-            fill: rgba(56,189,248,0.16);
-            stroke: 1 inside rgba(56,189,248,0.48);
-            display: flex-row; justify: space-between; align: center;
-
-            frame#l1_left {
-              display: flex-row; align: center; gap: 10;
-              svg#ic1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>" {
-                size: 16 16; fill: #38BDF8;
-              }
-              text#l1_n "3D Glass · Backdrop Blur" { font: "sans" 14.5 600; fill: #FFFFFF; }
-            }
-            text#l1_m "r=32px" { font: "mono" 12 600; fill: #7DD3FC; }
-          }
-
-          frame#l2 {
-            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
-            fill: rgba(255,255,255,0.06);
-            stroke: 1 inside rgba(255,255,255,0.12);
-            display: flex-row; justify: space-between; align: center;
-
-            frame#l2_left {
-              display: flex-row; align: center; gap: 10;
-              svg#ic2 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='5'/><line x1='12' y1='1' x2='12' y2='3'/><line x1='12' y1='21' x2='12' y2='23'/><line x1='4.22' y1='4.22' x2='5.64' y2='5.64'/><line x1='18.36' y1='18.36' x2='19.78' y2='19.78'/><line x1='1' y1='12' x2='3' y2='12'/><line x1='21' y1='12' x2='23' y2='12'/></svg>" {
-                size: 16 16; fill: #C4B5FD;
-              }
-              text#l2_n "Aurora Orbs · Screen" { font: "sans" 14.5 500; fill: #E2E8F0; }
-            }
-            text#l2_m "100%" { font: "mono" 12 500; fill: #C4B5FD; }
-          }
-
-          frame#l3 {
-            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
-            fill: rgba(255,255,255,0.06);
-            stroke: 1 inside rgba(255,255,255,0.12);
-            display: flex-row; justify: space-between; align: center;
-
-            frame#l3_left {
-              display: flex-row; align: center; gap: 10;
-              svg#ic3 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='4 7 4 4 20 4 20 7'/><line x1='9' y1='20' x2='15' y2='20'/><line x1='12' y1='4' x2='12' y2='20'/></svg>" {
-                size: 16 16; fill: #FDA4AF;
-              }
-              text#l3_n "CJK + Variable Display" { font: "sans" 14.5 500; fill: #E2E8F0; }
-            }
-            text#l3_m "wght 800" { font: "mono" 12 500; fill: #FDA4AF; }
-          }
-
-          frame#l4 {
-            w: 360; padding: 11 14; radius: 13; smooth: 0.6;
-            fill: rgba(16,185,129,0.14);
-            stroke: 1 inside rgba(52,211,153,0.42);
-            display: flex-row; justify: space-between; align: center;
-
-            frame#l4_left {
-              display: flex-row; align: center; gap: 10;
-              svg#ic4 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/><polyline points='9 12 11 14 15 10'/></svg>" {
-                size: 16 16; fill: #34D399;
-              }
-              text#l4_n "Visual Audit · WCAG AA+" { font: "sans" 14.5 600; fill: #ECFDF5; }
-            }
-            text#l4_m "100 / 100" { font: "mono" 12 700; fill: #34D399; }
-          }
+        text#k1_lbl "Lite Single Binary" {
+          font: "sans" 12.5 500; fill: #CBD5E1;
         }
+      }
 
-        // Bottom live performance sparkline widget
-        frame#perf_box {
-          w: 360; h: 88;
-          radius: 14; smooth: 0.6;
-          fill: rgba(4,7,15,0.58);
-          stroke: 1 inside rgba(255,255,255,0.12);
-          padding: 12 16;
-          display: flex-col;
-          justify: space-between;
+      frame#kpi_2 use(kpi_chip) {
+        grow: 1;
+        text#k2_val "52 img/s" {
+          font: "display" 26 800; tracking: -0.6;
+          fill: linear(90deg, #FFFFFF, #D8B4FE);
+        }
+        text#k2_lbl "10-Core NEON SIMD" {
+          font: "sans" 12.5 500; fill: #CBD5E1;
+        }
+      }
 
-          frame#perf_hdr {
-            display: flex-row; justify: space-between; align: center; w: 328;
-            text#ph1 "10-CORE NEON SIMD" { font: "mono" 10.5 600; tracking: 0.6; fill: #94A3B8; }
-            text#ph2 "PNG · JPG · WebP · SVG" { font: "mono" 10.5 600; fill: #38BDF8; }
-          }
-
-          frame#spark_stage {
-            w: 328; h: 38;
-            position: relative;
-
-            path#spark_area {
-              position: absolute; x: 0; y: 0; w: 328; h: 38;
-              viewbox: 0 0 328 38;
-              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 328 5 L 328 38 L 0 38 Z";
-              fill: linear(180deg, rgba(56,189,248,0.28) 0%, rgba(139,92,246,0.10) 60%, rgba(56,189,248,0.0) 100%);
-            }
-
-            path#spark {
-              position: absolute; x: 0; y: 0; w: 328; h: 38;
-              viewbox: 0 0 328 38;
-              d: "M 0 30 C 38 28 54 14 96 18 C 138 22 166 6 212 10 C 258 14 282 3 328 5";
-              stroke: 3.0 center linear(90deg, #38BDF8, #A855F7, #34D399) cap(round) join(round);
-              shadow: 0 4 12 rgba(56,189,248,0.55);
-            }
-          }
+      frame#kpi_3 use(kpi_chip) {
+        grow: 1;
+        text#k3_val "38.0 ms" {
+          font: "display" 26 800; tracking: -0.6;
+          fill: linear(90deg, #FFFFFF, #6EE7B7);
+        }
+        text#k3_lbl "4K Metal wgpu GPU" {
+          font: "sans" 12.5 500; fill: #CBD5E1;
         }
       }
     }
