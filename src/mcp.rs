@@ -486,13 +486,13 @@ canvas 1080x1440 {
   qr#ticket "https://vernis.dev/exhibition" { size: 92 92; fill: #111318; bg: #FFFFFF; padding: 8; radius: 12; dot-radius: 0.3; }
 }"##
         .to_string(),
-        _ => "Vernis .vrn Pipeline DSL Summary (v3 Studio):\n\
+        _ => "Vernis .vrn Pipeline DSL Summary (v3.9 Studio):\n\
 - Variables: $name = value; | Templates: {{param | default}} | Color helpers: alpha(c, a), lighten(c, f), darken(c, f)\n\
 - Reusable styles: @style name { ... } -> frame#id use(name) { ... }\n\
-- Nodes: canvas WxH, frame, rect, circle, ellipse, star, path, text, image, qr (ISO QR vector), svg (file or inline <svg>)\n\
+- Nodes: canvas WxH, frame, rect, circle, ellipse, star, path, text, image, qr (ISO QR vector), barcode (ISO Code-128B vector), svg (file or inline <svg>), sculpture (3D PBR raymarched: torus-knot|headphones|chrome-orb|prism-arch|crystal-rings|liquid-ribbon with material: glass|titanium|chrome|obsidian-gold|ceramic, primary/secondary/accent, yaw, pitch, zoom, roughness)\n\
 - Layout: display (flex-row|flex-col|grid|block), position (relative|absolute), anchor (9-point), w/h (px|%|auto), gap, padding, margin, justify, align, grow, cols (fr/px/%/repeat)\n\
-- 3D & 2D Transforms: rotate, rotate-x, rotate-y, perspective (default 1200), sheen (optical glass specular), scale, skew, translate, pivot\n\
-- Visuals: fill (solid, linear, radial, conic, mesh, dot-grid, line-grid, brushed-metal, halftone, paper-grain, scanlines), stroke (width inside|center|outside paint dash(...) cap(...) join(...)), radius, smooth (0.6 = squircle), backdrop-blur (R saturate(1.4) brightness(1.04) noise(0.02)), blur, shadow, clip: true, mask: true|luminance|invert\n\
+- 3D & 2D Transforms: rotate, rotate-x, rotate-y, perspective (default 1200), sheen (optical glass specular), scale (supports 1 -1 glossy mirror flips on sculptures!), skew, translate, pivot\n\
+- Visuals: fill (solid, linear, radial, conic, mesh, dot-grid, line-grid, brushed-metal, halftone, paper-grain, scanlines, silk-waves, topography, caustics, ray-burst, bokeh), stroke (width inside|center|outside paint dash(...) cap(...) join(...)), radius, smooth (0.6 = squircle), backdrop-blur (R saturate(1.5) brightness(1.05) refract(14) noise(0.02)), blur, shadow, clip: true, mask: true|luminance|invert\n\
 - 24 Blend modes: normal, multiply, screen, overlay, darken, lighten, color-dodge, color-burn, hard-light, soft-light, difference, exclusion, add, hue, saturation, color, luminosity, source-in/out/atop, destination-over/in/out, xor\n\
 - Pipeline grading & Optical FX: |> grade { exposure, contrast, levels, saturation, vibrance, temperature, shadows, highlights, duotone, lut: \"kodak-portra\" 0.5, bloom: 0.72 22 0.35 #FFF, chromatic: 1.5, sharpen: 0.25 1.2, vignette, grain }\n\
 - LUT Presets: kodak-portra, cinestill-800t, teal-orange, fuji-velvia, editorial-matte, noir-silver (or any .cube path)\n\

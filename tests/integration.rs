@@ -134,6 +134,7 @@ fn integration_all_four_hero_posters_score_100() {
         "examples/posters/02_ecommerce_product.vrn",
         "examples/posters/03_podcast_album_cover.vrn",
         "examples/posters/04_appstore_mockup.vrn",
+        "examples/posters/05_batch_marketing_template.vrn",
         "examples/posters/08_swiss_exhibition_3d.vrn",
     ];
     for p in posters {
@@ -246,4 +247,42 @@ fn integration_v3_studio_features_and_qr_autofix() {
         "Autofix should heal tiny low-contrast QR to 100/100, got issues: {:?}",
         res.after.issues
     );
+}
+
+#[test]
+fn integration_v39_sculptures_generative_shaders_liquid_glass_and_barcode() {
+    let fonts = FontRegistry::new_system();
+    let dsl = r##"
+    canvas 640x400 {
+      bg: silk-waves(#060812, #1D1542, #38BDF8, #F472B6, 1.2, 24deg);
+      frame#c { position: absolute; x: 0; y: 0; w: 640; h: 400; fill: caustics(rgba(0,0,0,0), rgba(125,211,252,0.3), 1.5, 0.8); blend: screen; }
+      frame#t { position: absolute; x: 0; y: 0; w: 640; h: 400; fill: topography(rgba(0,0,0,0), rgba(255,255,255,0.12), 1.3, 14, 1.0); }
+      frame#r { position: absolute; x: 0; y: 0; w: 640; h: 400; fill: ray-burst(0.7, 0.2, rgba(250,232,196,0.35), 12, 0.1, 0.6); blend: screen; }
+      frame#b { position: absolute; x: 0; y: 0; w: 640; h: 400; fill: bokeh(#38BDF8, #F472B6, 14, 10, 32, 7); blend: screen; }
+      sculpture#s "headphones" {
+        position: absolute; x: 350; y: 40; w: 240; h: 240;
+        material: "titanium"; primary: #E5C48F; secondary: #7A5C3E; accent: #FFF2DC;
+        yaw: 24; pitch: 8; zoom: 1.05;
+      }
+      sculpture#s_refl "headphones" {
+        position: absolute; x: 350; y: 260; w: 240; h: 240; scale: 1 -1; opacity: 0.45;
+        material: "titanium"; primary: #E5C48F; secondary: #7A5C3E; accent: #FFF2DC;
+      }
+      frame#lg {
+        position: absolute; x: 28; y: 44; w: 300; h: 300;
+        radius: 26; smooth: 0.65; padding: 24; display: flex-col; justify: space-between;
+        fill: rgba(10,14,28,0.62);
+        stroke: 1.5 inside rgba(255,255,255,0.55);
+        backdrop-blur: 20 saturate(1.5) refract(14);
+        text#h "Liquid Glass v3.9" { font: "display" 26 800; fill: #FFFFFF; }
+        barcode#bc "VRN-3.9-STUDIO" { w: 210; h: 46; color: #FFFFFF; }
+      }
+    }
+    "##;
+    let scene = parse_scene(dsl, &HashMap::new(), Path::new(".")).unwrap();
+    let (rep, out) = evaluate_scene(&scene, &fonts).unwrap();
+    assert_eq!(rep.score, 100, "v3.9 studio showcase should score 100/100: {:?}", rep.issues);
+    assert_eq!(out.canvas.width, 640);
+    let svg = export_svg(&scene, &fonts);
+    assert!(svg.contains("<path d=\"M") && svg.contains("Liquid Glass v3.9"));
 }
