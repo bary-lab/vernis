@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: macos-arm64
+            os: macos-latest
+            ext: ""
+            archive: tar.gz
+          - target: linux-x86_64
+            os: ubuntu-latest
+            ext: ""
+            archive: tar.gz
+          - target: windows-x86_64
+            os: windows-latest
+            ext: ".exe"
+            archive: zip
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Vulkan build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libvulkan-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build vernis-lite (release-lite, CPU-only)
+        run: cargo build --profile release-lite --no-default-features
+
+      - name: Build vernis (release-full, GPU wgpu)
+        run: cargo build --profile release-full --features gpu
+
+      - name: Package Unix archives (.tar.gz)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TARGET="${{ matrix.target }}"
+          mkdir -p dist
+
+          mkdir -p "stage/vernis-lite-${TAG}-${TARGET}"
+          cp target/release-lite/vernis "stage/vernis-lite-${TAG}-${TARGET}/vernis-lite"
+          cp LICENSE README.md "stage/vernis-lite-${TAG}-${TARGET}/"
+          chmod +x "stage/vernis-lite-${TAG}-${TARGET}/vernis-lite"
+          tar -C stage -czf "dist/vernis-lite-${TAG}-${TARGET}.tar.gz" "vernis-lite-${TAG}-${TARGET}"
+
+          mkdir -p "stage/vernis-${TAG}-${TARGET}"
+          cp target/release-full/vernis "stage/vernis-${TAG}-${TARGET}/vernis"
+          cp LICENSE README.md "stage/vernis-${TAG}-${TARGET}/"
+          chmod +x "stage/vernis-${TAG}-${TARGET}/vernis"
+          tar -C stage -czf "dist/vernis-${TAG}-${TARGET}.tar.gz" "vernis-${TAG}-${TARGET}"
+
+          ls -lh dist/
+
+      - name: Package Windows archives (.zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Tag = $env:GITHUB_REF_NAME
+          $Target = "${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          $LiteDir = "stage/vernis-lite-$Tag-$Target"
+          New-Item -ItemType Directory -Force -Path $LiteDir | Out-Null
+          Copy-Item target/release-lite/vernis.exe "$LiteDir/vernis-lite.exe"
+          Copy-Item LICENSE, README.md $LiteDir/
+          Compress-Archive -Path $LiteDir -DestinationPath "dist/vernis-lite-$Tag-$Target.zip" -Force
+
+          $FullDir = "stage/vernis-$Tag-$Target"
+          New-Item -ItemType Directory -Force -Path $FullDir | Out-Null
+          Copy-Item target/release-full/vernis.exe "$FullDir/vernis.exe"
+          Copy-Item LICENSE, README.md $FullDir/
+          Compress-Archive -Path $FullDir -DestinationPath "dist/vernis-$Tag-$Target.zip" -Force
+
+          Get-ChildItem dist/
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum vernis-*.tar.gz vernis-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/vernis-*.tar.gz
+            release-assets/vernis-*.zip
+            release-assets/SHA256SUMS.txt

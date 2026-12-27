@@ -1474,8 +1474,15 @@ impl<'a> SvgPathLexer<'a> {
         }
         let s = std::str::from_utf8(&self.bytes[start..self.pos])
             .map_err(|_| VernisError::Parse("Invalid UTF-8 in SVG path".into()))?;
-        s.parse::<f32>()
-            .map_err(|_| VernisError::Parse(format!("Invalid SVG number '{s}'")))
+        let v = s
+            .parse::<f32>()
+            .map_err(|_| VernisError::Parse(format!("Invalid SVG number '{s}'")))?;
+        if !v.is_finite() {
+            return Err(VernisError::Parse(format!(
+                "Non-finite SVG number '{s}'"
+            )));
+        }
+        Ok(v)
     }
 }
 

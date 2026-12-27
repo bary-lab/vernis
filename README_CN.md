@@ -1,4 +1,8 @@
-# Vernis 3.9
+# Vernis 4.0
+
+[![CI](https://github.com/bary-lab/vernis/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/vernis/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bary-lab/vernis)](https://github.com/bary-lab/vernis/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **纯 Rust 打造的 AI 原生无头图层、3D PBR 与商业海报设计合成引擎**
 
@@ -6,9 +10,9 @@
 
 ---
 
-**Vernis** 用一个仅 **1.08 MB** 的零系统依赖纯 Rust 单二进制（或含 `wgpu` Metal/Vulkan/DX12 GPU 加速的 **2.04 MB** 正式版），同时取代「笨重弱排版的 ImageMagick」与「400 MB–1.5 GB 的 Headless Chromium 截图做海报工作流」。
+**Vernis** 用一个仅 **1.08 MiB** 的零系统依赖纯 Rust 单二进制（或含 `wgpu` Metal/Vulkan/DX12 GPU 加速的 **2.04 MiB** 正式版），同时取代「笨重弱排版的 ImageMagick」与「400 MB–1.5 GB 的 Headless Chromium 截图做海报工作流」，并提供 **macOS arm64 / Linux x86_64 / Windows x86_64** 三平台预编译二进制与全自动 CI 门禁。
 
-专为 **AI 设计智能体与商业级视觉出图管线**打造，Vernis 3.9 原生融合 Flexbox/Grid 自动布局、**纯 Rust 多核 3D PBR 光线步进雕塑渲染器**（支持无损镜面地板倒影）、**5 大生成式程序化着色器**（`silk-waves` 域扭曲丝绸流光、`topography` 等高线、`caustics` 液态焦散、`ray-burst` 体积丁达尔光束、`bokeh` 光学大光圈散景）、**Apple 液态玻璃边缘光学折射（`refract` + 棱镜色散 + Fresnel 高光）**、3D 透视投影、中英混排 OpenType 可变字体（**环形弯曲排字** + **富文本行内样式**）、24 种混合模式、电影级调色与 `.cube` 3D LUT、**ISO 二维码 & Code-128B 矢量条形码**、**精简 5 工具 MCP 服务**，以及像素级视觉审计自愈引擎 **`eval --autofix`**。
+专为 **AI 设计智能体与商业级视觉出图管线**打造，Vernis 4.0 原生融合 Flexbox/Grid 自动布局、**纯 Rust 多核 3D PBR 光线步进雕塑渲染器**（支持无损镜面地板倒影）、**5 大生成式程序化着色器**（`silk-waves` 域扭曲丝绸流光、`topography` 等高线、`caustics` 液态焦散、`ray-burst` 体积丁达尔光束、`bokeh` 光学大光圈散景）、**Apple 液态玻璃边缘光学折射（`refract` + 棱镜色散 + Fresnel 高光）**、3D 透视投影、跨平台智能字体回退与中英混排 OpenType 可变字体（**环形弯曲排字** + **富文本行内样式**）、24 种混合模式、电影级调色与 `.cube` 3D LUT、**ISO 二维码 & Code-128B 矢量条形码**、**精简 5 工具 MCP 服务**，以及像素级视觉审计自愈引擎 **`eval --autofix`**。
 
 ---
 
@@ -90,13 +94,34 @@
 
 ---
 
-## 构建与快速上手
+## 快速安装（预编译二进制）
+
+直接从 [GitHub Releases](https://github.com/bary-lab/vernis/releases) 下载零依赖预编译二进制（`vernis-lite` 纯 CPU 版或 `vernis` `wgpu` GPU 加速版），均附带 `SHA256SUMS.txt` 校验：
 
 ```bash
-# 构建 Lite 档纯 CPU 单二进制（1.08 MB）
-cargo build --profile release-lite
+# macOS (Apple Silicon arm64) — Lite 纯 CPU 版 (~1.08 MiB) 或 GPU 版 (~2.04 MiB)
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-macos-arm64.tar.gz | tar -xz
+./vernis-lite-v4.0.0-macos-arm64/vernis-lite --version
 
-# 构建正式 GPU 加速档单二进制（2.04 MB，含 wgpu）
+# Linux (x86_64) — Lite 纯 CPU 版或 Vulkan GPU 版
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-linux-x86_64.tar.gz | tar -xz
+./vernis-lite-v4.0.0-linux-x86_64/vernis-lite --version
+
+# Windows (x86_64 PowerShell)
+Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-windows-x86_64.zip -OutFile vernis-lite.zip
+Expand-Archive vernis-lite.zip -DestinationPath .
+.\vernis-lite-v4.0.0-windows-x86_64\vernis-lite.exe --version
+```
+
+> 将上述包名中的 `vernis-lite-v4.0.0-*` 替换为 `vernis-v4.0.0-*` 即可获取含 Metal / Vulkan / DX12 GPU 计算加速的正式版。
+
+## 从源码构建与快速上手
+
+```bash
+# 构建 Lite 档纯 CPU 单二进制（1.08 MiB）
+cargo build --profile release-lite --no-default-features
+
+# 构建正式 GPU 加速档单二进制（2.04 MiB，含 wgpu）
 cargo build --profile release-full --features gpu
 
 # 单张出图（支持 PNG / JPG / WebP / SVG）

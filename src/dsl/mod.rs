@@ -312,6 +312,7 @@ impl<'a> DslParser<'a> {
             .trim()
             .parse()
             .map_err(|_| VernisError::Parse(format!("Invalid canvas height '{hs}'")))?;
+        crate::scene::validate_canvas_dimensions(width, height)?;
 
         let mut scene = Scene::new(width, height);
         scene.base_dir = self.base_dir.clone();
@@ -1560,10 +1561,11 @@ pub fn parse_paint(val: &str, _base_dir: &Path) -> Result<Paint> {
         return Ok(Paint::Bokeh {
             c1: Color::parse(args[0])?,
             c2: Color::parse(args[1])?,
-            count: args.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(28.0) as usize,
+            count: (args.get(2).map(|v| parse_f32(v)).transpose()?.unwrap_or(28.0))
+                .clamp(0.0, 2000.0) as usize,
             min_r: args.get(3).map(|v| parse_f32(v)).transpose()?.unwrap_or(18.0),
             max_r: args.get(4).map(|v| parse_f32(v)).transpose()?.unwrap_or(72.0),
-            seed: args.get(5).map(|v| parse_f32(v)).transpose()?.unwrap_or(42.0) as u32,
+            seed: args.get(5).map(|v| parse_f32(v)).transpose()?.unwrap_or(42.0).max(0.0) as u32,
         });
     }
     Ok(Paint::Solid(Color::parse(s)?))
@@ -1764,6 +1766,11 @@ fn parse_tracks(val: &str) -> Result<Vec<TrackSize>> {
                     .trim()
                     .parse()
                     .map_err(|_| VernisError::Parse(format!("Invalid repeat count '{inner}'")))?;
+                if count == 0 || count > 256 {
+                    return Err(VernisError::Parse(format!(
+                        "Grid repeat count {count} out of supported range 1..=256"
+                    )));
+                }
                 let sub = parse_tracks(parts[1])?;
                 for _ in 0..count {
                     tracks.extend_from_slice(&sub);
@@ -1823,9 +1830,13 @@ fn parse_f32(s: &str) -> Result<f32> {
         .trim()
         .trim_end_matches("px")
         .trim_end_matches("deg");
-    cleaned
+    let v = cleaned
         .parse::<f32>()
-        .map_err(|_| VernisError::Parse(format!("Expected float, got '{s}'")))
+        .map_err(|_| VernisError::Parse(format!("Expected float, got '{s}'")))?;
+    if !v.is_finite() {
+        return Err(VernisError::Parse(format!("Non-finite float '{s}'")));
+    }
+    Ok(v)
 }
 
 fn parse_angle_opt(s: &str) -> Result<f32> {

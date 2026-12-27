@@ -1177,6 +1177,16 @@ mod tests {
         set_backend_mode(BackendMode::Cpu);
         apply_color_grade(&mut cpu, &grade);
 
+        if adapter_info().is_none() {
+            // Headless CI VMs (Linux/Windows/macOS virtualization) without a GPU adapter:
+            // verify clean, non-panicking fallback to CPU without crashing.
+            set_backend_mode(BackendMode::Gpu);
+            assert!(!try_color_grade(&mut gpu, &grade));
+            assert!(!try_gaussian_blur(&mut gpu, 24.0, EdgeMode::Clamp));
+            set_backend_mode(BackendMode::Auto);
+            return;
+        }
+
         set_backend_mode(BackendMode::Gpu);
         assert!(try_color_grade(&mut gpu, &grade));
         set_backend_mode(BackendMode::Auto);

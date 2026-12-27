@@ -204,6 +204,16 @@ impl Lut3D {
                 ));
             } else {
                 let rgb = parse_vec3(line)?;
+                if size > 0 && table.len() >= size * size * size {
+                    return Err(VernisError::Parse(format!(
+                        "Invalid .cube LUT: too many entries for size {size}"
+                    )));
+                }
+                if table.len() >= 129 * 129 * 129 {
+                    return Err(VernisError::Parse(
+                        "Invalid .cube LUT: exceeds maximum supported 129^3 entries".into(),
+                    ));
+                }
                 table.push(rgb);
             }
         }
@@ -745,8 +755,15 @@ fn parse_vec3(s: &str) -> Result<[f32; 3]> {
     let nums: Vec<f32> = s
         .split_whitespace()
         .map(|tok| {
-            tok.parse::<f32>()
-                .map_err(|_| VernisError::Parse(format!("Invalid LUT float '{tok}'")))
+            let v = tok
+                .parse::<f32>()
+                .map_err(|_| VernisError::Parse(format!("Invalid LUT float '{tok}'")))?;
+            if !v.is_finite() {
+                return Err(VernisError::Parse(format!(
+                    "Non-finite LUT float '{tok}'"
+                )));
+            }
+            Ok(v)
         })
         .collect::<Result<Vec<_>>>()?;
     if nums.len() != 3 {

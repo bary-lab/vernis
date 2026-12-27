@@ -18,10 +18,9 @@ pub fn composite_row_source_over(dst: &mut [u8], src: &[u8], opacity: u8) {
                 composite_row_source_over_neon_opacity(dst, src, opacity);
             }
         }
-        return;
     }
 
-    #[allow(unreachable_code)]
+    #[cfg(not(target_arch = "aarch64"))]
     composite_row_source_over_scalar(dst, src, opacity);
 }
 
@@ -33,14 +32,11 @@ pub fn composite_row_screen(dst: &mut [u8], src: &[u8], opacity: u8) {
     }
 
     #[cfg(target_arch = "aarch64")]
-    {
-        unsafe {
-            composite_row_screen_neon(dst, src, opacity);
-        }
-        return;
+    unsafe {
+        composite_row_screen_neon(dst, src, opacity);
     }
 
-    #[allow(unreachable_code)]
+    #[cfg(not(target_arch = "aarch64"))]
     composite_row_screen_scalar(dst, src, opacity);
 }
 
@@ -52,14 +48,11 @@ pub fn composite_row_plus_lighter(dst: &mut [u8], src: &[u8], opacity: u8) {
     }
 
     #[cfg(target_arch = "aarch64")]
-    {
-        unsafe {
-            composite_row_plus_lighter_neon(dst, src, opacity);
-        }
-        return;
+    unsafe {
+        composite_row_plus_lighter_neon(dst, src, opacity);
     }
 
-    #[allow(unreachable_code)]
+    #[cfg(not(target_arch = "aarch64"))]
     composite_row_plus_lighter_scalar(dst, src, opacity);
 }
 
@@ -73,14 +66,11 @@ pub fn fill_solid_masked_row(dst: &mut [u8], premul_col: [u8; 4], mask: &[u8]) {
     }
 
     #[cfg(target_arch = "aarch64")]
-    {
-        unsafe {
-            fill_solid_masked_row_neon(dst, premul_col, mask);
-        }
-        return;
+    unsafe {
+        fill_solid_masked_row_neon(dst, premul_col, mask);
     }
 
-    #[allow(unreachable_code)]
+    #[cfg(not(target_arch = "aarch64"))]
     fill_solid_masked_row_scalar(dst, premul_col, mask);
 }
 
@@ -92,14 +82,11 @@ pub fn lerp_masked_row(dst: &mut [u8], patch: &[u8], mask: &[u8]) {
     debug_assert_eq!(dst.len(), mask.len() * 4);
 
     #[cfg(target_arch = "aarch64")]
-    {
-        unsafe {
-            lerp_masked_row_neon(dst, patch, mask);
-        }
-        return;
+    unsafe {
+        lerp_masked_row_neon(dst, patch, mask);
     }
 
-    #[allow(unreachable_code)]
+    #[cfg(not(target_arch = "aarch64"))]
     lerp_masked_row_scalar(dst, patch, mask);
 }
 
@@ -108,14 +95,11 @@ pub fn apply_mask_row(row: &mut [u8], mask: &[u8]) {
     debug_assert_eq!(row.len(), mask.len() * 4);
 
     #[cfg(target_arch = "aarch64")]
-    {
-        unsafe {
-            apply_mask_row_neon(row, mask);
-        }
-        return;
+    unsafe {
+        apply_mask_row_neon(row, mask);
     }
 
-    #[allow(unreachable_code)]
+    #[cfg(not(target_arch = "aarch64"))]
     apply_mask_row_scalar(row, mask);
 }
 

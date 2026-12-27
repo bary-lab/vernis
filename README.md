@@ -1,4 +1,8 @@
-# Vernis 3.9
+# Vernis 4.0
+
+[![CI](https://github.com/bary-lab/vernis/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/vernis/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bary-lab/vernis)](https://github.com/bary-lab/vernis/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **World-Class AI-Native Headless Layer, 3D PBR & Poster Design Compositing Engine in Pure Rust**
 
@@ -6,9 +10,9 @@
 
 ---
 
-**Vernis** replaces both clunky, typography-weak **ImageMagick** pipelines and bloated **400 MB–1.5 GB Headless Chromium** screenshot stacks with a single **1.08 MB** zero-dependency Rust binary (or **2.04 MB** with optional `wgpu` Metal/Vulkan/DX12 GPU acceleration).
+**Vernis** replaces both clunky, typography-weak **ImageMagick** pipelines and bloated **400 MB–1.5 GB Headless Chromium** screenshot stacks with a single **1.08 MiB** zero-dependency Rust binary (or **2.04 MiB** with optional `wgpu` Metal/Vulkan/DX12 GPU acceleration) — shipping with prebuilt cross-platform binaries and 3-OS CI across **macOS arm64**, **Linux x86_64**, and **Windows x86_64**.
 
-Designed from the ground up for **AI design agents and high-throughput commercial studio pipelines**, Vernis 3.9 unifies Figma/CSS Flexbox & Grid layout, **multi-core 3D PBR raymarched studio sculptures** (with lossless floor mirror reflections), **5 generative procedural shaders** (`silk-waves`, `topography`, `caustics`, `ray-burst`, `bokeh`), **Apple Liquid Glass optical bevel refraction (`refract`)** with chromatic dispersion & Fresnel glints, **3D perspective projective transforms**, mixed CJK + Latin OpenType variable typography with **vector curved arc text** & **rich inline spans**, 24 Photoshop & Porter-Duff blend modes, cinema optical FX (**bloom/halation**, **chromatic aberration**, **3D `.cube` LUTs**), **ISO QR codes** & **Code-128B vector barcodes**, **multi-shape SVG import**, a **Slim 5-Tool MCP Server**, and an autonomous **`eval --autofix`** pixel visual auditor.
+Designed from the ground up for **AI design agents and high-throughput commercial studio pipelines**, Vernis 4.0 unifies Figma/CSS Flexbox & Grid layout, **multi-core 3D PBR raymarched studio sculptures** (with lossless floor mirror reflections), **5 generative procedural shaders** (`silk-waves`, `topography`, `caustics`, `ray-burst`, `bokeh`), **Apple Liquid Glass optical bevel refraction (`refract`)** with chromatic dispersion & Fresnel glints, **3D perspective projective transforms**, mixed CJK + Latin OpenType variable typography with **cross-platform font fallback**, **vector curved arc text** & **rich inline spans**, 24 Photoshop & Porter-Duff blend modes, cinema optical FX (**bloom/halation**, **chromatic aberration**, **3D `.cube` LUTs**), **ISO QR codes** & **Code-128B vector barcodes**, **multi-shape SVG import**, a **Slim 5-Tool MCP Server**, and an autonomous **`eval --autofix`** pixel visual auditor.
 
 ---
 
@@ -77,7 +81,7 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 
 ## Core Capabilities
 
-| Subsystem | What Vernis 3.9 Ships Out of the Box |
+| Subsystem | What Vernis 4.0 Ships Out of the Box |
 | :--- | :--- |
 | **3D PBR Raymarched Sculptures** | Pure-Rust multi-core SDF raymarcher (`sculpture`): 6 hero sculptures (`torus-knot`, `headphones`, `chrome-orb`, `prism-arch`, `crystal-rings`, `liquid-ribbon`), 5 linear-space PBR materials (`glass`, `titanium`, `chrome`, `obsidian-gold`, `ceramic`), GGX microfacet speculars, Schlick Fresnel iridescence, ACES filmic tone mapping, soft shadows, AO, 2×2 edge AA, and lossless `scale: 1 -1;` mirror floor reflections |
 | **Generative Studio Shaders** | **`silk-waves`** (2-level Inigo Quilez domain-warped fBm), **`topography`** (gradient-normalized AA contour isolines), **`caustics`** (Voronoi refracted light filaments), **`ray-burst`** (seamless C∞ volumetric god-rays with incandescent core), **`bokeh`** (f/1.4 optical Fresnel orbs), plus **`brushed-metal`**, **`halftone`**, **`paper-grain`**, and **`scanlines`** |
@@ -89,14 +93,35 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 
 ---
 
-## Building Both Tiers
+## Quick Install (Prebuilt Binaries)
+
+Download prebuilt zero-dependency binaries (`vernis-lite` CPU-only or `vernis` with `wgpu` Metal/Vulkan/DX12 GPU acceleration) from [GitHub Releases](https://github.com/bary-lab/vernis/releases) with verified `SHA256SUMS.txt`:
 
 ```bash
-# 1. Lite Tier (Pure CPU + Multi-Core NEON SIMD — 1.08 MB single binary)
-cargo build --profile release-lite
+# macOS (Apple Silicon arm64) — Lite CPU tier (~1.08 MiB) or Full GPU tier (~2.04 MiB)
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-macos-arm64.tar.gz | tar -xz
+./vernis-lite-v4.0.0-macos-arm64/vernis-lite --version
+
+# Linux (x86_64) — Lite CPU tier or Full Vulkan GPU tier
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-linux-x86_64.tar.gz | tar -xz
+./vernis-lite-v4.0.0-linux-x86_64/vernis-lite --version
+
+# Windows (x86_64 PowerShell)
+Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-windows-x86_64.zip -OutFile vernis-lite.zip
+Expand-Archive vernis-lite.zip -DestinationPath .
+.\vernis-lite-v4.0.0-windows-x86_64\vernis-lite.exe --version
+```
+
+> Replace `vernis-lite-v4.0.0-*` with `vernis-v4.0.0-*` to grab the `wgpu` Metal / Vulkan / DX12 GPU-accelerated build.
+
+## Building Both Tiers from Source
+
+```bash
+# 1. Lite Tier (Pure CPU + Multi-Core NEON SIMD — 1.08 MiB single binary)
+cargo build --profile release-lite --no-default-features
 ./target/release-lite/vernis --version
 
-# 2. Full GPU Tier (Adds wgpu Metal/Vulkan/DX12 pyramid compute shaders — 2.04 MB single binary)
+# 2. Full GPU Tier (Adds wgpu Metal/Vulkan/DX12 pyramid compute shaders — 2.04 MiB single binary)
 cargo build --profile release-full --features gpu
 ./target/release-full/vernis --version
 ```

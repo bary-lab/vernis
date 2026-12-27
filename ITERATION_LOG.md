@@ -228,3 +228,23 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
   - Zero-warning verification gate passed on BOTH CPU and Metal GPU tiers: `33/34` unit + `8` integration tests + `clippy --all-targets -- -D warnings` (CPU & `--features gpu`).
   - Final binary sizes (Fat LTO + strip): `release-lite` **1.08 MB** (`1,135,040 bytes`, -40% under `1.8 MB` budget); `release-full --features gpu` **2.04 MB** (`2,136,992 bytes`, -55% under `4.5 MB` budget).
   - Re-ran same-machine Apple M5 benchmarks (`benchmarks/run_benchmarks.py`): cold start **1.98 ms** (`305×` faster than Chrome), single 3D PBR + Silk + Liquid Glass OG **464.8–468.8 ms** at **23.7 MB RSS** (`8.8×` lower than Chrome, `1.5×` faster than Chrome's flat 2D HTML, `7.2×` faster than IM's flat 2D), 50-poster batch (with Liquid Glass + Barcode + QR) **1.64 s JPG (`30.4 img/s`) / 1.86 s PNG (`26.9 img/s`)** (`12–16×` faster than Chrome/IM), warm 4K GPU **44.1 ms** / 8K GPU **116.3 ms**. Re-rendered `examples/outputs/benchmark_comparison.png` (`100/100 PASS`).
+
+- **v4.0.0** — Cross-Platform Linux/Windows/macOS Hardening, Adversarial Chaos Suite & 3-OS CI/Release Pipelines:
+  - **Cross-Platform Audit & Fixes**:
+    - `src/font.rs`: Gated macOS-only `add_lazy_face` with `#[cfg(target_os = "macos")]` (eliminates `dead_code` error on Linux/Windows under `-D warnings`), scoped `mmap`/`Drop`/`Send`/`Sync` to 64-bit Unix, stopped pinning unused system font buffers in memory during Windows discovery (priority font scan first for fast cold starts), deduplicated Linux recursive font scanning, expanded cross-platform font fallback aliases (`PingFang SC`, `.SF NS`, `Avenir Next`, `Didot`, `Menlo` → `Liberation Sans`/`Segoe UI`/`Arial`/`DejaVu`/`Microsoft YaHei`/`Noto Sans CJK`), and made `test_system_font_discovery_and_cjk` gracefully handle Latin-only minimal Linux/Windows hosts.
+    - `src/text.rs`: Preserved full-em (`eff_fs`) advance fallback for missing CJK ideographs (`is_cjk_char`) so mixed CJK/Latin line wrapping & truncation stay consistent on headless Linux/Windows runners without CJK fonts.
+    - `src/simd.rs`: Replaced `#[allow(unreachable_code)]` with paired `#[cfg(target_arch = "aarch64")]` / `#[cfg(not(target_arch = "aarch64"))]` dispatch blocks for zero-warning `aarch64` NEON and `x86_64` scalar compilation.
+    - `src/gpu/mod.rs`: Made `test_gpu_vs_cpu_grade_and_blur_parity` verify clean CPU fallback on headless CI VMs lacking a GPU adapter while running full GPU-vs-CPU parity checks whenever an adapter is available.
+    - `tests/integration.rs`: Escaped Windows backslashes in JSON-RPC `render_path` test payloads (`integration_mcp_render_and_autofix_roundtrip`).
+  - **Adversarial Chaos Hardening & Test Suite**:
+    - Fixed an infinite loop in `src/svg_import.rs` (`parse_xml_attrs`) on malformed `/` attributes and rejected non-finite (`NaN`/`Inf`) floats across `src/svg_import.rs`, `src/vector.rs`, `src/grading.rs`, and `src/dsl/mod.rs`.
+    - Enforced safe canvas bounds (`1..=16384` per axis, `<= 64 MP`) in both `parse_scene` and `render_scene`, guarded 0-sized `Canvas::resize`, and capped grid `repeat()` counts (`1..=256`) and `bokeh` particle counts.
+    - Added 5 new adversarial chaos & cross-platform integration tests (`chaos_corrupt_svg_import_no_panic_no_hang`, `chaos_invalid_cube_lut_files_rejected_cleanly`, `chaos_zero_and_extreme_canvas_sizes`, `chaos_nested_flexbox_and_grid_resilience`, `cross_platform_macos_font_names_graceful_fallback` including Latin-only Arial/Georgia simulation of all 6 hero posters & autofix demo scoring `100/100`).
+  - **3-OS CI & Prebuilt Release Automation**:
+    - Added `.github/workflows/ci.yml` (`ubuntu-latest`, `macos-latest`, `windows-latest`: clippy + tests + `release-lite` & `release-full --features gpu` builds).
+    - Added `.github/workflows/release.yml` packaging BOTH `vernis-lite` (`release-lite --no-default-features`) and `vernis` (`release-full --features gpu`) across `macos-arm64`, `linux-x86_64`, and `windows-x86_64` (`.tar.gz` / `.zip`) with `SHA256SUMS.txt` via `softprops/action-gh-release@v2`.
+  - **Verified Binary Footprint & Quality Gates**:
+    - `release-lite` (`vernis-lite`): **1,135,056 bytes** (`1.08 MiB`, `vernis 4.0.0 (lite-cpu)`).
+    - `release-full --features gpu` (`vernis`): **2,137,008 bytes** (`2.04 MiB`, `vernis 4.0.0 (full-gpu)`).
+    - All 7 flagship showcase posters pass `vernis eval` at **100/100 PASS (0 issues)** and `06_autofix_demo.vrn` heals **20 → 100**.
+

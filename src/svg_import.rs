@@ -235,8 +235,11 @@ fn parse_xml_attrs(s: &str) -> Vec<(String, String)> {
     let bytes = s.as_bytes();
     let mut i = 0usize;
     while i < bytes.len() {
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+        while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
             i += 1;
+        }
+        if i >= bytes.len() {
+            break;
         }
         let k_start = i;
         while i < bytes.len()
@@ -250,7 +253,13 @@ fn parse_xml_attrs(s: &str) -> Vec<(String, String)> {
         while i < bytes.len() && bytes[i].is_ascii_whitespace() {
             i += 1;
         }
-        if i >= bytes.len() || bytes[i] != b'=' {
+        if i >= bytes.len() {
+            break;
+        }
+        if bytes[i] != b'=' {
+            if i == k_start {
+                i += 1;
+            }
             continue;
         }
         i += 1;
@@ -274,6 +283,15 @@ fn parse_xml_attrs(s: &str) -> Vec<(String, String)> {
             if !key.is_empty() {
                 out.push((key, val));
             }
+        } else {
+            let v_start = i;
+            while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'/' {
+                i += 1;
+            }
+            let val = s[v_start..i].to_string();
+            if !key.is_empty() && !val.is_empty() {
+                out.push((key, val));
+            }
         }
     }
     out
@@ -294,6 +312,7 @@ fn parse_svg_nums(s: &str) -> Vec<f32> {
     s.replace(',', " ")
         .split_whitespace()
         .filter_map(|tok| tok.trim_end_matches("px").parse::<f32>().ok())
+        .filter(|v| v.is_finite())
         .collect()
 }
 

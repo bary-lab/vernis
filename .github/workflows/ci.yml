@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-test-build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-latest
+            ext: ""
+          - name: macOS arm64
+            os: macos-latest
+            ext: ""
+          - name: Windows x86_64
+            os: windows-latest
+            ext: ".exe"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Vulkan & Font dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libvulkan-dev \
+            mesa-vulkan-drivers \
+            fonts-dejavu-core \
+            fonts-liberation
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (lite / default CPU tier)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Clippy (GPU tier)
+        run: cargo clippy --features gpu --all-targets -- -D warnings
+
+      - name: Test (lite / default CPU tier)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo test --no-default-features
+
+      - name: Test (GPU tier)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo test --features gpu
+
+      - name: Build release-lite binary
+        run: cargo build --profile release-lite --no-default-features
+
+      - name: Build release-full GPU binary
+        run: cargo build --profile release-full --features gpu
+
+      - name: Verify binaries & print sizes
+        shell: bash
+        run: |
+          LITE="target/release-lite/vernis${{ matrix.ext }}"
+          FULL="target/release-full/vernis${{ matrix.ext }}"
+          ls -lh "$LITE" "$FULL"
+          "$LITE" --version
+          "$FULL" --version

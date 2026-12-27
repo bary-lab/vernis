@@ -7,7 +7,7 @@ use crate::blend::{apply_alpha_mask, apply_canvas_mask, composite_canvas, BlendM
 use crate::canvas::{num_threads, Canvas};
 use crate::codec::load_image;
 use crate::color::Color;
-use crate::error::Result;
+use crate::error::{Result, VernisError};
 use crate::filter::{
     apply_backdrop_blur, gaussian_blur_canvas, render_drop_shadow, render_inner_shadow,
     BackdropBlurSpec, EdgeMode, ShadowSpec,
@@ -344,8 +344,35 @@ impl<'a> RenderContext<'a> {
     }
 }
 
+/// Maximum supported canvas dimension per axis (16K wide/tall).
+pub const MAX_CANVAS_DIM: u32 = 16_384;
+/// Maximum supported canvas area in pixels (64 MP; comfortably covers 8K UHD 33.2 MP).
+pub const MAX_CANVAS_PIXELS: u64 = 67_108_864;
+
+/// Validates canvas dimensions so zero-sized or OOM-inducing extreme sizes fail cleanly.
+pub fn validate_canvas_dimensions(width: u32, height: u32) -> Result<()> {
+    if width == 0 || height == 0 {
+        return Err(VernisError::Layout(format!(
+            "Canvas dimensions must be >= 1x1, got {width}x{height}"
+        )));
+    }
+    if width > MAX_CANVAS_DIM || height > MAX_CANVAS_DIM {
+        return Err(VernisError::Layout(format!(
+            "Canvas dimension {width}x{height} exceeds maximum supported {MAX_CANVAS_DIM}px per axis"
+        )));
+    }
+    let pixels = (width as u64).saturating_mul(height as u64);
+    if pixels > MAX_CANVAS_PIXELS {
+        return Err(VernisError::Layout(format!(
+            "Canvas area {width}x{height} ({pixels} px) exceeds maximum supported {MAX_CANVAS_PIXELS} px"
+        )));
+    }
+    Ok(())
+}
+
 /// Renders an entire `Scene` to a premultiplied RGBA8 `Canvas` plus full audit telemetry.
 pub fn render_scene(scene: &Scene, fonts: &FontRegistry) -> Result<RenderOutput> {
+    validate_canvas_dimensions(scene.width, scene.height)?;
     let ctx = RenderContext::new(fonts, &scene.base_dir);
     let mut canvas = Canvas::new(scene.width, scene.height);
 

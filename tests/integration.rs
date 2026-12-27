@@ -10,7 +10,8 @@ use vernis::eval::{autofix_scene, evaluate_scene};
 use vernis::font::FontRegistry;
 use vernis::grading::Lut3D;
 use vernis::mcp::handle_jsonrpc_message;
-use vernis::scene::render_scene;
+use vernis::scene::{render_scene, Scene};
+use vernis::svg_import::parse_svg;
 
 #[test]
 fn integration_external_cube_lut_and_all_output_formats() {
@@ -110,10 +111,11 @@ fn integration_mcp_render_and_autofix_roundtrip() {
     let _ = std::fs::create_dir_all(&tmp);
     let fonts = FontRegistry::new_system();
     let out_png = tmp.join("mcp_out.png");
+    let escaped_path = out_png.to_string_lossy().replace('\\', "\\\\");
 
     let req = format!(
         r#"{{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{{"name":"vernis_eval","arguments":{{"dsl":"canvas 500x300 {{ bg: #F0F0F0; text#t \"Low contrast headline\" {{ position: absolute; x: 24; y: 40; w: 452; font: \"sans\" 28 700; fill: #FFFFFF; }} }}","autofix":true,"render_path":"{}"}}}}}}"#,
-        out_png.display()
+        escaped_path
     );
     let resp = handle_jsonrpc_message(&req, &fonts).unwrap();
     let is_err = resp
@@ -285,4 +287,360 @@ fn integration_v39_sculptures_generative_shaders_liquid_glass_and_barcode() {
     assert_eq!(out.canvas.width, 640);
     let svg = export_svg(&scene, &fonts);
     assert!(svg.contains("<path d=\"M") && svg.contains("Liquid Glass v3.9"));
+}
+
+#[test]
+fn chaos_corrupt_svg_import_no_panic_no_hang() {
+    let corrupt_svgs = [
+        "",
+        "not xml at all",
+        "<svg>",
+        "<svg viewBox=\"0 0 NaN inf\"><circle cx=\"12\" cy=\"12\" r=\"NaN\"/></svg>",
+        "<svg =foo / bar=baz><path d=\"M 0 0 L 10 10\" / /></svg>",
+        "<svg><path d=\"M 1e999 0 L 10 10 Z\"/></svg>",
+        "<svg><path d=\"Q bad numbers !!!\"/></svg>",
+        "<svg><!-- unterminated comment",
+        "<svg><rect width=\"-50\" height=\"0\"/><circle r=\"-1\"/><polygon points=\"1\"/></svg>",
+        "<svg a=\"unterminated quote",
+    ];
+    for raw in corrupt_svgs {
+        // Must return Err or valid Ok quickly without panicking or looping forever
+        let _ = parse_svg(raw);
+    }
+    assert!(parse_svg("").is_err());
+    assert!(parse_svg("<svg><path d=\"M 1e999 0\"/></svg>").is_err());
+    assert!(parse_svg("<svg><circle cx=\"5\" cy=\"5\" r=\"NaN\"/></svg>").is_err());
+
+    // Rendering a scene containing corrupt inline SVG and nonexistent SVG file must succeed gracefully
+    let fonts = FontRegistry::new_system();
+    let dsl = r##"
+    canvas 320x200 {
+      bg: #0B1020;
+      svg#bad_inline "<svg =broken / ><path d='M 1e999 NaN Z'/></svg>" {
+        position: absolute; x: 20; y: 20; size: 64 64; fill: #38BDF8;
+      }
+      svg#missing_file "does_not_exist_12345.svg" {
+        position: absolute; x: 100; y: 20; size: 64 64; fill: #F472B6;
+      }
+      svg#valid_icon "<svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='8' fill='#38BDF8'/></svg>" {
+        position: absolute; x: 180; y: 20; size: 64 64;
+      }
+      text#lbl "SVG Resilience OK" {
+        position: absolute; x: 20; y: 120; w: 280;
+        font: "sans" 22 700; fill: #FFFFFF;
+      }
+    }
+    "##;
+    let scene = parse_scene(dsl, &HashMap::new(), Path::new(".")).unwrap();
+    let out = render_scene(&scene, &fonts).unwrap();
+    let png = encode_canvas(&out.canvas, ImageFormat::Png, 90).unwrap();
+    assert_eq!(decode_image_bytes(&png).unwrap().width, 320);
+    let svg = export_svg(&scene, &fonts);
+    assert!(svg.starts_with("<svg ") && svg.contains("SVG Resilience OK"));
+}
+
+#[test]
+fn chaos_invalid_cube_lut_files_rejected_cleanly() {
+    let invalid_cubes = [
+        "",
+        "TITLE \"Empty\"\nLUT_3D_SIZE 2\n",
+        "LUT_1D_SIZE 32\n0.0 0.0 0.0\n",
+        "LUT_3D_SIZE 0\n",
+        "LUT_3D_SIZE 1\n0.0 0.0 0.0\n",
+        "LUT_3D_SIZE 512\n0.0 0.0 0.0\n",
+        "LUT_3D_SIZE 2\nNaN 0.0 0.0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n",
+        "LUT_3D_SIZE 2\ninf 0.0 0.0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n",
+        // Too many entries (9 instead of 8 for size 2)
+        "LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n0.5 0.5 0.5\n",
+        // Non-numeric garbage
+        "LUT_3D_SIZE 2\nhello world foo\n",
+        // Wrong column count
+        "LUT_3D_SIZE 2\n0.1 0.2\n",
+    ];
+    for (idx, body) in invalid_cubes.iter().enumerate() {
+        assert!(
+            Lut3D::from_cube_str(body).is_err(),
+            "Invalid .cube case #{idx} should fail cleanly"
+        );
+    }
+
+    // Verify DSL rejects invalid .cube file on disk cleanly without panicking
+    let tmp = std::env::temp_dir().join("vernis_chaos_bad_lut");
+    let _ = std::fs::create_dir_all(&tmp);
+    let bad_path = tmp.join("corrupt.cube");
+    std::fs::write(&bad_path, "LUT_3D_SIZE 2\nNaN 0.1 0.2\n").unwrap();
+
+    let dsl = r##"
+    canvas 200x200 {
+      bg: #111827;
+      |> grade { lut: "corrupt.cube" 0.5; }
+    }
+    "##;
+    assert!(parse_scene(dsl, &HashMap::new(), &tmp).is_err());
+
+    let missing_dsl = r##"
+    canvas 200x200 {
+      bg: #111827;
+      |> grade { lut: "missing_lut_999.cube" 0.5; }
+    }
+    "##;
+    assert!(parse_scene(missing_dsl, &HashMap::new(), &tmp).is_err());
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn chaos_zero_and_extreme_canvas_sizes() {
+    let fonts = FontRegistry::new_system();
+
+    // Zero & extreme canvases must be rejected cleanly by DSL parser and render_scene
+    let bad_dims = [
+        "canvas 0x0 { bg: #000000; }",
+        "canvas 0x400 { bg: #000000; }",
+        "canvas 400x0 { bg: #000000; }",
+        "canvas 100000x100000 { bg: #000000; }",
+        "canvas 16385x100 { bg: #000000; }",
+        "canvas 10000x10000 { bg: #000000; }",
+    ];
+    for dsl in bad_dims {
+        assert!(
+            parse_scene(dsl, &HashMap::new(), Path::new(".")).is_err(),
+            "Expected canvas rejection for: {dsl}"
+        );
+    }
+    assert!(render_scene(&Scene::new(0, 0), &fonts).is_err());
+    assert!(render_scene(&Scene::new(0, 64), &fonts).is_err());
+    assert!(render_scene(&Scene::new(64, 0), &fonts).is_err());
+    assert!(render_scene(&Scene::new(50_000, 50_000), &fonts).is_err());
+
+    // Extreme-but-valid aspect ratios (1x1, 1x256, 256x1) must render valid PNG & SVG
+    for (w, h) in [(1u32, 1u32), (1, 256), (256, 1)] {
+        let dsl = format!(
+            r##"
+            canvas {w}x{h} {{
+                bg: linear(135deg, #0F172A, #38BDF8);
+                frame#f {{ w: 100%; h: 100%; radius: 4; fill: rgba(255,255,255,0.2); }}
+            }}
+            "##
+        );
+        let scene = parse_scene(&dsl, &HashMap::new(), Path::new(".")).unwrap();
+        let out = render_scene(&scene, &fonts).unwrap();
+        assert_eq!((out.canvas.width, out.canvas.height), (w, h));
+        let png = encode_canvas(&out.canvas, ImageFormat::Png, 90).unwrap();
+        let dec = decode_image_bytes(&png).unwrap();
+        assert_eq!((dec.width, dec.height), (w, h));
+        let svg = export_svg(&scene, &fonts);
+        assert!(svg.contains(&format!("width=\"{w}\" height=\"{h}\"")));
+    }
+}
+
+#[test]
+fn chaos_nested_flexbox_and_grid_resilience() {
+    let fonts = FontRegistry::new_system();
+
+    // Excessive repeat count in CSS Grid must fail cleanly instead of OOM
+    let oom_grid = r##"
+    canvas 400x300 {
+      display: grid;
+      cols: repeat(100000, 1fr);
+      frame#a { w: 10; h: 10; fill: #FFFFFF; }
+    }
+    "##;
+    assert!(parse_scene(oom_grid, &HashMap::new(), Path::new(".")).is_err());
+
+    // Non-finite float attributes must fail cleanly
+    let nan_dsl = r##"
+    canvas 400x300 {
+      frame#a { x: NaN; y: 10; w: 50; h: 50; fill: #FFFFFF; }
+    }
+    "##;
+    assert!(parse_scene(nan_dsl, &HashMap::new(), Path::new(".")).is_err());
+
+    // Deeply nested flex-row / flex-col / grid / wrap / zero-size / oversized col-span stress test
+    let stress_dsl = r##"
+    canvas 640x480 {
+      bg: #090D1A;
+      display: flex-col;
+      padding: 16;
+      gap: 12;
+
+      frame#empty_flex { display: flex-row; gap: 8; }
+      frame#zero_box { w: 0; h: 0; display: grid; cols: 1fr 1fr; }
+
+      frame#outer_grid {
+        display: grid;
+        cols: repeat(3, 1fr);
+        gap: 10;
+        w: 608;
+
+        frame#span_overflow {
+          col-span: 99;
+          padding: 12;
+          radius: 12;
+          fill: #1E293B;
+          display: flex-row;
+          wrap: true;
+          gap: 8;
+
+          frame#nest_1 {
+            display: flex-col; gap: 4; padding: 8; fill: #0F172A; radius: 8;
+            frame#nest_2 {
+              display: flex-row; gap: 4; padding: 6; fill: #1E1B4B; radius: 6;
+              frame#nest_3 {
+                display: grid; cols: 24px 160px 1fr; gap: 6;
+                text#narrow_wrap "SUPERLONG" { font: "sans" 12 600; fill: #94A3B8; }
+                frame#nest_4 {
+                  display: flex-col; justify: space-evenly; align: center;
+                  text#deep_txt "Deep Nesting OK" { font: "sans" 14 600; fill: #F8FAFC; }
+                }
+                circle#dot { w: 16; h: 16; fill: #38BDF8; }
+              }
+            }
+          }
+
+          frame#wrap_a { w: 180; h: 40; fill: #0284C7; radius: 8; }
+          frame#wrap_b { w: 180; h: 40; fill: #7C3AED; radius: 8; }
+          frame#wrap_c { w: 180; h: 40; fill: #059669; radius: 8; }
+          frame#wrap_d { w: 180; h: 40; fill: #D97706; radius: 8; }
+        }
+
+        frame#c1 { grow: 1; padding: 10; fill: #1E293B; text#t1 "Col 1" { font: "mono" 14 700; fill: #E2E8F0; } }
+        frame#c2 { grow: 2; padding: 10; fill: #1E293B; text#t2 "Col 2" { font: "mono" 14 700; fill: #E2E8F0; } }
+        frame#c3 { grow: 1; padding: 10; fill: #1E293B; text#t3 "Col 3" { font: "mono" 14 700; fill: #E2E8F0; } }
+      }
+    }
+    "##;
+
+    let scene = parse_scene(stress_dsl, &HashMap::new(), Path::new(".")).unwrap();
+    let out = render_scene(&scene, &fonts).unwrap();
+    assert!(out.nodes.iter().any(|n| n.id == "deep_txt"));
+    let png = encode_canvas(&out.canvas, ImageFormat::Png, 90).unwrap();
+    let dec = decode_image_bytes(&png).unwrap();
+    assert_eq!((dec.width, dec.height), (640, 480));
+    let svg = export_svg(&scene, &fonts);
+    assert!(svg.starts_with("<svg ") && svg.contains("Deep Nesting OK") && svg.contains("Col 3"));
+}
+
+#[test]
+fn cross_platform_macos_font_names_graceful_fallback() {
+    // Request explicit macOS font family names (PingFang SC, .SF NS, Avenir Next, Didot, Menlo)
+    // across BOTH the host system registry AND a synthetic empty/Latin-only registry (simulating
+    // minimal Linux/Windows runners where macOS proprietary fonts do not exist).
+    let dsl = r##"
+    canvas 520x320 {
+      bg: linear(135deg, #070B18, #1E1B4B);
+      display: flex-col;
+      padding: 24;
+      gap: 14;
+
+      text#t_sf "Apple .SF NS Fallback Test" {
+        font: ".SF NS" 26 700;
+        fill: #FFFFFF;
+      }
+      text#t_avenir "Avenir Next Display Title" {
+        font: "Avenir Next" 24 800;
+        fill: #7DD3FC;
+      }
+      text#t_pingfang "PingFang SC 跨平台回退验证 2026" {
+        font: "PingFang SC" 22 600;
+        fill: #F8FAFC;
+      }
+      text#t_didot "Didot Editorial · Menlo Code" {
+        font: "Didot" 20 700;
+        fill: #FDE68A;
+      }
+      text#t_mono "Menlo 0123456789" {
+        font: "Menlo" 16 600;
+        fill: #A7F3D0;
+      }
+    }
+    "##;
+
+    let scene = parse_scene(dsl, &HashMap::new(), Path::new(".")).unwrap();
+
+    // 1. Host system registry (macOS, Linux with DejaVu/Liberation, or Windows with Segoe/Arial)
+    let sys_fonts = FontRegistry::new_system();
+    assert!(!sys_fonts.faces().is_empty());
+    for req_fam in ["PingFang SC", ".SF NS", "Avenir Next", "Didot", "Menlo", "NonExistentFontXYZ"] {
+        assert!(
+            sys_fonts.resolve(req_fam, 600, false, false).is_some(),
+            "Expected graceful fallback for '{req_fam}'"
+        );
+    }
+    let out_sys = render_scene(&scene, &sys_fonts).unwrap();
+    let png_sys = encode_canvas(&out_sys.canvas, ImageFormat::Png, 90).unwrap();
+    let dec_sys = decode_image_bytes(&png_sys).unwrap();
+    assert_eq!((dec_sys.width, dec_sys.height), (520, 320));
+    let svg_sys = export_svg(&scene, &sys_fonts);
+    assert!(svg_sys.starts_with("<svg ") && svg_sys.contains("Avenir Next Display Title"));
+
+    // 2. Completely empty FontRegistry (zero fonts on system) must still never panic and produce valid PNG & SVG!
+    let empty_fonts = FontRegistry::empty();
+    let out_empty = render_scene(&scene, &empty_fonts).unwrap();
+    let png_empty = encode_canvas(&out_empty.canvas, ImageFormat::Png, 90).unwrap();
+    let dec_empty = decode_image_bytes(&png_empty).unwrap();
+    assert_eq!((dec_empty.width, dec_empty.height), (520, 320));
+    let svg_empty = export_svg(&scene, &empty_fonts);
+    assert!(svg_empty.starts_with("<svg ") && svg_empty.contains("PingFang SC"));
+
+    // 3. Simulated Linux/Windows Latin-only FontRegistry (Arial/Georgia/Courier only — no Apple SF/Avenir/PingFang/CJK)
+    #[cfg(target_os = "macos")]
+    {
+        let mut latin_only = FontRegistry::empty();
+        for p in [
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Georgia.ttf",
+            "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Courier New.ttf",
+            "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+        ] {
+            let path = Path::new(p);
+            if path.exists() {
+                let _ = latin_only.register_file(path);
+            }
+        }
+        assert!(!latin_only.faces().is_empty());
+        assert!(latin_only.faces().iter().all(|f| !f.supports_cjk));
+        for req_fam in ["PingFang SC", ".SF NS", "Avenir Next", "Didot", "Menlo"] {
+            assert!(
+                latin_only.resolve(req_fam, 700, false, false).is_some(),
+                "Latin-only registry must gracefully resolve macOS font '{req_fam}'"
+            );
+        }
+        let out_lat = render_scene(&scene, &latin_only).unwrap();
+        let png_lat = encode_canvas(&out_lat.canvas, ImageFormat::Png, 90).unwrap();
+        assert_eq!(decode_image_bytes(&png_lat).unwrap().width, 520);
+
+        // Verify ALL showcase posters & autofix demo pass under Latin-only non-macOS font metrics too!
+        for p in [
+            "examples/posters/01_tech_launch_og.vrn",
+            "examples/posters/02_ecommerce_product.vrn",
+            "examples/posters/03_podcast_album_cover.vrn",
+            "examples/posters/04_appstore_mockup.vrn",
+            "examples/posters/05_batch_marketing_template.vrn",
+            "examples/posters/08_swiss_exhibition_3d.vrn",
+        ] {
+            let path = Path::new(p);
+            let src = std::fs::read_to_string(path).unwrap();
+            let sc = parse_scene(&src, &HashMap::new(), path.parent().unwrap()).unwrap();
+            let (rep, _) = evaluate_scene(&sc, &latin_only).unwrap();
+            assert_eq!(
+                rep.score, 100,
+                "Poster {p} should score 100/100 under Latin-only Linux/Windows font metrics, got {} with issues: {:?}",
+                rep.score, rep.issues
+            );
+        }
+        let autofix_p = Path::new("examples/posters/06_autofix_demo.vrn");
+        let autofix_src = std::fs::read_to_string(autofix_p).unwrap();
+        let autofix_sc =
+            parse_scene(&autofix_src, &HashMap::new(), autofix_p.parent().unwrap()).unwrap();
+        let res = autofix_scene(&autofix_sc, &latin_only).unwrap();
+        assert!(res.before.score <= 40);
+        assert_eq!(
+            res.after.score, 100,
+            "Autofix demo should reach 100/100 under Latin-only Linux/Windows fonts, got {:?}",
+            res.after.issues
+        );
+    }
 }

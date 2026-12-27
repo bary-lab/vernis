@@ -496,7 +496,14 @@ pub fn layout_text(
                 }
                 prev = Some((fid, gid, eff_fs));
             } else {
-                pen_x += eff_fs * 0.5;
+                pen_x += if is_cjk_char(sc.ch) {
+                    eff_fs
+                } else {
+                    eff_fs * 0.5
+                };
+                if ci + 1 < chars.len() {
+                    pen_x += style.letter_spacing;
+                }
                 prev = None;
             }
         }
@@ -981,7 +988,14 @@ fn measure_styled(
             }
             prev = Some((fid, gid, eff_fs));
         } else {
-            w += eff_fs * 0.5;
+            w += if is_cjk_char(sc.ch) {
+                eff_fs
+            } else {
+                eff_fs * 0.5
+            };
+            if i + 1 < chars.len() {
+                w += style.letter_spacing;
+            }
             prev = None;
         }
     }

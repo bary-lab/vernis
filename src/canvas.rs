@@ -201,7 +201,7 @@ impl Canvas {
 
     /// High-quality Catmull-Rom / Bicubic resize using separable horizontal + vertical passes.
     pub fn resize(&self, new_w: u32, new_h: u32) -> Canvas {
-        if new_w == 0 || new_h == 0 {
+        if new_w == 0 || new_h == 0 || self.width == 0 || self.height == 0 {
             return Canvas::new(new_w, new_h);
         }
         if new_w == self.width && new_h == self.height {

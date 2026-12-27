@@ -13,13 +13,15 @@ use crate::vector::{AlphaMask, FillRule, Path as VPath, StrokeStyle};
 /// Lets Vernis open 72 MB CJK `.ttc` collections (like `PingFang.ttc`) in < 0.1 ms while faulting
 /// only the ~1–2 MB of pages actually touched by used glyphs.
 enum FontData {
-    #[cfg(unix)]
+    #[cfg(all(unix, target_pointer_width = "64"))]
     Mapped { ptr: *const u8, len: usize },
     Owned(Vec<u8>),
 }
 
 // SAFETY: Read-only immutable shared memory mapping is safe to read concurrently across threads.
+#[cfg(all(unix, target_pointer_width = "64"))]
 unsafe impl Send for FontData {}
+#[cfg(all(unix, target_pointer_width = "64"))]
 unsafe impl Sync for FontData {}
 
 impl Deref for FontData {
@@ -27,7 +29,7 @@ impl Deref for FontData {
 
     fn deref(&self) -> &[u8] {
         match self {
-            #[cfg(unix)]
+            #[cfg(all(unix, target_pointer_width = "64"))]
             FontData::Mapped { ptr, len } => {
                 // SAFETY: Mapping is valid and immutable for the lifetime of `FontData`.
                 unsafe { std::slice::from_raw_parts(*ptr, *len) }
@@ -37,9 +39,9 @@ impl Deref for FontData {
     }
 }
 
+#[cfg(all(unix, target_pointer_width = "64"))]
 impl Drop for FontData {
     fn drop(&mut self) {
-        #[cfg(unix)]
         if let FontData::Mapped { ptr, len } = *self
             && len > 0
         {
@@ -56,7 +58,7 @@ impl Drop for FontData {
 
 impl FontData {
     fn load(path: &Path) -> Result<Self> {
-        #[cfg(unix)]
+        #[cfg(all(unix, target_pointer_width = "64"))]
         {
             use std::os::unix::io::AsRawFd;
             let file = std::fs::File::open(path)?;
@@ -178,7 +180,13 @@ impl FontRegistry {
 
     /// Registers a single `.ttf`, `.otf`, or `.ttc` file (all faces inside collections).
     pub fn register_file(&mut self, path: &Path) -> Result<usize> {
+        // On 64-bit Unix, `mmap` is zero-copy lazy virtual memory so caching immediately is cheap;
+        // on Windows / non-mmap targets, read transiently during metadata indexing so unused system
+        // fonts don't retain hundreds of megabytes in RAM.
+        #[cfg(all(unix, target_pointer_width = "64"))]
         let bytes = self.load_file_bytes(path)?;
+        #[cfg(not(all(unix, target_pointer_width = "64")))]
+        let bytes = FontData::load(path)?;
         let count = ttf_parser::fonts_in_collection(&bytes).unwrap_or(1);
         let mut added = 0usize;
         for idx in 0..count {
@@ -234,6 +242,7 @@ impl FontRegistry {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[allow(clippy::too_many_arguments)]
     fn add_lazy_face(
         &mut self,
@@ -371,23 +380,66 @@ impl FontRegistry {
         #[cfg(target_os = "linux")]
         {
             let _ = eager_all;
-            for dir in [
-                "/usr/share/fonts",
-                "/usr/local/share/fonts",
-                "/usr/share/fonts/truetype",
-                "/usr/share/fonts/opentype",
-            ] {
-                self.register_dir_recursive(Path::new(dir), 3);
+            let mut seen = std::collections::HashSet::new();
+            for dir in ["/usr/share/fonts", "/usr/local/share/fonts"] {
+                self.register_dir_recursive(Path::new(dir), 4, &mut seen);
             }
             if let Ok(home) = std::env::var("HOME") {
-                self.register_dir_recursive(&PathBuf::from(home).join(".local/share/fonts"), 3);
+                let home_p = PathBuf::from(home);
+                self.register_dir_recursive(&home_p.join(".local/share/fonts"), 4, &mut seen);
+                self.register_dir_recursive(&home_p.join(".fonts"), 4, &mut seen);
             }
         }
 
         #[cfg(target_os = "windows")]
         {
-            let _ = eager_all;
-            self.register_dir(Path::new("C:\\Windows\\Fonts"));
+            let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".to_string());
+            let win_fonts = PathBuf::from(windir).join("Fonts");
+            if !eager_all {
+                let priority = [
+                    "segoeui.ttf",
+                    "segoeuib.ttf",
+                    "segoeuii.ttf",
+                    "segoeuil.ttf",
+                    "seguisb.ttf",
+                    "arial.ttf",
+                    "arialbd.ttf",
+                    "ariali.ttf",
+                    "georgia.ttf",
+                    "georgiab.ttf",
+                    "georgiai.ttf",
+                    "times.ttf",
+                    "timesbd.ttf",
+                    "consola.ttf",
+                    "consolab.ttf",
+                    "cour.ttf",
+                    "courbd.ttf",
+                    "calibri.ttf",
+                    "calibrib.ttf",
+                    "bahnschrift.ttf",
+                    "msyh.ttc",
+                    "msyhbd.ttc",
+                    "simsun.ttc",
+                    "Deng.ttf",
+                    "YuGothR.ttc",
+                ];
+                for fname in priority {
+                    let p = win_fonts.join(fname);
+                    if p.is_file() {
+                        let _ = self.register_file(&p);
+                    }
+                }
+                if self.faces.is_empty() {
+                    self.register_dir(&win_fonts);
+                }
+            } else {
+                self.register_dir(&win_fonts);
+            }
+            if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+                self.register_dir(
+                    &PathBuf::from(local_app_data).join("Microsoft\\Windows\\Fonts"),
+                );
+            }
         }
     }
 
@@ -424,7 +476,12 @@ impl FontRegistry {
     }
 
     #[cfg(target_os = "linux")]
-    fn register_dir_recursive(&mut self, dir: &Path, depth: u8) {
+    fn register_dir_recursive(
+        &mut self,
+        dir: &Path,
+        depth: u8,
+        seen: &mut std::collections::HashSet<PathBuf>,
+    ) {
         if depth == 0 {
             return;
         }
@@ -434,9 +491,12 @@ impl FontRegistry {
         for entry in entries.flatten() {
             let p = entry.path();
             if p.is_dir() {
-                self.register_dir_recursive(&p, depth - 1);
+                self.register_dir_recursive(&p, depth - 1, seen);
             } else if p.is_file() && is_font_path(&p) {
-                let _ = self.register_file(&p);
+                let canon = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+                if seen.insert(canon) {
+                    let _ = self.register_file(&p);
+                }
             }
         }
     }
@@ -462,48 +522,143 @@ impl FontRegistry {
         }
         let key = family.trim().to_ascii_lowercase();
         let candidates: Vec<&str> = match key.as_str() {
-            "" | "sans" | "system" | "sf" | "sf-pro" | "sf pro" | "inter" => {
+            "" | "sans" | "system" | "sf" | "sf-pro" | "sf pro" | ".sf ns" | ".sf ns text"
+            | ".sf ns display" | "helvetica neue" | "helvetica" | "inter" => {
                 if prefer_cjk {
-                    vec!["pingfang sc", "hiragino sans gb", "heiti sc", "noto sans cjk"]
+                    vec![
+                        "pingfang sc",
+                        "hiragino sans gb",
+                        "microsoft yahei",
+                        "noto sans cjk",
+                        "source han sans",
+                        "heiti sc",
+                        "simhei",
+                    ]
                 } else {
                     vec![
                         "sf pro",
                         ".sf ns",
                         "avenir next",
                         "helvetica neue",
+                        "segoe ui",
+                        "liberation sans",
                         "arial",
                         "dejavu sans",
+                        "noto sans",
                     ]
                 }
             }
             "display" | "avenir" | "avenir next" => {
-                vec!["avenir next", "sf pro", ".sf ns", "helvetica neue", "futura"]
+                vec![
+                    "avenir next",
+                    "sf pro",
+                    ".sf ns",
+                    "helvetica neue",
+                    "segoe ui",
+                    "liberation sans",
+                    "arial",
+                    "dejavu sans",
+                    "futura",
+                ]
             }
-            "rounded" | "sf-rounded" => vec!["sf pro rounded", ".sf ns rounded", "avenir next"],
-            "serif" | "editorial" | "new-york" | "new york" => {
+            "rounded" | "sf-rounded" | ".sf ns rounded" => vec![
+                "sf pro rounded",
+                ".sf ns rounded",
+                "avenir next",
+                "segoe ui",
+                "liberation sans",
+                "arial",
+                "dejavu sans",
+            ],
+            "serif" | "editorial" | "new-york" | "new york" | ".new york" => {
                 if prefer_cjk {
-                    vec!["songti sc", "yu mincho", "pingfang sc"]
+                    vec![
+                        "songti sc",
+                        "simsun",
+                        "noto serif cjk",
+                        "yu mincho",
+                        "pingfang sc",
+                        "microsoft yahei",
+                    ]
                 } else {
-                    vec!["new york", ".new york", "didot", "bodoni 72", "georgia", "times"]
+                    vec![
+                        "new york",
+                        ".new york",
+                        "didot",
+                        "bodoni 72",
+                        "georgia",
+                        "liberation serif",
+                        "times new roman",
+                        "times",
+                        "dejavu serif",
+                    ]
                 }
             }
-            "didot" => vec!["didot", "bodoni 72", "new york", "georgia"],
-            "futura" | "geometric" => vec!["futura", "avenir next", "sf pro"],
-            "condensed" | "din" | "din-condensed" => {
-                vec!["din condensed", "avenir next condensed", "din alternate", "helvetica neue"]
-            }
-            "mono" | "monospace" | "code" => {
-                vec!["sf mono", ".sf ns mono", "menlo", "courier", "dejavu sans mono"]
-            }
-            "cjk" | "cjk-sans" | "pingfang" | "pingfang sc" | "hei" => {
-                vec!["pingfang sc", "hiragino sans gb", "heiti sc", "stxihei"]
-            }
-            "cjk-serif" | "songti" | "songti sc" | "song" => {
-                vec!["songti sc", "stsong", "yumincho", "pingfang sc"]
-            }
-            "kaiti" | "brush" | "weibei" => {
-                vec!["weibei sc", "kaiti sc", "songti sc", "pingfang sc"]
-            }
+            "didot" => vec![
+                "didot",
+                "bodoni 72",
+                "new york",
+                "georgia",
+                "liberation serif",
+                "times new roman",
+                "dejavu serif",
+            ],
+            "futura" | "geometric" => vec![
+                "futura",
+                "avenir next",
+                "sf pro",
+                "segoe ui",
+                "liberation sans",
+                "arial",
+                "dejavu sans",
+            ],
+            "condensed" | "din" | "din-condensed" => vec![
+                "din condensed",
+                "avenir next condensed",
+                "din alternate",
+                "helvetica neue",
+                "liberation sans",
+                "arial",
+                "dejavu sans",
+            ],
+            "mono" | "monospace" | "code" | ".sf ns mono" | "sf mono" | "menlo" => vec![
+                "sf mono",
+                ".sf ns mono",
+                "menlo",
+                "consolas",
+                "liberation mono",
+                "dejavu sans mono",
+                "courier new",
+                "courier",
+            ],
+            "cjk" | "cjk-sans" | "pingfang" | "pingfang sc" | "hiragino sans gb" | "hei" => vec![
+                "pingfang sc",
+                "hiragino sans gb",
+                "microsoft yahei",
+                "noto sans cjk",
+                "source han sans",
+                "heiti sc",
+                "stxihei",
+                "simhei",
+            ],
+            "cjk-serif" | "songti" | "songti sc" | "song" => vec![
+                "songti sc",
+                "stsong",
+                "simsun",
+                "noto serif cjk",
+                "yumincho",
+                "pingfang sc",
+                "microsoft yahei",
+            ],
+            "kaiti" | "brush" | "weibei" => vec![
+                "weibei sc",
+                "kaiti sc",
+                "kaiti",
+                "songti sc",
+                "simsun",
+                "pingfang sc",
+                "microsoft yahei",
+            ],
             _ => vec![key.as_str()],
         };
 
@@ -1027,14 +1182,23 @@ mod tests {
     #[test]
     fn test_system_font_discovery_and_cjk() {
         let reg = FontRegistry::new_system();
-        assert!(!reg.faces().is_empty(), "Expected system fonts on macOS");
+        assert!(!reg.faces().is_empty(), "Expected system fonts to be discovered");
         let sans = reg.resolve("sans", 700, false, false).unwrap();
-        let cjk = reg.resolve("cjk-sans", 600, false, true).unwrap();
-        let (fid_a, gid_a) = reg.resolve_char_face(sans, Some(cjk), 'A').unwrap();
-        let (fid_zh, gid_zh) = reg.resolve_char_face(sans, Some(cjk), '设').unwrap();
+        let cjk = reg.resolve("cjk-sans", 600, false, true);
+        let (fid_a, gid_a) = reg.resolve_char_face(sans, cjk, 'A').unwrap();
         let ra = reg.rasterize_glyph(fid_a, gid_a, 48.0, 700, 0.0).unwrap();
-        let rzh = reg.rasterize_glyph(fid_zh, gid_zh, 48.0, 600, 0.0).unwrap();
         assert!(ra.mask.width > 10 && ra.mask.height > 10);
-        assert!(rzh.mask.width > 15 && rzh.mask.height > 15);
+
+        let has_cjk = reg.faces().iter().any(|f| f.supports_cjk);
+        #[cfg(target_os = "macos")]
+        assert!(has_cjk, "Expected CJK system fonts on macOS");
+        if has_cjk {
+            let (fid_zh, gid_zh) = reg.resolve_char_face(sans, cjk, '设').unwrap();
+            let rzh = reg.rasterize_glyph(fid_zh, gid_zh, 48.0, 600, 0.0).unwrap();
+            assert!(rzh.mask.width > 15 && rzh.mask.height > 15);
+        } else {
+            // Minimal Latin-only CI hosts must gracefully handle missing CJK glyphs without panicking
+            let _ = reg.resolve_char_face(sans, cjk, '设');
+        }
     }
 }
