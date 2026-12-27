@@ -1,0 +1,415 @@
+// Vernis Commercial Showcase #10: Fintech & AI Infrastructure Annual Infographic (1200x1600)
+// Powered by W3C Design Tokens (`@tokens "../tokens/fintech_brand.json"`), all 4 native first-class
+// vector Data-Viz chart layers (`sparkline`, `bar`, `donut`, `ring`), Apple Liquid Glass (`refract`),
+// 3D PBR raymarched `crystal-rings` sculpture, Code-128B report barcode & scannable ISO QR.
+
+@tokens "../tokens/fintech_brand.json";
+
+@style bento_glass {
+  radius: $radius_card;
+  smooth: 0.65;
+  padding: 24 28;
+  fill: linear(148deg, rgba(255,255,255,0.11) 0%, rgba(10,14,28,0.74) 55%, rgba(6,9,18,0.88) 100%);
+  stroke: 1.4 inside linear(135deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.08) 52%, alpha($color_brand_primary, 0.44) 100%);
+  backdrop-blur: 22 saturate(1.52) brightness(1.04) refract(12);
+  shadow: 0 28 64 rgba(0,0,0,0.58);
+}
+
+canvas 1200x1600 {
+  bg: silk-waves($color_surface_canvas, $color_surface_deep, #0284C7, #EC4899, 1.08, 20deg);
+
+  |> grade {
+    contrast: 0.05;
+    bloom: 0.74 20 0.22 #BAE6FD;
+    vignette: 0.38 0.66 0.48 #020308;
+    grain: 0.018 1.0 mono;
+  }
+
+  // Atmospheric studio layers
+  frame#bg_topo {
+    position: absolute; x: 0; y: 0; w: 1200; h: 1600;
+    fill: topography(rgba(0,0,0,0), rgba(255,255,255,0.07), 1.35, 16, 0.9);
+    role: "decor";
+  }
+  frame#bg_rays {
+    position: absolute; x: 0; y: 0; w: 1200; h: 900;
+    fill: ray-burst(0.82, 0.12, rgba(125,211,252,0.34), 12, 0.06, 0.64);
+    blend: screen;
+    role: "decor";
+  }
+  frame#bg_bokeh {
+    position: absolute; x: 0; y: 0; w: 1200; h: 1600;
+    fill: bokeh($color_brand_primary, $color_brand_rose, 20, 12, 48, 29);
+    blend: screen;
+    opacity: 0.32;
+    role: "decor";
+  }
+  frame#bg_scrim {
+    position: absolute; x: 0; y: 0; w: 1200; h: 1600;
+    fill: linear(180deg, rgba(5,8,20,0.82) 0%, rgba(5,8,20,0.68) 45%, rgba(5,8,20,0.86) 100%);
+    role: "decor";
+  }
+  frame#bg_dots {
+    position: absolute; x: 0; y: 0; w: 1200; h: 1600;
+    fill: dot-grid(rgba(255,255,255,0.055) 28 1.0);
+    role: "decor";
+  }
+
+  // Outer archival gallery frame + 4 corner registration crosshairs
+  frame#outer_frame {
+    position: absolute; x: 26; y: 26; w: 1148; h: 1548;
+    radius: 26; smooth: 0.62;
+    stroke: 1 inside linear(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.05) 55%, alpha($color_brand_primary, 0.36));
+    role: "decor";
+  }
+  path#r_tl { position: absolute; x: 40; y: 40; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.35); role: "decor"; }
+  path#r_tr { position: absolute; x: 1146; y: 40; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.35); role: "decor"; }
+  path#r_bl { position: absolute; x: 40; y: 1546; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.35); role: "decor"; }
+  path#r_br { position: absolute; x: 1146; y: 1546; w: 14; h: 14; viewbox: 0 0 14 14; d: "M 7 0 L 7 14 M 0 7 L 14 7"; stroke: 1 center rgba(255,255,255,0.35); role: "decor"; }
+
+  // 3D PBR Raymarched Crystal-Rings Accent Sculpture in top-right stage
+  circle#sc_glow {
+    position: absolute; x: 846; y: 58; w: 300; h: 300;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.44) 0%, rgba(139,92,246,0.22) 55%, rgba(0,0,0,0) 100%);
+    blend: screen; blur: 32; role: "decor";
+  }
+  sculpture#masthead_orb "crystal-rings" {
+    position: absolute; x: 856; y: 58; w: 280; h: 280;
+    material: "glass";
+    primary: $color_brand_primary;
+    secondary: $color_brand_violet;
+    accent: $color_brand_rose;
+    yaw: 24; pitch: 22; zoom: 1.16; roughness: 0.12;
+    shadow: 0 24 48 rgba(0,0,0,0.62);
+    role: "product";
+  }
+
+  // =========================================================================
+  // 1. TOP EDITORIAL MASTHEAD (Left column clear of right 3D sculpture)
+  // =========================================================================
+  frame#masthead {
+    position: absolute; x: 68; y: 66; w: 760;
+    display: flex-col; gap: 14;
+
+    frame#tag_row {
+      display: flex-row; align: center; gap: 12;
+
+      frame#t_pill {
+        radius: $radius_pill; padding: 7 16;
+        fill: rgba(10,14,28,0.78);
+        stroke: 1 inside alpha($color_brand_primary, 0.62);
+        text#t_txt "VERNIS 4.2  ·  W3C DESIGN TOKENS + DATA-VIZ" {
+          font: $typography_mono 12 700; tracking: 1.2; fill: #F0F9FF;
+        }
+      }
+
+      frame#q_pill {
+        radius: $radius_pill; padding: 7 14;
+        fill: rgba(16,185,129,0.22);
+        stroke: 1 inside rgba(52,211,153,0.56);
+        text#q_txt "FY 2026 AUDITED" {
+          font: $typography_mono 11.5 700; tracking: 1.1; fill: #A7F3D0;
+        }
+      }
+    }
+
+    text#hero_title "AI INFRASTRUCTURE\nANNUAL REPORT" {
+      w: 750;
+      font: $typography_display 64 800;
+      tracking: -2.2;
+      leading: 1.02;
+      fill: linear(100deg, #FFFFFF 0%, #E0F2FE 56%, $color_text_accent 100%);
+      text-shadow: 0 12 34 rgba(56,189,248,0.30);
+      role: "headline";
+    }
+
+    text#hero_sub "全球算力网络与金融科技年度核心指标 · 原生矢量图表直出" {
+      w: 740;
+      font: $typography_cjk 22 500;
+      tracking: 0.8;
+      fill: $color_text_muted;
+    }
+  }
+
+  // =========================================================================
+  // 2. HERO CARD #1: FULL-WIDTH ARR TRAJECTORY SPARKLINE (`chart sparkline`)
+  // =========================================================================
+  frame#spark_card use(bento_glass) {
+    position: absolute; x: 68; y: 356; w: 1064; h: 332;
+    display: flex-col; justify: space-between;
+
+    frame#sp_hdr {
+      w: 1008; display: flex-row; justify: space-between; align: center;
+
+      frame#sp_left {
+        display: flex-col; gap: 4;
+        text#sp_k "GLOBAL INFERENCE ARR TRAJECTORY · 12-MONTH RUN RATE" {
+          font: $typography_mono 12 700; tracking: 1.6; fill: $color_text_accent;
+        }
+        text#sp_val "$4.82 Billion  [#34D399 0.44x bold +318% YoY]" {
+          rich: true;
+          font: $typography_display 44 800; tracking: -1.4; fill: $color_text_primary;
+        }
+      }
+
+      frame#sp_badge {
+        radius: 14; padding: 10 18;
+        fill: rgba(56,189,248,0.16);
+        stroke: 1 inside rgba(56,189,248,0.44);
+        display: flex-col; align: end; gap: 2;
+        text#sb_k "PEAK DEC RUN RATE" { font: $typography_mono 10.5 700; tracking: 1.2; fill: #BAE6FD; }
+        text#sb_v "14.6B req / day" { font: $typography_display 20 800; fill: #FFFFFF; }
+      }
+    }
+
+    chart#arr_sparkline "sparkline" {
+      w: 1008; h: 172;
+      values: 14 19 24 22 33 41 49 58 67 79 88 100;
+      fill: linear(90deg, $color_brand_primary 0%, $color_brand_violet 54%, $color_brand_rose 100%);
+      thickness: 3.6;
+      area-opacity: 0.34;
+      grid: rgba(255,255,255,0.08);
+      show-peak: true;
+    }
+
+    frame#months_row {
+      w: 1008; display: flex-row; justify: space-between; align: center;
+      text#mo1  "JAN" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo2  "FEB" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo3  "MAR" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo4  "APR" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo5  "MAY" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo6  "JUN" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo7  "JUL" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo8  "AUG" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo9  "SEP" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo10 "OCT" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo11 "NOV" { font: $typography_mono 11 600; fill: #94A3B8; }
+      text#mo12 "DEC" { font: $typography_mono 11 700; fill: #FFFFFF; }
+    }
+  }
+
+  // =========================================================================
+  // 3. MIDDLE 2-COLUMN BENTO ROW: BAR CHART (`chart bar`) + DONUT (`chart donut`)
+  // =========================================================================
+  frame#mid_grid {
+    position: absolute; x: 68; y: 712; w: 1064; h: 364;
+    display: grid;
+    cols: 1fr 1fr;
+    gap: $spacing_gutter;
+
+    // LEFT: Studio Vertical Bar Chart
+    frame#bar_card use(bento_glass) {
+      display: flex-col; justify: space-between;
+
+      frame#bc_hdr {
+        w: 465; display: flex-row; justify: space-between; align: center;
+        frame#bc_t {
+          display: flex-col; gap: 3;
+          text#bc_k "QUARTERLY COMPUTE EXPANSION" { font: $typography_mono 11.5 700; tracking: 1.5; fill: $color_text_accent; }
+          text#bc_v "6-Quarter ExaFLOPS Growth" { font: $typography_display 22 800; fill: #FFFFFF; }
+        }
+        frame#bc_p {
+          radius: 999; padding: 5 12;
+          fill: rgba(139,92,246,0.24); stroke: 1 inside rgba(167,139,250,0.52);
+          text#bc_pt "+2.9×" { font: $typography_mono 12 700; fill: #EDE9FE; }
+        }
+      }
+
+      chart#qtr_bars "bar" {
+        w: 465; h: 236;
+        values: 34 48 61 74 88 100;
+        labels: "Q1" "Q2" "Q3" "Q4" "Q5" "Q6";
+        fill: linear(180deg, $color_brand_primary 0%, $color_brand_secondary 100%);
+        grid: rgba(255,255,255,0.09);
+        label-color: $color_text_muted;
+        bar-radius: $radius_bar;
+        gap: 0.34;
+      }
+    }
+
+    // RIGHT: Multi-Segment Proportional Donut Chart + Color Legend
+    frame#donut_card use(bento_glass) {
+      display: flex-col; justify: space-between;
+
+      frame#dc_hdr {
+        w: 465; display: flex-row; justify: space-between; align: center;
+        frame#dc_t {
+          display: flex-col; gap: 3;
+          text#dc_k "CAPITAL & CLUSTER ALLOCATION" { font: $typography_mono 11.5 700; tracking: 1.5; fill: #FBCFE8; }
+          text#dc_v "Infrastructure Breakdown" { font: $typography_display 22 800; fill: #FFFFFF; }
+        }
+        frame#dc_p {
+          radius: 999; padding: 5 12;
+          fill: rgba(244,114,182,0.20); stroke: 1 inside rgba(244,114,182,0.48);
+          text#dc_pt "4 TIERS" { font: $typography_mono 11.5 700; fill: #FCE7F3; }
+        }
+      }
+
+      frame#dc_body {
+        w: 465; display: flex-row; justify: space-between; align: center; gap: 20;
+
+        chart#alloc_donut "donut" {
+          w: 224; h: 224;
+          values: 44 26 18 12;
+          colors: $color_brand_primary $color_brand_violet $color_brand_rose $color_brand_emerald;
+          track: rgba(255,255,255,0.08);
+          thickness: 26;
+          gap: 4.5;
+          center-label: "$4.8B";
+          center-sub: "DEPLOYED";
+          label-color: #FFFFFF;
+        }
+
+        frame#legend_col {
+          w: 218; display: flex-col; gap: 16;
+
+          frame#lg1 {
+            w: 218; display: flex-row; justify: space-between; align: center;
+            frame#lg1_l {
+              display: flex-row; align: center; gap: 9;
+              circle#ld1 { w: 10; h: 10; fill: $color_brand_primary; }
+              text#lt1 "GPU Compute" { font: "sans" 15 600; fill: #F8FAFC; }
+            }
+            text#lv1 "44%" { font: $typography_mono 14 700; fill: #7DD3FC; }
+          }
+
+          frame#lg2 {
+            w: 218; display: flex-row; justify: space-between; align: center;
+            frame#lg2_l {
+              display: flex-row; align: center; gap: 9;
+              circle#ld2 { w: 10; h: 10; fill: $color_brand_violet; }
+              text#lt2 "Optical Fabric" { font: "sans" 15 600; fill: #F8FAFC; }
+            }
+            text#lv2 "26%" { font: $typography_mono 14 700; fill: #DDD6FE; }
+          }
+
+          frame#lg3 {
+            w: 218; display: flex-row; justify: space-between; align: center;
+            frame#lg3_l {
+              display: flex-row; align: center; gap: 9;
+              circle#ld3 { w: 10; h: 10; fill: $color_brand_rose; }
+              text#lt3 "NVMe Storage" { font: "sans" 15 600; fill: #F8FAFC; }
+            }
+            text#lv3 "18%" { font: $typography_mono 14 700; fill: #FBCFE8; }
+          }
+
+          frame#lg4 {
+            w: 218; display: flex-row; justify: space-between; align: center;
+            frame#lg4_l {
+              display: flex-row; align: center; gap: 9;
+              circle#ld4 { w: 10; h: 10; fill: $color_brand_emerald; }
+              text#lt4 "Zero-Trust Sec" { font: "sans" 15 600; fill: #F8FAFC; }
+            }
+            text#lv4 "12%" { font: $typography_mono 14 700; fill: #A7F3D0; }
+          }
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. BOTTOM 3-COLUMN RADIAL KPI PROGRESS RINGS (`chart ring`)
+  // =========================================================================
+  frame#rings_grid {
+    position: absolute; x: 68; y: 1100; w: 1064; h: 288;
+    display: grid;
+    cols: 1fr 1fr 1fr;
+    gap: $spacing_gutter;
+
+    frame#rg1 use(bento_glass) {
+      display: flex-col; justify: space-between; align: center;
+      chart#ring_sla "ring" {
+        w: 162; h: 162;
+        values: 99.2;
+        thickness: 13;
+        track: rgba(255,255,255,0.11);
+        fill: linear(135deg, #34D399 0%, #38BDF8 100%);
+        center-label: "99.98%";
+        center-sub: "UPTIME";
+        label-color: #FFFFFF;
+      }
+      frame#rg1_copy {
+        display: flex-col; align: center; gap: 3;
+        text#rg1_t "Edge SLA Availability" { font: $typography_display 18 700; fill: #FFFFFF; }
+        text#rg1_s "全球 42 区域零冷启动可用率" { font: $typography_cjk 13.5 400; fill: $color_text_muted; }
+      }
+    }
+
+    frame#rg2 use(bento_glass) {
+      display: flex-col; justify: space-between; align: center;
+      chart#ring_margin "ring" {
+        w: 162; h: 162;
+        values: 84.2;
+        thickness: 13;
+        track: rgba(255,255,255,0.11);
+        fill: linear(135deg, $color_brand_primary 0%, $color_brand_violet 100%);
+        center-label: "84.2%";
+        center-sub: "MARGIN";
+        label-color: #FFFFFF;
+      }
+      frame#rg2_copy {
+        display: flex-col; align: center; gap: 3;
+        text#rg2_t "Compute Gross Margin" { font: $typography_display 18 700; fill: #FFFFFF; }
+        text#rg2_s "纯 Rust 零依赖推理管线毛利" { font: $typography_cjk 13.5 400; fill: $color_text_muted; }
+      }
+    }
+
+    frame#rg3 use(bento_glass) {
+      display: flex-col; justify: space-between; align: center;
+      chart#ring_util "ring" {
+        w: 162; h: 162;
+        values: 94.6;
+        thickness: 13;
+        track: rgba(255,255,255,0.11);
+        fill: linear(135deg, $color_brand_violet 0%, $color_brand_rose 100%);
+        center-label: "94.6%";
+        center-sub: "UTIL";
+        label-color: #FFFFFF;
+      }
+      frame#rg3_copy {
+        display: flex-col; align: center; gap: 3;
+        text#rg3_t "Cluster Utilization" { font: $typography_display 18 700; fill: #FFFFFF; }
+        text#rg3_s "异构 GPU 集群实时饱和调度" { font: $typography_cjk 13.5 400; fill: $color_text_muted; }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. ARCHIVAL INVESTOR FOOTER: TOKEN PROVENANCE + BARCODE + ISO QR
+  // =========================================================================
+  frame#footer_bar {
+    position: absolute; x: 68; y: 1412; w: 1064; h: 126;
+    radius: 22; smooth: 0.62;
+    padding: 18 28;
+    fill: rgba(8,12,24,0.80);
+    stroke: 1 inside rgba(255,255,255,0.22);
+    backdrop-blur: 18 saturate(1.4) refract(8);
+    display: flex-row; justify: space-between; align: center;
+
+    frame#ft_left {
+      display: flex-col; gap: 6;
+      text#ft_k "TOKENS: fintech_brand.json  ·  VERNIS 4.2 VECTOR DATA-VIZ" {
+        font: $typography_mono 12.5 700; tracking: 1.4; fill: $color_text_accent;
+      }
+      text#ft_v "100% 原生矢量图表直出 · 同步支持 PNG / WebP / SVG 与多页 300 DPI PDF 1.7" {
+        font: $typography_cjk 15.5 500; fill: #F8FAFC;
+      }
+    }
+
+    frame#ft_right {
+      display: flex-row; align: center; gap: 20;
+
+      frame#ft_bc {
+        display: flex-col; align: end; gap: 5;
+        barcode#rep_bc "FIN-2026-Q4-VRN" { w: 176; h: 42; color: #F1F5F9; }
+        text#rep_sn "DOC · FIN-2026-Q4-VRN" { font: $typography_mono 10.5 600; tracking: 1.2; fill: $color_text_muted; }
+      }
+
+      qr#rep_qr "https://vernis.dev/report-2026" {
+        size: 86 86; padding: 6; radius: 11;
+        bg: #FFFFFF; fill: #060912; dot-radius: 0.24;
+      }
+    }
+  }
+}

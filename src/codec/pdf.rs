@@ -43,133 +43,222 @@ impl Default for PdfOptions {
     }
 }
 
+/// Descriptor for a single page inside a multi-page PDF 1.7 document.
+#[derive(Debug, Clone)]
+pub struct PdfPage<'a> {
+    pub canvas: &'a Canvas,
+    pub options: PdfOptions,
+}
+
 /// Encodes a premultiplied RGBA8 `Canvas` into a standalone print-ready PDF 1.7 byte stream.
 pub fn encode_pdf(canvas: &Canvas, opts: &PdfOptions) -> Result<Vec<u8>> {
-    if canvas.width == 0 || canvas.height == 0 {
-        return Err(VernisError::Codec("Cannot encode 0-sized PDF".into()));
-    }
-    let dpi = if opts.dpi.is_finite() && opts.dpi >= 1.0 {
-        opts.dpi
-    } else {
-        300.0
+    let page = PdfPage {
+        canvas,
+        options: opts.clone(),
     };
-    let pt_per_px = 72.0f32 / dpi;
-    let bleed_px_u = if opts.bleed_px.is_finite() && opts.bleed_px > 0.0 {
-        (opts.bleed_px.round() as u32).min(1024)
-    } else {
-        0
-    };
+    encode_multipage_pdf(&[page], opts.title.as_deref())
+}
 
-    let work_canvas: std::borrow::Cow<'_, Canvas> = if bleed_px_u > 0 {
-        std::borrow::Cow::Owned(expand_canvas_bleed(canvas, bleed_px_u))
-    } else {
-        std::borrow::Cow::Borrowed(canvas)
-    };
-
-    let img_w = work_canvas.width;
-    let img_h = work_canvas.height;
-    let trim_w_pt = canvas.width as f32 * pt_per_px;
-    let trim_h_pt = canvas.height as f32 * pt_per_px;
-    let bleed_pt = bleed_px_u as f32 * pt_per_px;
-    let bleed_w_pt = img_w as f32 * pt_per_px;
-    let bleed_h_pt = img_h as f32 * pt_per_px;
-
-    let slug_pt = if opts.crop_marks { 24.0f32 } else { 0.0f32 };
-    let media_w = bleed_w_pt + slug_pt * 2.0;
-    let media_h = bleed_h_pt + slug_pt * 2.0;
-
-    let bx0 = slug_pt;
-    let by0 = slug_pt;
-    let bx1 = slug_pt + bleed_w_pt;
-    let by1 = slug_pt + bleed_h_pt;
-
-    let tx0 = slug_pt + bleed_pt;
-    let ty0 = slug_pt + bleed_pt;
-    let tx1 = tx0 + trim_w_pt;
-    let ty1 = ty0 + trim_h_pt;
-
-    // Encode image stream (flattened over white for transparent areas -> print paper backing)
-    let (filter_name, img_stream) = match opts.compression {
-        PdfCompression::Flate => {
-            let rgb = flatten_rgb_over_white(&work_canvas);
-            let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&rgb, 4);
-            ("/FlateDecode", compressed)
-        }
-        PdfCompression::Jpeg(q) => {
-            let flattened = flatten_canvas_over_white(&work_canvas);
-            let jpg = encode_jpeg(&flattened, q.clamp(1, 100))?;
-            ("/DCTDecode", jpg)
-        }
-    };
-
-    // Build PDF page vector content stream
-    let mut content = String::with_capacity(if opts.crop_marks { 2048 } else { 128 });
-    let _ = writeln!(
-        content,
-        "q\n{bleed_w_pt:.4} 0 0 {bleed_h_pt:.4} {bx0:.4} {by0:.4} cm\n/Im0 Do\nQ"
-    );
-
-    if opts.crop_marks {
-        emit_crop_and_registration_marks(&mut content, tx0, ty0, tx1, ty1, bleed_pt);
+/// Encodes one or more artboard canvases into a standalone multi-page print-ready PDF 1.7 document.
+/// Each page carries its own `/MediaBox`, `/BleedBox`, `/TrimBox`, optional full-bleed expansion,
+/// and optional ISO vector trim/crop marks & registration crosshairs.
+pub fn encode_multipage_pdf(pages: &[PdfPage<'_>], title: Option<&str>) -> Result<Vec<u8>> {
+    if pages.is_empty() {
+        return Err(VernisError::Codec("Cannot encode 0-page PDF".into()));
     }
 
-    let content_bytes = content.as_bytes();
-    let title = opts.title.as_deref().unwrap_or("Vernis Studio Print Export");
+    struct EncodedPage {
+        img_w: u32,
+        img_h: u32,
+        media_w: f32,
+        media_h: f32,
+        bx0: f32,
+        by0: f32,
+        bx1: f32,
+        by1: f32,
+        tx0: f32,
+        ty0: f32,
+        tx1: f32,
+        ty1: f32,
+        filter_name: &'static str,
+        img_stream: Vec<u8>,
+        content_bytes: Vec<u8>,
+    }
+
+    let mut encoded_pages = Vec::with_capacity(pages.len());
+    let mut est_bytes = 2048usize;
+
+    for page in pages {
+        let canvas = page.canvas;
+        let opts = &page.options;
+        if canvas.width == 0 || canvas.height == 0 {
+            return Err(VernisError::Codec("Cannot encode 0-sized PDF page".into()));
+        }
+        let dpi = if opts.dpi.is_finite() && opts.dpi >= 1.0 {
+            opts.dpi
+        } else {
+            300.0
+        };
+        let pt_per_px = 72.0f32 / dpi;
+        let bleed_px_u = if opts.bleed_px.is_finite() && opts.bleed_px > 0.0 {
+            (opts.bleed_px.round() as u32).min(1024)
+        } else {
+            0
+        };
+
+        let work_canvas: std::borrow::Cow<'_, Canvas> = if bleed_px_u > 0 {
+            std::borrow::Cow::Owned(expand_canvas_bleed(canvas, bleed_px_u))
+        } else {
+            std::borrow::Cow::Borrowed(canvas)
+        };
+
+        let img_w = work_canvas.width;
+        let img_h = work_canvas.height;
+        let trim_w_pt = canvas.width as f32 * pt_per_px;
+        let trim_h_pt = canvas.height as f32 * pt_per_px;
+        let bleed_pt = bleed_px_u as f32 * pt_per_px;
+        let bleed_w_pt = img_w as f32 * pt_per_px;
+        let bleed_h_pt = img_h as f32 * pt_per_px;
+
+        let slug_pt = if opts.crop_marks { 24.0f32 } else { 0.0f32 };
+        let media_w = bleed_w_pt + slug_pt * 2.0;
+        let media_h = bleed_h_pt + slug_pt * 2.0;
+
+        let bx0 = slug_pt;
+        let by0 = slug_pt;
+        let bx1 = slug_pt + bleed_w_pt;
+        let by1 = slug_pt + bleed_h_pt;
+
+        let tx0 = slug_pt + bleed_pt;
+        let ty0 = slug_pt + bleed_pt;
+        let tx1 = tx0 + trim_w_pt;
+        let ty1 = ty0 + trim_h_pt;
+
+        let (filter_name, img_stream) = match opts.compression {
+            PdfCompression::Flate => {
+                let rgb = flatten_rgb_over_white(&work_canvas);
+                let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&rgb, 4);
+                ("/FlateDecode", compressed)
+            }
+            PdfCompression::Jpeg(q) => {
+                let flattened = flatten_canvas_over_white(&work_canvas);
+                let jpg = encode_jpeg(&flattened, q.clamp(1, 100))?;
+                ("/DCTDecode", jpg)
+            }
+        };
+
+        let mut content = String::with_capacity(if opts.crop_marks { 2048 } else { 128 });
+        let _ = writeln!(
+            content,
+            "q\n{bleed_w_pt:.4} 0 0 {bleed_h_pt:.4} {bx0:.4} {by0:.4} cm\n/Im0 Do\nQ"
+        );
+        if opts.crop_marks {
+            emit_crop_and_registration_marks(&mut content, tx0, ty0, tx1, ty1, bleed_pt);
+        }
+        let content_bytes = content.into_bytes();
+        est_bytes += img_stream.len() + content_bytes.len() + 512;
+
+        encoded_pages.push(EncodedPage {
+            img_w,
+            img_h,
+            media_w,
+            media_h,
+            bx0,
+            by0,
+            bx1,
+            by1,
+            tx0,
+            ty0,
+            tx1,
+            ty1,
+            filter_name,
+            img_stream,
+            content_bytes,
+        });
+    }
+
+    let page_count = encoded_pages.len();
+    let info_obj_id = 3 + page_count * 3;
+    let doc_title = title.unwrap_or("Vernis Studio Print Export");
 
     // Assemble PDF 1.7 with exact byte-offset xref table
-    let mut pdf = Vec::with_capacity(img_stream.len() + content_bytes.len() + 1024);
+    let mut pdf = Vec::with_capacity(est_bytes);
     pdf.extend_from_slice(b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n");
 
-    let mut offsets: Vec<usize> = Vec::with_capacity(7);
+    let mut offsets: Vec<usize> = Vec::with_capacity(info_obj_id + 1);
     offsets.push(0); // Object 0 (free entry)
 
     // 1 0 obj: Catalog
     offsets.push(pdf.len());
     pdf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-    // 2 0 obj: Pages
+    // 2 0 obj: Pages tree
     offsets.push(pdf.len());
-    pdf.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-
-    // 3 0 obj: Page
-    offsets.push(pdf.len());
-    let page_dict = format!(
-        "3 0 obj\n<< /Type /Page /Parent 2 0 R \
-         /MediaBox [0 0 {media_w:.4} {media_h:.4}] \
-         /BleedBox [{bx0:.4} {by0:.4} {bx1:.4} {by1:.4}] \
-         /TrimBox [{tx0:.4} {ty0:.4} {tx1:.4} {ty1:.4}] \
-         /Resources << /XObject << /Im0 4 0 R >> >> \
-         /Contents 5 0 R >>\nendobj\n"
+    let kids: Vec<String> = (0..page_count)
+        .map(|i| format!("{} 0 R", 3 + i * 3))
+        .collect();
+    let pages_dict = format!(
+        "2 0 obj\n<< /Type /Pages /Kids [{}] /Count {page_count} >>\nendobj\n",
+        kids.join(" ")
     );
-    pdf.extend_from_slice(page_dict.as_bytes());
+    pdf.extend_from_slice(pages_dict.as_bytes());
 
-    // 4 0 obj: Image XObject
-    offsets.push(pdf.len());
-    let img_header = format!(
-        "4 0 obj\n<< /Type /XObject /Subtype /Image /Width {img_w} /Height {img_h} \
-         /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter {filter_name} /Length {} >>\nstream\n",
-        img_stream.len()
-    );
-    pdf.extend_from_slice(img_header.as_bytes());
-    pdf.extend_from_slice(&img_stream);
-    pdf.extend_from_slice(b"\nendstream\nendobj\n");
+    // Emit each page triplet: (Page, Image XObject, Content Stream)
+    for (idx, ep) in encoded_pages.iter().enumerate() {
+        let page_id = 3 + idx * 3;
+        let img_id = page_id + 1;
+        let cs_id = page_id + 2;
 
-    // 5 0 obj: Page Content Stream
-    offsets.push(pdf.len());
-    let cs_header = format!(
-        "5 0 obj\n<< /Length {} >>\nstream\n",
-        content_bytes.len()
-    );
-    pdf.extend_from_slice(cs_header.as_bytes());
-    pdf.extend_from_slice(content_bytes);
-    pdf.extend_from_slice(b"\nendstream\nendobj\n");
+        offsets.push(pdf.len());
+        let page_dict = format!(
+            "{page_id} 0 obj\n<< /Type /Page /Parent 2 0 R \
+             /MediaBox [0 0 {:.4} {:.4}] \
+             /BleedBox [{:.4} {:.4} {:.4} {:.4}] \
+             /TrimBox [{:.4} {:.4} {:.4} {:.4}] \
+             /Resources << /XObject << /Im0 {img_id} 0 R >> >> \
+             /Contents {cs_id} 0 R >>\nendobj\n",
+            ep.media_w,
+            ep.media_h,
+            ep.bx0,
+            ep.by0,
+            ep.bx1,
+            ep.by1,
+            ep.tx0,
+            ep.ty0,
+            ep.tx1,
+            ep.ty1
+        );
+        pdf.extend_from_slice(page_dict.as_bytes());
 
-    // 6 0 obj: Info Dictionary
+        offsets.push(pdf.len());
+        let img_header = format!(
+            "{img_id} 0 obj\n<< /Type /XObject /Subtype /Image /Width {} /Height {} \
+             /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter {} /Length {} >>\nstream\n",
+            ep.img_w,
+            ep.img_h,
+            ep.filter_name,
+            ep.img_stream.len()
+        );
+        pdf.extend_from_slice(img_header.as_bytes());
+        pdf.extend_from_slice(&ep.img_stream);
+        pdf.extend_from_slice(b"\nendstream\nendobj\n");
+
+        offsets.push(pdf.len());
+        let cs_header = format!(
+            "{cs_id} 0 obj\n<< /Length {} >>\nstream\n",
+            ep.content_bytes.len()
+        );
+        pdf.extend_from_slice(cs_header.as_bytes());
+        pdf.extend_from_slice(&ep.content_bytes);
+        pdf.extend_from_slice(b"\nendstream\nendobj\n");
+    }
+
+    // Info Dictionary
     offsets.push(pdf.len());
     let info = format!(
-        "6 0 obj\n<< /Producer (Vernis {} PDF 1.7 Engine) /Title ({}) >>\nendobj\n",
+        "{info_obj_id} 0 obj\n<< /Producer (Vernis {} PDF 1.7 Engine) /Title ({}) >>\nendobj\n",
         crate::VERSION,
-        escape_pdf_string(title)
+        escape_pdf_string(doc_title)
     );
     pdf.extend_from_slice(info.as_bytes());
 
@@ -183,7 +272,7 @@ pub fn encode_pdf(canvas: &Canvas, opts: &PdfOptions) -> Result<Vec<u8>> {
     pdf.extend_from_slice(xref.as_bytes());
 
     let trailer = format!(
-        "trailer\n<< /Size {obj_count} /Root 1 0 R /Info 6 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n"
+        "trailer\n<< /Size {obj_count} /Root 1 0 R /Info {info_obj_id} 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n"
     );
     pdf.extend_from_slice(trailer.as_bytes());
 
@@ -437,5 +526,74 @@ mod tests {
         let txt = String::from_utf8_lossy(&bytes);
         assert!(txt.contains("/Filter /DCTDecode"));
         assert!(txt.ends_with("%%EOF\n"));
+    }
+
+    #[test]
+    fn test_multipage_pdf_17_independent_boxes_and_xref() {
+        let p1 = Canvas::filled(200, 100, Color::from_rgb8(12, 24, 48));
+        let p2 = Canvas::filled(150, 240, Color::from_rgb8(48, 12, 36));
+        let p3 = Canvas::filled(180, 180, Color::from_rgb8(12, 48, 32));
+        let pages = [
+            PdfPage {
+                canvas: &p1,
+                options: PdfOptions {
+                    dpi: 300.0,
+                    bleed_px: 12.0,
+                    crop_marks: true,
+                    compression: PdfCompression::Flate,
+                    title: None,
+                },
+            },
+            PdfPage {
+                canvas: &p2,
+                options: PdfOptions {
+                    dpi: 300.0,
+                    bleed_px: 0.0,
+                    crop_marks: false,
+                    compression: PdfCompression::Jpeg(88),
+                    title: None,
+                },
+            },
+            PdfPage {
+                canvas: &p3,
+                options: PdfOptions {
+                    dpi: 150.0,
+                    bleed_px: 8.0,
+                    crop_marks: true,
+                    compression: PdfCompression::Flate,
+                    title: None,
+                },
+            },
+        ];
+
+        assert!(encode_multipage_pdf(&[], None).is_err());
+
+        let bytes = encode_multipage_pdf(&pages, Some("Campaign Book")).unwrap();
+        assert!(bytes.starts_with(b"%PDF-1.7\n"));
+        let txt = String::from_utf8_lossy(&bytes);
+        assert!(txt.contains("/Kids [3 0 R 6 0 R 9 0 R] /Count 3"));
+        assert_eq!(txt.matches("/Type /Page ").count(), 3);
+        assert!(txt.contains("xref\n0 13\n"));
+        assert!(txt.ends_with("%%EOF\n"));
+
+        // Verify byte-exact xref offsets for all 12 objects (1..=12)
+        let sx_marker = b"startxref\n";
+        let sx_pos = bytes
+            .windows(sx_marker.len())
+            .rposition(|w| w == sx_marker)
+            .unwrap();
+        let tail_ascii = std::str::from_utf8(&bytes[sx_pos + sx_marker.len()..]).unwrap();
+        let xref_off: usize = tail_ascii.lines().next().unwrap().trim().parse().unwrap();
+        let xref_ascii = std::str::from_utf8(&bytes[xref_off..sx_pos]).unwrap();
+        for (idx, line) in xref_ascii.lines().skip(3).take(12).enumerate() {
+            let obj_num = idx + 1;
+            let obj_off: usize = line[..10].parse().unwrap();
+            let expected = format!("{obj_num} 0 obj");
+            assert_eq!(
+                &bytes[obj_off..obj_off + expected.len()],
+                expected.as_bytes(),
+                "multi-page xref mismatch for obj {obj_num}"
+            );
+        }
     }
 }

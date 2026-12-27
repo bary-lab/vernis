@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use crate::barcode::Code128;
 use crate::blend::{apply_alpha_mask, apply_canvas_mask, composite_canvas, BlendMode};
 use crate::canvas::{num_threads, Canvas};
+use crate::chart::{render_chart_to_canvas, ChartSpec};
 use crate::codec::load_image;
 use crate::color::Color;
 use crate::error::{Result, VernisError};
@@ -189,6 +190,10 @@ pub enum LayerKind {
     /// Physically-Based Multi-Core 3D Raymarched Studio Sculpture (`sculpture#hero "torus-knot"`).
     Sculpture {
         spec: SculptureSpec,
+    },
+    /// First-class native vector data-viz chart (`chart#kpi "bar|donut|sparkline|ring"`).
+    Chart {
+        spec: ChartSpec,
     },
 }
 
@@ -457,6 +462,11 @@ fn scale_layer(layer: &mut Layer, s: f32) {
         }
         LayerKind::Qr { fg, .. } | LayerKind::Barcode { fg, .. } => {
             scale_paint(fg, s);
+        }
+        LayerKind::Chart { spec } => {
+            spec.thickness *= s;
+            spec.bar_radius *= s;
+            scale_paint(&mut spec.accent, s);
         }
         _ => {}
     }
@@ -836,6 +846,7 @@ fn render_layer_contents(
                 | LayerKind::Qr { .. }
                 | LayerKind::Barcode { .. }
                 | LayerKind::Svg { .. }
+                | LayerKind::Chart { .. }
         )
         || (!layer.shadows.is_empty() && !matches!(layer.kind, LayerKind::Sculpture { .. }))
         || (allow_backdrop_blur && layer.backdrop_blur.is_some())
@@ -979,6 +990,26 @@ fn render_layer_contents(
                 };
                 paint_mask(dst, &bc_mask, &paint, lbox);
             }
+        }
+        LayerKind::Chart { spec } => {
+            if let Some(mask) = &shape_mask {
+                for fill in &layer.fills {
+                    if !matches!(fill, Paint::None) {
+                        paint_mask(dst, mask, fill, lbox);
+                    }
+                }
+            }
+            let pad_l = layer.layout.padding[3];
+            let pad_t = layer.layout.padding[0];
+            let pad_r = layer.layout.padding[1];
+            let pad_b = layer.layout.padding[2];
+            let crect = [
+                lbox.x + pad_l,
+                lbox.y + pad_t,
+                (lbox.w - pad_l - pad_r).max(4.0),
+                (lbox.h - pad_t - pad_b).max(4.0),
+            ];
+            render_chart_to_canvas(dst, ctx.fonts, spec, crect, &mat);
         }
         LayerKind::Svg { source } => {
             let xml = if source.trim_start().starts_with('<') {
@@ -1403,7 +1434,8 @@ pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillR
         | LayerKind::Qr { .. }
         | LayerKind::Barcode { .. }
         | LayerKind::Svg { .. }
-        | LayerKind::Sculpture { .. } => Some((
+        | LayerKind::Sculpture { .. }
+        | LayerKind::Chart { .. } => Some((
             VPath::rounded_rect(
                 lbox.x,
                 lbox.y,
@@ -1490,6 +1522,7 @@ fn record_node(
         LayerKind::Barcode { .. } => "barcode",
         LayerKind::Svg { .. } => "svg",
         LayerKind::Sculpture { .. } => "sculpture",
+        LayerKind::Chart { .. } => "chart",
     };
     let (text_content, text_color, font_size, font_weight, is_curved_arc) = match &layer.kind {
         LayerKind::Text { content, style } => {

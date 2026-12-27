@@ -262,5 +262,16 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
     - `vernis-lite` (`release-lite`, `--no-default-features`): **1,202,112 bytes** (`1.15 MiB`, `vernis 4.1.0 (lite-cpu)`).
     - `vernis` GPU (`release-full`, `--features gpu`): **2,203,984 bytes** (`2.10 MiB`, `vernis 4.1.0 (full-gpu)`).
 
+- **v4.2.0** — First-Class Vector Data-Viz Charts, W3C Design Tokens / Figma Variables Import, Multi-Page Print PDF 1.7 & CI Hygiene:
+  - **Native Vector Data-Viz Chart Engine (`src/chart.rs`, `chart bar|donut|sparkline|ring`)**: Added first-class declarative vector chart layers rendering natively across PNG, WebP, SVG (`<path>`, `<circle>`, `<linearGradient>`, `<text>`), PDF 1.7, and HiDPI Retina (`--scale 2/3`): radial KPI progress `ring` with rounded gradient arcs & specular leading dot; vertical/horizontal `bar` with rounded caps, gradients, gridlines & category labels; smooth Catmull-Rom cubic-Bézier `sparkline` with vertical area-glow fill & peak highlight; and proportional annular-wedge `donut` with configurable thickness, gap angle & center readout.
+  - **W3C Design Tokens / Figma Variables JSON Importer (`src/dsl/tokens.rs`, `@tokens "brand.json";` & `--tokens`)**: Zero-dependency DTCG `$value`/`$type` & Figma Tokens nested JSON parser with chained `{alias.path}` resolution, cycle detection, W3C color/dimension object support, and dot/underscore/hyphen variable expansion (`$color_brand_primary`, `$color.brand.primary`, `$color-brand-primary`).
+  - **Multi-Page Print PDF 1.7 (`src/codec/pdf.rs`, `vernis kit --pdf`, `vernis batch --pdf`)**: Generalized PDF 1.7 exporter to `encode_multipage_pdf(&[PdfPage], title)` with per-page `/MediaBox`/`/BleedBox`/`/TrimBox`, independent Flate/DCT streams, optional ISO `--crop-marks`, and byte-exact 20-byte `xref` offset tables.
+  - **CI Hygiene (`.github/workflows/ci.yml`)**: Scoped `on.push` to `branches: [main]` only (removed `tags: ["v*"]`) so tag pushes trigger only `release.yml` without duplicate macOS CI runs.
+  - **Flagship Showcase #10**: Created `examples/tokens/fintech_brand.json` + `examples/posters/10_fintech_infographic_charts.vrn` → `examples/outputs/10_fintech_infographic_charts.png`, scoring **100/100 PASS (0 issues)** across both macOS and simulated Latin-only Linux/Windows font registries.
+  - **Verified Binary Footprint (Zero New Dependencies)**:
+    - `vernis-lite` (`release-lite`, `--no-default-features`): **1,235,344 bytes** (`1.18 MiB`, under `<= 1.25 MiB` budget).
+    - `vernis` GPU (`release-full`, `--features gpu`): **2,237,232 bytes** (`2.13 MiB`, under `<= 2.20 MiB` budget).
+
+
 
 

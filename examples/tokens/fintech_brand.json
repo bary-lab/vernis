@@ -1,0 +1,51 @@
+{
+  "$description": "Fintech & AI Infrastructure Annual Report — W3C Design Tokens (DTCG)",
+  "color": {
+    "$type": "color",
+    "palette": {
+      "obsidian": { "$value": "#050814" },
+      "midnight": { "$value": "#14103B" },
+      "cyan": { "$value": "#38BDF8" },
+      "sky": { "$value": "#7DD3FC" },
+      "indigo": { "$value": "#6366F1" },
+      "violet": { "$value": "#8B5CF6" },
+      "rose": { "$value": "#F472B6" },
+      "emerald": { "$value": "#34D399" },
+      "amber": { "$value": "#FBBF24" },
+      "white": { "$value": "#FFFFFF" },
+      "slate": { "$value": "#CBD5E1" }
+    },
+    "brand": {
+      "primary": { "$value": "{color.palette.cyan}" },
+      "secondary": { "$value": "{color.palette.indigo}" },
+      "violet": { "$value": "{color.palette.violet}" },
+      "rose": { "$value": "{color.palette.rose}" },
+      "emerald": { "$value": "{color.palette.emerald}" }
+    },
+    "surface": {
+      "canvas": { "$value": "{color.palette.obsidian}" },
+      "deep": { "$value": "{color.palette.midnight}" }
+    },
+    "text": {
+      "primary": { "$value": "{color.palette.white}" },
+      "muted": { "$value": "{color.palette.slate}" },
+      "accent": { "$value": "{color.palette.sky}" }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "card": { "$value": "26px" },
+    "bar": { "$value": "8px" },
+    "pill": { "$value": "999px" }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "gutter": { "$value": "22px" },
+    "cardPad": { "$value": "26px" }
+  },
+  "typography": {
+    "display": { "$type": "fontFamily", "$value": ["display", "sans"] },
+    "mono": { "$type": "fontFamily", "$value": ["mono"] },
+    "cjk": { "$type": "fontFamily", "$value": ["pingfang"] }
+  }
+}

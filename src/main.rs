@@ -10,7 +10,8 @@ use vernis::codec::pdf::{encode_pdf, PdfCompression, PdfOptions};
 use vernis::codec::svg_export::export_svg;
 use vernis::codec::{save_canvas, ImageFormat};
 use vernis::color::Color;
-use vernis::dsl::parse_scene;
+use vernis::dsl::tokens::load_design_tokens_file;
+use vernis::dsl::{parse_scene, parse_scene_with_tokens};
 use vernis::error::{Result, VernisError};
 use vernis::eval::{autofix_scene, evaluate_scene, render_debug_overlay};
 use vernis::font::FontRegistry;
@@ -27,15 +28,17 @@ fn print_help() {
 USAGE:\n\
   vernis <COMMAND> [OPTIONS]\n\n\
 COMMANDS:\n\
-  render <scene.vrn> -o <out.png|jpg|webp|svg|pdf> [--scale 1|2|3] [--bleed <px>] [--crop-marks]\n\
-         [--dpi 300] [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
-  kit    <scene.vrn> --presets og,twitter,ig-story,xhs,youtube -o <DIR>\n\
+  render <scene.vrn> -o <out.png|jpg|webp|svg|pdf> [--scale 1|2|3] [--tokens <brand.json>]\n\
+         [--bleed <px>] [--crop-marks] [--dpi 300] [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
+  kit    <scene.vrn> --presets og,twitter,ig-story,xhs,youtube -o <DIR> [--tokens <brand.json>]\n\
          [--format png|jpg|webp|svg|pdf] [--scale 1] [--autofix] [--contact-sheet <sheet.png>]\n\
+         [--pdf <campaign_book.pdf>] [--bleed <px>] [--crop-marks]\n\
   studio <scene.vrn> [--port 4174] [--host 127.0.0.1]\n\
   batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg|pdf]\n\
-         [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5] [--quality 90]\n\
-  eval   <scene.vrn> [--autofix] [--render <out.png>] [--debug-overlay <dbg.png>]\n\
-         [--before-after <cmp.png>] [--json]\n\
+         [--tokens <brand.json>] [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5]\n\
+         [--pdf <deck.pdf>] [--bleed <px>] [--crop-marks] [--quality 90]\n\
+  eval   <scene.vrn> [--tokens <brand.json>] [--autofix] [--render <out.png>]\n\
+         [--debug-overlay <dbg.png>] [--before-after <cmp.png>] [--json]\n\
   inspect fonts [filter]            List discovered system/custom fonts\n\
   inspect lut <preset|file.cube>    Inspect a 3D LUT preset or .cube file\n\
   inspect scene <scene.vrn>         Dump layout bounding boxes for a scene\n\
@@ -100,6 +103,7 @@ fn cmd_render(args: &[String]) -> Result<()> {
     let mut dpi: f32 = 300.0;
     let mut pdf_jpeg = false;
     let mut params: HashMap<String, String> = HashMap::new();
+    let mut token_files: Vec<PathBuf> = Vec::new();
     let mut font_dirs: Vec<PathBuf> = Vec::new();
     let mut stats = false;
 
@@ -146,6 +150,12 @@ fn cmd_render(args: &[String]) -> Result<()> {
             }
             "--crop-marks" => crop_marks = true,
             "--pdf-jpeg" => pdf_jpeg = true,
+            "--tokens" => {
+                i += 1;
+                token_files.push(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing JSON path after --tokens".into())
+                })?));
+            }
             "-p" | "--param" => {
                 i += 1;
                 let kv = args
@@ -193,7 +203,13 @@ fn cmd_render(args: &[String]) -> Result<()> {
 
     let src = std::fs::read_to_string(&in_path)?;
     let base_dir = in_path.parent().unwrap_or_else(|| Path::new("."));
-    let scene = parse_scene(&src, &params, base_dir)?.scaled(scale)?;
+    let mut tokens = HashMap::new();
+    for tf in &token_files {
+        for (k, v) in load_design_tokens_file(tf)? {
+            tokens.insert(k, v);
+        }
+    }
+    let scene = parse_scene_with_tokens(&src, &params, &tokens, base_dir)?.scaled(scale)?;
 
     let mut fonts = FontRegistry::new_system();
     for dir in &font_dirs {
@@ -269,6 +285,10 @@ fn cmd_batch(args: &[String]) -> Result<()> {
     let mut pattern = "{{id | {{index}}}}".to_string();
     let mut contact_sheet: Option<PathBuf> = None;
     let mut cols: u32 = 5;
+    let mut pdf_deck: Option<PathBuf> = None;
+    let mut bleed_px: f32 = 0.0;
+    let mut crop_marks = false;
+    let mut token_files: Vec<PathBuf> = Vec::new();
 
     let mut i = 0;
     while i < args.len() {
@@ -329,6 +349,27 @@ fn cmd_batch(args: &[String]) -> Result<()> {
                     .parse()
                     .map_err(|_| VernisError::Cli("Invalid --cols".into()))?;
             }
+            "--pdf" => {
+                i += 1;
+                pdf_deck = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --pdf".into())
+                })?));
+            }
+            "--bleed" => {
+                i += 1;
+                bleed_px = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --bleed".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --bleed".into()))?;
+            }
+            "--crop-marks" => crop_marks = true,
+            "--tokens" => {
+                i += 1;
+                token_files.push(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing JSON path after --tokens".into())
+                })?));
+            }
             "--backend" => {
                 i += 1;
                 let b = args
@@ -349,6 +390,12 @@ fn cmd_batch(args: &[String]) -> Result<()> {
         i += 1;
     }
 
+    let mut tokens = HashMap::new();
+    for tf in &token_files {
+        for (k, v) in load_design_tokens_file(tf)? {
+            tokens.insert(k, v);
+        }
+    }
     let cfg = BatchConfig {
         template_path: tmpl
             .ok_or_else(|| VernisError::Cli("Missing template .vrn path".into()))?,
@@ -359,6 +406,13 @@ fn cmd_batch(args: &[String]) -> Result<()> {
         filename_pattern: pattern,
         contact_sheet,
         contact_cols: cols,
+        pdf_deck,
+        pdf_options: PdfOptions {
+            bleed_px,
+            crop_marks,
+            ..Default::default()
+        },
+        tokens,
     };
 
     let fonts = FontRegistry::new_system();
@@ -370,6 +424,9 @@ fn cmd_batch(args: &[String]) -> Result<()> {
     if let Some(sheet) = summary.contact_sheet {
         println!("Contact sheet: {}", sheet.display());
     }
+    if let Some(pdf) = summary.pdf_deck {
+        println!("Multi-page PDF deck: {}", pdf.display());
+    }
     Ok(())
 }
 
@@ -380,12 +437,19 @@ fn cmd_eval(args: &[String]) -> Result<()> {
     let mut render_out: Option<PathBuf> = None;
     let mut debug_out: Option<PathBuf> = None;
     let mut cmp_out: Option<PathBuf> = None;
+    let mut token_files: Vec<PathBuf> = Vec::new();
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--autofix" => autofix = true,
             "--json" => json_out = true,
+            "--tokens" => {
+                i += 1;
+                token_files.push(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing JSON path after --tokens".into())
+                })?));
+            }
             "--render" | "-o" | "--out" => {
                 i += 1;
                 render_out = Some(PathBuf::from(args.get(i).ok_or_else(|| {
@@ -414,7 +478,13 @@ fn cmd_eval(args: &[String]) -> Result<()> {
         input.ok_or_else(|| VernisError::Cli("Usage: vernis eval <scene.vrn> [--autofix]".into()))?;
     let src = std::fs::read_to_string(&in_path)?;
     let base_dir = in_path.parent().unwrap_or_else(|| Path::new("."));
-    let scene = parse_scene(&src, &HashMap::new(), base_dir)?;
+    let mut tokens = HashMap::new();
+    for tf in &token_files {
+        for (k, v) in load_design_tokens_file(tf)? {
+            tokens.insert(k, v);
+        }
+    }
+    let scene = parse_scene_with_tokens(&src, &HashMap::new(), &tokens, base_dir)?;
     let fonts = FontRegistry::new_system();
 
     if autofix {
@@ -678,7 +748,9 @@ fn cmd_kit(args: &[String]) -> Result<()> {
     let mut scale: f32 = 1.0;
     let mut autofix = false;
     let mut params: HashMap<String, String> = HashMap::new();
+    let mut token_files: Vec<PathBuf> = Vec::new();
     let mut contact_sheet: Option<PathBuf> = None;
+    let mut pdf_book: Option<PathBuf> = None;
     let mut bleed_px: f32 = 0.0;
     let mut crop_marks = false;
 
@@ -736,6 +808,18 @@ fn cmd_kit(args: &[String]) -> Result<()> {
                     VernisError::Cli("Missing path after --contact-sheet".into())
                 })?));
             }
+            "--pdf" => {
+                i += 1;
+                pdf_book = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --pdf".into())
+                })?));
+            }
+            "--tokens" => {
+                i += 1;
+                token_files.push(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing JSON path after --tokens".into())
+                })?));
+            }
             "--bleed" => {
                 i += 1;
                 bleed_px = args
@@ -769,6 +853,12 @@ fn cmd_kit(args: &[String]) -> Result<()> {
     })?;
     let presets = KitPreset::parse_list(&presets_str)?;
     let fonts = FontRegistry::new_system();
+    let mut tokens = HashMap::new();
+    for tf in &token_files {
+        for (k, v) in load_design_tokens_file(tf)? {
+            tokens.insert(k, v);
+        }
+    }
     let cfg = KitConfig {
         template_path,
         presets,
@@ -778,7 +868,9 @@ fn cmd_kit(args: &[String]) -> Result<()> {
         scale,
         autofix,
         params,
+        tokens,
         contact_sheet,
+        pdf_book,
         pdf_options: PdfOptions {
             bleed_px,
             crop_marks,
@@ -802,6 +894,9 @@ fn cmd_kit(args: &[String]) -> Result<()> {
     }
     if let Some(sheet) = &summary.contact_sheet {
         println!("Contact sheet: {}", sheet.display());
+    }
+    if let Some(pdf) = &summary.pdf_book {
+        println!("Multi-page PDF book: {}", pdf.display());
     }
     println!(
         "Kit complete: {} sizes exported in {:.1} ms",

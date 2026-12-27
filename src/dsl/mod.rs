@@ -1,11 +1,13 @@
 pub mod csv;
 pub mod json;
+pub mod tokens;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::blend::BlendMode;
+use crate::chart::{ChartKind, ChartSpec};
 use crate::color::Color;
 use crate::error::{Result, VernisError};
 use crate::filter::{BackdropBlurSpec, ShadowSpec};
@@ -20,15 +22,28 @@ use crate::text::{TextAlign, TextStyle};
 use crate::vector::{FillRule, LineCap, LineJoin};
 
 /// Parses a Vernis `.vrn` pipeline DSL source string into a `Scene`, interpolating
-/// `{{param | default}}` placeholders and `$var` bindings.
+/// `{{param | default}}` placeholders, `@tokens` W3C Design Tokens, and `$var` bindings.
 pub fn parse_scene(
     source: &str,
     params: &HashMap<String, String>,
     base_dir: &Path,
 ) -> Result<Scene> {
+    parse_scene_with_tokens(source, params, &HashMap::new(), base_dir)
+}
+
+/// Parses a Vernis `.vrn` DSL source string with preloaded W3C Design Tokens / CLI `--tokens` variables.
+pub fn parse_scene_with_tokens(
+    source: &str,
+    params: &HashMap<String, String>,
+    preloaded_tokens: &HashMap<String, String>,
+    base_dir: &Path,
+) -> Result<Scene> {
     let interpolated = interpolate_templates(source, params);
     let cleaned = strip_comments(&interpolated);
     let mut p = DslParser::new(&cleaned, base_dir);
+    for (k, v) in preloaded_tokens {
+        p.vars.insert(k.clone(), v.clone());
+    }
     p.parse_document()
 }
 
@@ -246,6 +261,20 @@ impl<'a> DslParser<'a> {
                 let raw_val = self.read_until_stmt_end();
                 let resolved = self.expand_vars(&raw_val);
                 self.vars.insert(name, resolved);
+            } else if self.starts_with("@tokens") {
+                self.pos += "@tokens".len();
+                let raw_path = self.read_until_stmt_end();
+                let tok_rel = unquote(&self.expand_vars(&raw_path));
+                let p = Path::new(&tok_rel);
+                let full = if p.is_absolute() {
+                    p.to_path_buf()
+                } else {
+                    self.base_dir.join(p)
+                };
+                let loaded = tokens::load_design_tokens_file(&full)?;
+                for (k, v) in loaded {
+                    self.vars.insert(k, v);
+                }
             } else if self.starts_with("@style") {
                 self.pos += "@style".len();
                 let name = self.consume_ident()?;
@@ -443,6 +472,7 @@ impl<'a> DslParser<'a> {
                 | "barcode"
                 | "svg"
                 | "sculpture"
+                | "chart"
         );
         if !is_node_kw {
             return false;
@@ -492,6 +522,9 @@ impl<'a> DslParser<'a> {
                 "sculpture" => LayerKind::Sculpture {
                     spec: SculptureSpec::default(),
                 },
+                "chart" => LayerKind::Chart {
+                    spec: ChartSpec::default(),
+                },
                 _ => {
                     return Err(VernisError::Parse(format!(
                         "Unknown layer type '{kind_kw}'"
@@ -523,6 +556,9 @@ impl<'a> DslParser<'a> {
                 LayerKind::Sculpture { spec } => {
                     spec.kind = SculptureKind::parse(&expanded)?;
                 }
+                LayerKind::Chart { spec } => {
+                    spec.kind = ChartKind::parse(&expanded)?;
+                }
                 _ => {}
             }
         } else if self.bytes.get(self.pos) == Some(&b'$') {
@@ -542,7 +578,23 @@ impl<'a> DslParser<'a> {
                 LayerKind::Sculpture { spec } => {
                     spec.kind = SculptureKind::parse(&resolved)?;
                 }
+                LayerKind::Chart { spec } => {
+                    spec.kind = ChartKind::parse(&resolved)?;
+                }
                 _ => {}
+            }
+        } else if matches!(layer.kind, LayerKind::Chart { .. })
+            && !self.starts_with("use(")
+            && self.bytes.get(self.pos).is_some_and(u8::is_ascii_alphabetic)
+        {
+            // Support unquoted shorthand: `chart#id bar { ... }` or `chart bar#id { ... }`
+            let kind_tok = self.consume_ident()?;
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.kind = ChartKind::parse(&kind_tok)?;
+            }
+            if self.bytes.get(self.pos) == Some(&b'#') {
+                self.pos += 1;
+                layer.id = self.consume_ident()?;
             }
         }
 
@@ -654,7 +706,7 @@ impl<'a> DslParser<'a> {
         if let Some(var_name) = trimmed.strip_prefix('$')
             && var_name
                 .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
             && let Some(val) = self.vars.get(var_name)
         {
             return eval_color_helpers(val);
@@ -672,9 +724,15 @@ impl<'a> DslParser<'a> {
                 let start = i + 1;
                 let mut end = start;
                 while end < bytes.len()
-                    && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_' || bytes[end] == b'-')
+                    && (bytes[end].is_ascii_alphanumeric()
+                        || bytes[end] == b'_'
+                        || bytes[end] == b'-'
+                        || bytes[end] == b'.')
                 {
                     end += 1;
+                }
+                while end > start && bytes[end - 1] == b'.' {
+                    end -= 1;
                 }
                 if end > start {
                     let name = &input[start..end];
@@ -802,11 +860,15 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
             layer.layout.align_self = Some(parse_align(val)?);
         }
         "gap" => {
-            let nums = parse_f32_list(val)?;
-            if nums.len() == 1 {
-                layer.layout.gap = [nums[0], nums[0]];
-            } else if nums.len() >= 2 {
-                layer.layout.gap = [nums[0], nums[1]];
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.gap = parse_f32(val)?;
+            } else {
+                let nums = parse_f32_list(val)?;
+                if nums.len() == 1 {
+                    layer.layout.gap = [nums[0], nums[0]];
+                } else if nums.len() >= 2 {
+                    layer.layout.gap = [nums[0], nums[1]];
+                }
             }
         }
         "p" | "padding" => layer.layout.padding = parse_box_edges(val)?,
@@ -827,6 +889,11 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
         }
         "r" | "radius" | "corner-radius" => {
             let nums = parse_f32_list(val)?;
+            if let LayerKind::Chart { spec } = &mut layer.kind
+                && nums.len() == 1
+            {
+                spec.bar_radius = nums[0];
+            }
             layer.corner_radii = match nums.len() {
                 1 => [nums[0]; 4],
                 2 => [nums[0], nums[1], nums[0], nums[1]],
@@ -852,6 +919,13 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
                         layer.fills.push(paint);
                     } else {
                         *fg = paint;
+                    }
+                }
+                LayerKind::Chart { spec } => {
+                    if key == "bg" {
+                        layer.fills.push(paint);
+                    } else {
+                        spec.accent = paint;
                     }
                 }
                 _ => layer.fills.push(paint),
@@ -1138,6 +1212,98 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
         "inner-ratio" => {
             if let LayerKind::Star { inner_ratio, .. } = &mut layer.kind {
                 *inner_ratio = parse_f32(val)?;
+            }
+        }
+        // Native Vector Chart properties (`chart bar|donut|sparkline|ring`)
+        "type" | "chart-type" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.kind = ChartKind::parse(&unquote(val))?;
+            }
+        }
+        "values" | "series" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.values = parse_f32_list(&val.replace(',', " "))?;
+            }
+        }
+        "labels" | "categories" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.labels = split_tokens_preserving_parens(&val.replace(',', " "))
+                    .into_iter()
+                    .map(|t| unquote(&t))
+                    .collect();
+            }
+        }
+        "colors" | "palette" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                let toks = split_tokens_preserving_parens(&val.replace(',', " "));
+                let mut cols = Vec::with_capacity(toks.len());
+                for t in toks {
+                    cols.push(Color::parse(&t)?);
+                }
+                spec.colors = cols;
+            }
+        }
+        "track" | "track-color" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.track_color = Color::parse(val)?;
+            }
+        }
+        "grid" | "grid-color" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                let l = val.trim().to_ascii_lowercase();
+                if l == "none" || l == "false" || l == "off" {
+                    spec.show_grid = false;
+                    spec.grid_color = None;
+                } else {
+                    spec.show_grid = true;
+                    spec.grid_color = Some(Color::parse(val)?);
+                }
+            }
+        }
+        "label-color" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.label_color = Color::parse(val)?;
+            }
+        }
+        "thickness" | "line-width" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.thickness = parse_f32(val)?;
+            }
+        }
+        "bar-radius" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.bar_radius = parse_f32(val)?;
+            }
+        }
+        "orientation" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                let l = unquote(val).to_ascii_lowercase();
+                spec.horizontal = l == "horizontal" || l == "h" || l == "row";
+            }
+        }
+        "center-label" | "value-label" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.center_label = Some(unquote(val));
+            }
+        }
+        "center-sub" | "sub-label" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.center_sub = Some(unquote(val));
+            }
+        }
+        "max" | "max-value" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.max_value = Some(parse_f32(val)?);
+            }
+        }
+        "area-opacity" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.area_opacity = parse_f32(val)?.clamp(0.0, 1.0);
+            }
+        }
+        "show-peak" | "peak" => {
+            if let LayerKind::Chart { spec } = &mut layer.kind {
+                spec.show_peak = parse_bool(val)?;
             }
         }
         _ => {

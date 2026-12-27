@@ -2,6 +2,7 @@ pub mod barcode;
 pub mod batch;
 pub mod blend;
 pub mod canvas;
+pub mod chart;
 pub mod codec;
 pub mod color;
 pub mod dsl;

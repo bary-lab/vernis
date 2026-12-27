@@ -10,11 +10,11 @@ use std::time::Instant;
 
 use crate::blend::{composite_canvas, BlendMode};
 use crate::canvas::Canvas;
-use crate::codec::pdf::{encode_pdf, PdfOptions};
+use crate::codec::pdf::{encode_multipage_pdf, encode_pdf, PdfOptions, PdfPage};
 use crate::codec::svg_export::export_svg;
 use crate::codec::{encode_canvas, save_canvas, ImageFormat};
 use crate::color::Color;
-use crate::dsl::parse_scene;
+use crate::dsl::parse_scene_with_tokens;
 use crate::error::{Result, VernisError};
 use crate::eval::{autofix_scene, evaluate_scene};
 use crate::filter::{render_drop_shadow, ShadowSpec};
@@ -115,7 +115,9 @@ pub struct KitConfig {
     pub scale: f32,
     pub autofix: bool,
     pub params: HashMap<String, String>,
+    pub tokens: HashMap<String, String>,
     pub contact_sheet: Option<PathBuf>,
+    pub pdf_book: Option<PathBuf>,
     pub pdf_options: PdfOptions,
 }
 
@@ -133,6 +135,7 @@ pub struct KitItemResult {
 pub struct KitSummary {
     pub items: Vec<KitItemResult>,
     pub contact_sheet: Option<PathBuf>,
+    pub pdf_book: Option<PathBuf>,
     pub total_elapsed_ms: f64,
 }
 
@@ -209,11 +212,12 @@ pub fn run_kit(cfg: &KitConfig, fonts: &FontRegistry) -> Result<KitSummary> {
 
     let mut items = Vec::with_capacity(cfg.presets.len());
     let mut sheet_entries: Vec<(KitPreset, Canvas, Option<u8>)> = Vec::new();
+    let need_canvas = cfg.contact_sheet.is_some() || cfg.pdf_book.is_some();
 
     for preset in &cfg.presets {
         let t0 = Instant::now();
         let params = build_responsive_params(preset, &cfg.params);
-        let parsed = parse_scene(&template_src, &params, &base_dir)?;
+        let parsed = parse_scene_with_tokens(&template_src, &params, &cfg.tokens, &base_dir)?;
 
         // If the template dynamically bound canvas WxH via `{{width}}x{{height}}`, keep its exact responsive
         // layout intact; otherwise retarget its dimensions automatically!
@@ -239,8 +243,8 @@ pub fn run_kit(cfg: &KitConfig, fonts: &FontRegistry) -> Result<KitSummary> {
         let final_canvas = if cfg.format == ImageFormat::Svg {
             let svg = export_svg(&scaled_scene, fonts);
             std::fs::write(&out_path, svg)?;
-            if cfg.contact_sheet.is_some() {
-                Some(render_scene(&scene, fonts)?.canvas)
+            if need_canvas {
+                Some(render_scene(&scaled_scene, fonts)?.canvas)
             } else {
                 None
             }
@@ -257,7 +261,7 @@ pub fn run_kit(cfg: &KitConfig, fonts: &FontRegistry) -> Result<KitSummary> {
                 fmt => encode_canvas(&rendered.canvas, fmt, cfg.quality)?,
             };
             std::fs::write(&out_path, bytes)?;
-            if cfg.contact_sheet.is_some() {
+            if need_canvas {
                 Some(rendered.canvas)
             } else {
                 None
@@ -287,9 +291,31 @@ pub fn run_kit(cfg: &KitConfig, fonts: &FontRegistry) -> Result<KitSummary> {
         contact_sheet_out = Some(sheet_path.clone());
     }
 
+    let mut pdf_book_out = None;
+    if let Some(pdf_path) = &cfg.pdf_book
+        && !sheet_entries.is_empty()
+    {
+        let pages: Vec<PdfPage<'_>> = sheet_entries
+            .iter()
+            .map(|(_, c, _)| PdfPage {
+                canvas: c,
+                options: cfg.pdf_options.clone(),
+            })
+            .collect();
+        let pdf_bytes = encode_multipage_pdf(&pages, Some(&format!("{stem} Campaign Book")))?;
+        if let Some(parent) = pdf_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(pdf_path, pdf_bytes)?;
+        pdf_book_out = Some(pdf_path.clone());
+    }
+
     Ok(KitSummary {
         items,
         contact_sheet: contact_sheet_out,
+        pdf_book: pdf_book_out,
         total_elapsed_ms: t_all.elapsed().as_secs_f64() * 1000.0,
     })
 }

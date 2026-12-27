@@ -247,6 +247,27 @@ fn emit_layer(
                 let _ = writeln!(body, "{pad}  <path d=\"{bd}\" fill=\"{fref}\"/>");
             }
         }
+        LayerKind::Chart { spec } => {
+            if let Some(d) = &shape_d {
+                for f in &layer.fills {
+                    let fref = emit_paint_ref(f, defs, counter, lbox.w, lbox.h);
+                    if fref != "none" {
+                        let _ = writeln!(body, "{pad}  <path d=\"{d}\" fill=\"{fref}\"/>");
+                    }
+                }
+            }
+            let pad_l = layer.layout.padding[3];
+            let pad_t = layer.layout.padding[0];
+            let pad_r = layer.layout.padding[1];
+            let pad_b = layer.layout.padding[2];
+            let crect = [
+                lbox.x + pad_l,
+                lbox.y + pad_t,
+                (lbox.w - pad_l - pad_r).max(4.0),
+                (lbox.h - pad_t - pad_b).max(4.0),
+            ];
+            crate::chart::emit_chart_svg(spec, crect, defs, body, counter, &pad);
+        }
         _ => {
             if let Some(d) = &shape_d {
                 for f in &layer.fills {
@@ -313,6 +334,20 @@ fn emit_layer(
     }
 
     let _ = writeln!(body, "{pad}</g>");
+}
+
+pub(crate) fn emit_paint_ref_pub(
+    paint: &Paint,
+    defs: &mut String,
+    counter: &mut usize,
+    w: f32,
+    h: f32,
+) -> String {
+    emit_paint_ref(paint, defs, counter, w, h)
+}
+
+pub(crate) fn xml_escape_pub(s: &str) -> String {
+    xml_escape(s)
 }
 
 fn emit_paint_ref(
