@@ -1,425 +1,444 @@
 // Vernis Commercial Showcase #4: App Store Phone Mockup Showcase Long Image (1242x2400)
-// Art direction: Apple Keynote / App Store Editor's Choice hero with Brushed Titanium iPhone frame,
-// Dynamic Island, clipped dark-glass iOS UI with crisp SVG vector icons, screen specular reflection & floating glass callouts
+// Art direction: Apple Design Award Keynote Showcase — domain-warped cosmic liquid-silk + caustics + topography,
+// Brushed-Titanium Pro iPhone displaying a REAL live miniature 3D poster editor (embedded PBR raymarched
+// liquid-ribbon sculpture with Bezier handles, live RGB curve, 16-bar histogram & 3D LUT film-strip!),
+// 3D-tilted Apple Liquid Glass refractive callout cards & Bento feature strip.
 
 $cyan    = "#38BDF8";
 $emerald = "#34D399";
 $violet  = "#A78BFA";
 
-@style float_pill {
-  radius: 22;
-  smooth: 0.6;
-  padding: 16 24;
-  fill: linear(145deg, rgba(18,24,42,0.80), rgba(10,14,26,0.64));
-  stroke: 1.5 inside linear(145deg, rgba(255,255,255,0.50), rgba(255,255,255,0.08));
-  backdrop-blur: 28 saturate(1.5) brightness(1.06);
-  shadow: 0 24 54 rgba(0,0,0,0.58);
+@style float_glass {
+  radius: 24;
+  smooth: 0.65;
+  padding: 18 22;
+  fill: linear(145deg, rgba(255,255,255,0.16) 0%, rgba(12,18,36,0.74) 55%, rgba(8,12,24,0.86) 100%);
+  stroke: 1.5 inside linear(135deg, rgba(255,255,255,0.72), rgba(255,255,255,0.12) 55%, rgba(56,189,248,0.48));
+  backdrop-blur: 24 saturate(1.62) brightness(1.06) refract(14);
+  shadow: 0 28 62 rgba(0,0,0,0.68);
   display: flex-row;
   align: center;
   gap: 14;
 }
 
 @style bento_card {
-  radius: 24;
-  smooth: 0.6;
+  radius: 26;
+  smooth: 0.65;
   padding: 26 24;
-  fill: linear(155deg, rgba(255,255,255,0.10), rgba(255,255,255,0.025));
-  stroke: 1.2 inside linear(145deg, rgba(255,255,255,0.34), rgba(255,255,255,0.05));
-  backdrop-blur: 22 saturate(1.35);
-  shadow: 0 18 42 rgba(0,0,0,0.42);
+  fill: linear(150deg, rgba(255,255,255,0.12) 0%, rgba(10,14,28,0.72) 100%);
+  stroke: 1.3 inside linear(140deg, rgba(255,255,255,0.50), rgba(255,255,255,0.08) 55%, rgba(56,189,248,0.34));
+  backdrop-blur: 22 saturate(1.48) refract(12);
+  shadow: 0 22 50 rgba(0,0,0,0.54);
   display: flex-col;
-  gap: 10;
+  justify: space-between;
 }
 
 canvas 1242x2400 {
-  bg: mesh(#050814,
-    (0.50 0.14 0.56 rgba(56,189,248,0.24)),
-    (0.18 0.52 0.50 rgba(99,102,241,0.30)),
-    (0.84 0.58 0.52 rgba(16,185,129,0.22)),
-    (0.50 0.90 0.55 rgba(139,92,246,0.24))
-  );
+  // 1. Flowing Cinema-4D deep sapphire-emerald liquid silk waves backdrop
+  bg: silk-waves(#040714, #141744, #0284C7, #10B981, 1.05, 18deg);
 
   |> grade {
-    contrast: 0.04;
-    bloom: 0.76 20 0.20 #BAE6FD;
-    vignette: 0.36 0.68 0.45 #02040A;
+    contrast: 0.05;
+    bloom: 0.74 20 0.22 #BAE6FD;
+    chromatic: 0.65;
+    vignette: 0.38 0.68 0.48 #02040A;
     grain: 0.018 1.0 mono;
   }
 
-  // Background coordinate dot matrix
-  frame#bg_dots {
-    position: absolute;
-    x: 0; y: 0; w: 1242; h: 2400;
-    fill: dot-grid(rgba(255,255,255,0.055) 32 1.0);
+  // 2. Optical Voronoi liquid-glass caustics shimmer around the hero stage
+  frame#bg_caustics {
+    position: absolute; x: 0; y: 360; w: 1242; h: 1640;
+    fill: caustics(rgba(0,0,0,0), rgba(125,211,252,0.28), 1.6, 0.85);
+    blend: screen;
+    opacity: 0.36;
     role: "decor";
   }
 
-  // Luminous atmospheric studio glow directly behind the Titanium iPhone
-  circle#phone_aura_1 {
-    position: absolute;
-    anchor: center;
-    x: -120; y: 30; w: 760; h: 760;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.52) 0%, rgba(56,189,248,0.0) 100%);
-    blend: screen;
-    blur: 70;
+  // 3. Subtle architectural topographic elevation contours
+  frame#bg_topo {
+    position: absolute; x: 0; y: 0; w: 1242; h: 2400;
+    fill: topography(rgba(0,0,0,0), rgba(255,255,255,0.065), 1.3, 18, 0.9);
     role: "decor";
   }
-  circle#phone_aura_2 {
-    position: absolute;
-    anchor: center;
-    x: 160; y: 200; w: 720; h: 720;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(167,139,250,0.48) 0%, rgba(167,139,250,0.0) 100%);
+
+  // 4. Overhead volumetric spotlight + fast-prime bokeh orbs
+  frame#bg_rays {
+    position: absolute; x: 0; y: 0; w: 1242; h: 1200;
+    fill: ray-burst(0.50, -0.04, rgba(125,211,252,0.34), 12, 0.05, 0.66);
     blend: screen;
-    blur: 76;
+    role: "decor";
+  }
+  frame#bg_bokeh {
+    position: absolute; x: 0; y: 420; w: 1242; h: 1580;
+    fill: bokeh(#38BDF8, #A78BFA, 24, 14, 58, 51);
+    blend: screen;
+    opacity: 0.42;
+    role: "decor";
+  }
+
+  // Top & bottom subtle dark atmospheric scrims for crystal-clear headline & bento readability
+  frame#top_scrim {
+    position: absolute; x: 0; y: 0; w: 1242; h: 520;
+    fill: linear(180deg, rgba(4,7,20,0.84) 0%, rgba(4,7,20,0.52) 60%, rgba(4,7,20,0.0) 100%);
+    role: "decor";
+  }
+  frame#bot_scrim {
+    position: absolute; x: 0; y: 1860; w: 1242; h: 540;
+    fill: linear(180deg, rgba(4,7,20,0.0) 0%, rgba(4,7,20,0.68) 45%, rgba(4,7,20,0.92) 100%);
+    role: "decor";
+  }
+
+  // Luminous aura halo directly behind the Brushed-Titanium iPhone
+  circle#phone_halo {
+    position: absolute; anchor: center; x: 0; y: 20; w: 860; h: 860;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.44) 0%, rgba(167,139,250,0.22) 52%, rgba(0,0,0,0) 100%);
+    blend: screen;
+    blur: 68;
     role: "decor";
   }
 
   // =========================================================================
-  // TOP APP STORE MARKETING HERO
+  // 5. TOP APP STORE KEYNOTE HERO HEADER
   // =========================================================================
   frame#hero_header {
     position: absolute;
-    x: 72; y: 92; w: 1098;
+    x: 72; y: 84; w: 1098;
     display: flex-col;
     align: center;
-    gap: 24;
+    gap: 22;
 
     frame#award_pill {
-      radius: 999;
-      padding: 11 26;
-      fill: rgba(15,23,42,0.62);
-      stroke: 1.2 inside linear(90deg, rgba(56,189,248,0.55), rgba(52,211,153,0.55));
-      backdrop-blur: 18 saturate(1.4);
-      display: flex-row;
-      align: center;
-      gap: 10;
+      radius: 999; padding: 11 26;
+      fill: rgba(10,16,32,0.72);
+      stroke: 1.2 inside linear(90deg, rgba(56,189,248,0.68), rgba(52,211,153,0.68));
+      backdrop-blur: 18 saturate(1.45) refract(8);
+      display: flex-row; align: center; gap: 10;
 
       star#st_ico { w: 18; h: 18; points: 5; inner-ratio: 0.45; fill: #FBBF24; }
-      text#award_txt "APP STORE 年度精选  ·  4.9 ★ (28,400+ 好评)" {
-        font: "pingfang" 18 600;
-        tracking: 0.6;
-        fill: #E0F2FE;
+      text#award_txt "APP STORE 年度设计精选  ·  4.9 ★ (28,400+ 好评)" {
+        font: "pingfang" 18 600; tracking: 0.6; fill: #F0F9FF;
       }
     }
 
     text#main_headline "让每一次设计灵感\n如液态玻璃般通透" {
       w: 1060;
-      font: "pingfang" 78 600;
-      tracking: 1.5;
+      font: "pingfang" 80 600;
+      tracking: 1.6;
       leading: 1.18;
       text-align: center;
-      fill: linear(180deg, #FFFFFF 0%, #E0F2FE 62%, #7DD3FC 100%);
-      text-shadow: 0 12 42 rgba(56,189,248,0.28);
+      fill: linear(180deg, #FFFFFF 0%, #E0F2FE 60%, #7DD3FC 100%);
+      text-shadow: 0 12 42 rgba(56,189,248,0.34);
       role: "headline";
     }
 
-    text#sub_copy "AURA STUDIO 3.0 · 实时光影合成 · 毫秒级自动排版 · 专业 3D LUT 映画调色" {
-      w: 1020;
-      font: "pingfang" 24 400;
+    text#sub_copy "AURA STUDIO 3.9  ·  3D PBR 光线步进  ·  光学液态折射  ·  映画级 3D LUT" {
+      w: 1040;
+      font: "pingfang" 23.5 400;
       text-align: center;
-      fill: #94A3B8;
+      fill: #CBD5E1;
     }
   }
 
   // =========================================================================
-  // CENTERPIECE: BRUSHED TITANIUM PRO IPHONE MOCKUP + LIVE CLIPPED iOS APP UI
+  // 6. CENTERPIECE: BRUSHED-TITANIUM PRO IPHONE + LIVE 3D DESIGN STUDIO UI!
   // =========================================================================
   frame#phone_stage {
     position: absolute;
-    x: 271; y: 540; w: 700; h: 1412;
+    x: 271; y: 526; w: 700; h: 1412;
     role: "product";
 
-    // Titanium hardware side buttons (Action button + Volume + Power)
-    frame#btn_action { position: absolute; x: -5; y: 240; w: 6; h: 52; radius: 3; fill: linear(180deg, #CBD5E1, #64748B); }
-    frame#btn_vol_up { position: absolute; x: -5; y: 332; w: 6; h: 98; radius: 3; fill: linear(180deg, #CBD5E1, #64748B); }
-    frame#btn_vol_dn { position: absolute; x: -5; y: 452; w: 6; h: 98; radius: 3; fill: linear(180deg, #CBD5E1, #64748B); }
-    frame#btn_power  { position: absolute; x: 699; y: 378; w: 6; h: 144; radius: 3; fill: linear(180deg, #CBD5E1, #64748B); }
+    // Hardware titanium side buttons
+    frame#btn_action { position: absolute; x: -5; y: 240; w: 6; h: 52; radius: 3; fill: linear(180deg, #E2E8F0, #64748B); }
+    frame#btn_vol_up { position: absolute; x: -5; y: 332; w: 6; h: 98; radius: 3; fill: linear(180deg, #E2E8F0, #64748B); }
+    frame#btn_vol_dn { position: absolute; x: -5; y: 452; w: 6; h: 98; radius: 3; fill: linear(180deg, #E2E8F0, #64748B); }
+    frame#btn_power  { position: absolute; x: 699; y: 378; w: 6; h: 144; radius: 3; fill: linear(180deg, #E2E8F0, #64748B); }
 
-    // Outer Natural Brushed Titanium metallic bezel
+    // Natural Brushed-Titanium chassis
     frame#titanium_chassis {
-      position: absolute;
-      x: 0; y: 0; w: 700; h: 1412;
+      position: absolute; x: 0; y: 0; w: 700; h: 1412;
       radius: 96; smooth: 0.65;
-      fill: linear(135deg, #E2E8F0 0%, #94A3B8 22%, #475569 50%, #94A3B8 78%, #F1F5F9 100%);
-      fill: brushed-metal(rgba(71,85,105,0.16), rgba(248,250,252,0.22), 90deg, 1.0);
-      stroke: 2.5 inside linear(135deg, rgba(255,255,255,0.88), rgba(148,163,184,0.24) 50%, rgba(255,255,255,0.68));
-      shadow: 0 56 120 rgba(0,0,0,0.80), 0 18 44 rgba(56,189,248,0.22), 0 4 12 rgba(0,0,0,0.65);
+      fill: linear(135deg, #F1F5F9 0%, #94A3B8 24%, #475569 50%, #94A3B8 76%, #F8FAFC 100%);
+      fill: brushed-metal(rgba(71,85,105,0.16), rgba(248,250,252,0.24), 90deg, 1.0);
+      stroke: 2.5 inside linear(135deg, rgba(255,255,255,0.92), rgba(148,163,184,0.24) 50%, rgba(255,255,255,0.72));
+      shadow: 0 56 124 rgba(0,0,0,0.84), 0 18 46 rgba(56,189,248,0.24), 0 4 14 rgba(0,0,0,0.70);
 
-      // Inner dark obsidian OLED glass bezel
+      // Obsidian OLED glass bezel
       frame#black_bezel {
-        position: absolute;
-        x: 11; y: 11; w: 678; h: 1390;
+        position: absolute; x: 11; y: 11; w: 678; h: 1390;
         radius: 86; smooth: 0.65;
         fill: #05070E;
-        stroke: 1.5 inside rgba(255,255,255,0.12);
+        stroke: 1.5 inside rgba(255,255,255,0.14);
 
-        // CLIPPED iOS SCREEN VIEWPORT
+        // CLIPPED iOS SCREEN VIEWPORT (648 x 1360)
         frame#screen {
-          position: absolute;
-          x: 15; y: 15; w: 648; h: 1360;
+          position: absolute; x: 15; y: 15; w: 648; h: 1360;
           radius: 74; smooth: 0.65;
           clip: true;
-          fill: mesh(#070B18,
-            (0.22 0.15 0.55 rgba(56,189,248,0.34)),
-            (0.82 0.42 0.55 rgba(139,92,246,0.32)),
-            (0.45 0.85 0.55 rgba(16,185,129,0.22))
-          );
+          fill: linear(180deg, #070B17 0%, #0A1022 50%, #060913 100%);
 
-          // iOS Status Bar + Dynamic Island
+          // --- A. iOS Status Bar + Dynamic Island ---
           frame#status_bar {
-            position: absolute;
-            x: 34; y: 22; w: 580; h: 52;
-            display: flex-row;
-            justify: space-between;
-            align: center;
+            position: absolute; x: 36; y: 22; w: 576; h: 50;
+            display: flex-row; justify: space-between; align: center;
 
-            text#ios_time "9:41" {
-              font: "sans" 23 700;
-              fill: #FFFFFF;
-            }
+            text#ios_time "9:41" { font: "sans" 22 700; fill: #FFFFFF; }
 
             frame#dynamic_island {
-              w: 186; h: 48;
-              radius: 24;
-              fill: #020307;
-              stroke: 1 inside rgba(255,255,255,0.08);
-              display: flex-row;
-              justify: end;
-              align: center;
-              padding: 0 18;
-
+              w: 184; h: 46; radius: 23;
+              fill: #020307; stroke: 1 inside rgba(255,255,255,0.10);
+              display: flex-row; justify: end; align: center; padding: 0 16;
               circle#cam_lens {
-                w: 18; h: 18;
-                fill: radial(0.35 0.35 0.6 0.6, #38BDF8 0%, #1E3A8A 48%, #020617 100%);
-                stroke: 1 inside rgba(125,211,252,0.35);
+                w: 17; h: 17;
+                fill: radial(0.35 0.35 0.6 0.6, #38BDF8 0%, #1E3A8A 50%, #020617 100%);
+                stroke: 1 inside rgba(125,211,252,0.40);
               }
             }
 
             frame#status_icons {
-              display: flex-row; align: center; gap: 8;
-              frame#sig1 { w: 5; h: 10; radius: 2; fill: #FFFFFF; }
-              frame#sig2 { w: 5; h: 14; radius: 2; fill: #FFFFFF; }
-              frame#sig3 { w: 5; h: 18; radius: 2; fill: #FFFFFF; }
+              display: flex-row; align: center; gap: 6;
+              frame#s1 { w: 4; h: 8;  radius: 2; fill: #FFFFFF; }
+              frame#s2 { w: 4; h: 12; radius: 2; fill: #FFFFFF; }
+              frame#s3 { w: 4; h: 16; radius: 2; fill: #FFFFFF; }
+              frame#s4 { w: 4; h: 20; radius: 2; fill: #FFFFFF; }
               frame#batt {
-                w: 36; h: 18; radius: 5;
+                w: 36; h: 19; radius: 6; padding: 3;
                 stroke: 1.5 inside rgba(255,255,255,0.75);
-                padding: 3;
-                frame#batt_fill { w: 26; h: 12; radius: 2.5; fill: #34D399; }
+                frame#batt_fill { w: 24; h: 13; radius: 3; fill: #34D399; }
               }
             }
           }
 
-          // IN-APP CONTENT COLUMN
-          frame#app_body {
-            position: absolute;
-            x: 28; y: 98; w: 592; h: 1138;
-            display: flex-col;
-            gap: 20;
+          // --- B. Studio App Top Header Bar ---
+          frame#app_topbar {
+            position: absolute; x: 28; y: 86; w: 592; h: 56;
+            display: flex-row; justify: space-between; align: center;
 
-            // App greeting header
-            frame#app_hdr {
-              w: 592;
-              display: flex-row; justify: space-between; align: center;
-              frame#app_greet {
-                display: flex-col; gap: 4;
-                text#g_date "SUNDAY · DEC 27" { font: "mono" 13 600; tracking: 1.4; fill: #7DD3FC; }
-                text#g_hi "Aura 灵感画室" { font: "pingfang" 34 600; fill: #FFFFFF; }
-              }
-              circle#avatar {
-                w: 52; h: 52;
-                fill: linear(135deg, #38BDF8, #8B5CF6);
-                stroke: 2 inside rgba(255,255,255,0.55);
-                display: flex-row; justify: center; align: center;
-                text#av_t "S" { font: "display" 24 800; fill: #FFFFFF; }
-              }
+            frame#proj_title {
+              display: flex-col; gap: 2;
+              text#pt_n "Aura_Poster_4K.vrn" { font: "mono" 17 700; fill: #FFFFFF; }
+              text#pt_s "3840 × 2160 · 120fps Metal" { font: "mono" 12 600; fill: #7DD3FC; }
             }
 
-            // Hero Glass Studio Status Card with Conic Progress Ring
-            frame#app_hero_card {
-              w: 592;
-              radius: 28; smooth: 0.6;
-              padding: 26 28;
-              fill: linear(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
-              stroke: 1.2 inside linear(145deg, rgba(255,255,255,0.42), rgba(255,255,255,0.06));
-              backdrop-blur: 24 saturate(1.4);
-              display: flex-row;
-              justify: space-between;
-              align: center;
-
-              frame#hc_left {
-                display: flex-col; gap: 10; w: 360;
-                text#hc_tag "ACTIVE PIPELINE" { font: "mono" 12.5 700; tracking: 1.6; fill: #A7F3D0; }
-                text#hc_title "海报视觉评分 100" { font: "pingfang" 30 600; fill: #FFFFFF; }
-                text#hc_sub "WCAG AA 对比度全部通过 · 零文字截断 · 3D LUT 已启用" {
-                  w: 350; font: "pingfang" 16 400; leading: 1.45; fill: #CBD5E1;
-                }
-              }
-
-              circle#score_ring {
-                w: 132; h: 132;
-                fill: conic(0.5 0.5 0, #34D399 0%, #38BDF8 45%, #A78BFA 96%, rgba(255,255,255,0.12) 98%, rgba(255,255,255,0.12) 100%);
-                display: flex-row; justify: center; align: center;
-
-                circle#score_inner {
-                  w: 104; h: 104;
-                  fill: #0B1122;
-                  display: flex-col; justify: center; align: center;
-                  text#sc_num "100" { font: "display" 30 800; fill: #FFFFFF; text-align: center; }
-                  text#sc_lbl "SCORE" { font: "mono" 10 600; tracking: 1.2; fill: #94A3B8; text-align: center; }
-                }
-              }
-            }
-
-            // Live Render Speed & Sparkline Card
-            frame#app_chart_card {
-              w: 592; h: 280;
-              radius: 28; smooth: 0.6;
-              padding: 24 28;
-              fill: rgba(9,13,26,0.72);
-              stroke: 1 inside rgba(255,255,255,0.16);
-              display: flex-col;
-              justify: space-between;
-
-              frame#ch_hdr {
-                w: 536; display: flex-row; justify: space-between; align: center;
-                frame#ch_l {
-                  display: flex-col; gap: 4;
-                  text#ch_k "4K GPU KERNEL PIPELINE" { font: "mono" 12 600; tracking: 1.5; fill: #94A3B8; }
-                  text#ch_v "37.7 ms" { font: "display" 36 800; fill: linear(90deg, #FFFFFF, #7DD3FC); }
-                }
-                frame#ch_delta {
-                  radius: 999; padding: 8 14;
-                  fill: rgba(52,211,153,0.18);
-                  stroke: 1 inside rgba(52,211,153,0.45);
-                  text#ch_dt "-88% vs Chrome" { font: "mono" 13 700; fill: #34D399; }
-                }
-              }
-
-              frame#chart_stage {
-                w: 536; h: 122;
-                position: relative;
-
-                path#chart_area {
-                  position: absolute; x: 0; y: 0; w: 536; h: 122;
-                  viewbox: 0 0 536 122;
-                  d: "M 4 98 C 62 96 96 54 152 62 C 208 70 246 28 308 36 C 370 44 416 12 472 18 C 498 21 518 10 532 8 L 532 122 L 4 122 Z";
-                  fill: linear(180deg, rgba(56,189,248,0.28) 0%, rgba(129,140,248,0.10) 62%, rgba(56,189,248,0.0) 100%);
-                }
-
-                path#chart_curve {
-                  position: absolute; x: 0; y: 0; w: 536; h: 122;
-                  viewbox: 0 0 536 122;
-                  d: "M 4 98 C 62 96 96 54 152 62 C 208 70 246 28 308 36 C 370 44 416 12 472 18 C 498 21 518 10 532 8";
-                  stroke: 4.5 center linear(90deg, #38BDF8 0%, #818CF8 55%, #34D399 100%) cap(round) join(round);
-                  shadow: 0 8 22 rgba(56,189,248,0.55);
-                }
-              }
-            }
-
-            // 2-Column In-App Quick Control Widgets
-            frame#app_widgets {
-              w: 592;
-              display: grid;
-              cols: 1fr 1fr;
-              gap: 18;
-
-              frame#w_lut {
-                radius: 24; smooth: 0.6; padding: 22;
-                fill: linear(145deg, rgba(245,158,11,0.18), rgba(15,23,42,0.72));
-                stroke: 1 inside rgba(251,191,36,0.34);
-                display: flex-col; gap: 10;
-
-                text#wl_k "3D LUT PRESET" { font: "mono" 11.5 600; tracking: 1.4; fill: #FCD34D; }
-                text#wl_v "Kodak Portra" { font: "display" 24 700; fill: #FFFFFF; }
-                frame#wl_bar { w: 230; h: 8; radius: 4; fill: linear(90deg, #F59E0B, #EC4899, #8B5CF6); }
-                text#wl_s "四面体插值 · 强度 45%" { font: "pingfang" 14 400; fill: #CBD5E1; }
-              }
-
-              frame#w_glass {
-                radius: 24; smooth: 0.6; padding: 22;
-                fill: linear(145deg, rgba(56,189,248,0.18), rgba(15,23,42,0.72));
-                stroke: 1 inside rgba(56,189,248,0.36);
-                display: flex-col; gap: 10;
-
-                text#wg_k "BACKDROP BLUR" { font: "mono" 11.5 600; tracking: 1.4; fill: #7DD3FC; }
-                text#wg_v "液态毛玻璃" { font: "pingfang" 24 600; fill: #FFFFFF; }
-                frame#wg_bar { w: 230; h: 8; radius: 4; fill: linear(90deg, #38BDF8, #34D399); }
-                text#wg_s "饱和增艳 1.45× · 无黑边" { font: "pingfang" 14 400; fill: #CBD5E1; }
-              }
-            }
-
-            // Recent Posters List inside App
-            frame#app_recent {
-              w: 592;
-              radius: 24; smooth: 0.6; padding: 22 24;
-              fill: rgba(255,255,255,0.06);
-              stroke: 1 inside rgba(255,255,255,0.12);
-              display: flex-col; gap: 14;
-
-              text#ar_hdr "批量渲染任务 · BATCH QUEUE" { font: "pingfang" 16 600; fill: #E2E8F0; }
-
-              frame#ar_row1 {
-                w: 544; display: flex-row; justify: space-between; align: center;
-                text#ar1_l "50 张营销海报压测 (1200×630)" { font: "pingfang" 16 400; fill: #CBD5E1; }
-                text#ar1_r "DONE · 1.1s" { font: "mono" 14 700; fill: #34D399; }
-              }
-              frame#ar_div { w: 544; h: 1; fill: rgba(255,255,255,0.08); }
-              frame#ar_row2 {
-                w: 544; display: flex-row; justify: space-between; align: center;
-                text#ar2_l "4K 电商精修海报 · Metal GPU" { font: "pingfang" 16 400; fill: #CBD5E1; }
-                text#ar2_r "345 ms" { font: "mono" 14 700; fill: #38BDF8; }
-              }
+            frame#export_btn {
+              radius: 999; padding: 10 22;
+              fill: linear(135deg, #0369A1, #4338CA);
+              stroke: 1 inside rgba(255,255,255,0.45);
+              text#exp_t "导出 4K" { font: "pingfang" 16 700; fill: #FFFFFF; }
             }
           }
 
-          // Floating Glass iOS Bottom Tab Bar with Crisp SVG Vector Icons + Home Indicator
-          frame#ios_tabbar {
-            position: absolute;
-            x: 34; y: 1228; w: 580; h: 90;
-            radius: 45; smooth: 0.6;
+          // --- C. LIVE EMBEDDED MINIATURE 3D ARTWORK CANVAS (THE HEART OF THE APP!) ---
+          frame#canvas_viewport {
+            position: absolute; x: 24; y: 158; w: 600; h: 524;
+            radius: 28; smooth: 0.62;
+            clip: true;
+            fill: silk-waves(#090616, #21144D, #0EA5E9, #F472B6, 1.30, 26deg);
+            stroke: 1.5 inside rgba(255,255,255,0.26);
+            shadow: 0 18 44 rgba(0,0,0,0.60);
+
+            frame#mini_topo {
+              position: absolute; x: 0; y: 0; w: 600; h: 524;
+              fill: topography(rgba(0,0,0,0), rgba(255,255,255,0.12), 1.4, 14, 0.9);
+            }
+
+            // REAL 3D PBR RAYMARCHED GYROSCOPIC CRYSTAL-RINGS SCULPTURE BEING EDITED LIVE!
+            sculpture#mini_3d "crystal-rings" {
+              position: absolute; x: 110; y: 54; w: 380; h: 380;
+              material: "glass";
+              primary: #38BDF8;
+              secondary: #A855F7;
+              accent: #F472B6;
+              yaw: 24; pitch: 26; zoom: 1.14;
+              shadow: 0 24 44 rgba(0,0,0,0.65);
+            }
+
+            // Interactive Vector Transform Bounding Box & 4 Cyan Selection Handles!
+            frame#sel_box {
+              position: absolute; x: 144; y: 88; w: 312; h: 312;
+              stroke: 1.6 center #38BDF8;
+            }
+            frame#h_tl { position: absolute; x: 138; y: 82;  w: 12; h: 12; radius: 3; fill: #FFFFFF; stroke: 2 outside #38BDF8; }
+            frame#h_tr { position: absolute; x: 450; y: 82;  w: 12; h: 12; radius: 3; fill: #FFFFFF; stroke: 2 outside #38BDF8; }
+            frame#h_bl { position: absolute; x: 138; y: 394; w: 12; h: 12; radius: 3; fill: #FFFFFF; stroke: 2 outside #38BDF8; }
+            frame#h_br { position: absolute; x: 450; y: 394; w: 12; h: 12; radius: 3; fill: #FFFFFF; stroke: 2 outside #38BDF8; }
+
+            // Dimension pill below selection box
+            frame#dim_pill {
+              position: absolute; x: 224; y: 418; w: 152; h: 30; radius: 8;
+              fill: #0369A1;
+              stroke: 1 inside rgba(186,230,253,0.45);
+              display: flex-row; justify: center; align: center;
+              text#dim_t "380 × 380 · 3D" { font: "mono" 12 700; fill: #FFFFFF; }
+            }
+
+            // Top-left live mini HUD badge
+            frame#mini_hud {
+              position: absolute; x: 18; y: 18; padding: 6 14; radius: 999;
+              fill: rgba(6,10,22,0.72); stroke: 1 inside rgba(255,255,255,0.28);
+              text#mh_t "SCULPTURE · GLASS" { font: "mono" 11.5 700; fill: #E0F2FE; }
+            }
+            // Top-right live WCAG badge
+            frame#mini_wcag {
+              position: absolute; x: 452; y: 18; padding: 6 14; radius: 999;
+              fill: rgba(6,78,59,0.82); stroke: 1 inside rgba(52,211,153,0.62);
+              text#mw_t "WCAG 100" { font: "mono" 11.5 700; fill: #A7F3D0; }
+            }
+          }
+
+          // --- D. LIVE COLOR GRADING: RGB TONE CURVE + 3D LUT FILM-STRIP ---
+          frame#grade_panel {
+            position: absolute; x: 24; y: 702; w: 600; h: 282;
+            radius: 26; smooth: 0.62;
             fill: rgba(15,23,42,0.78);
-            stroke: 1 inside rgba(255,255,255,0.22);
-            backdrop-blur: 24 saturate(1.4);
-            display: flex-row;
-            justify: space-around;
-            align: center;
+            stroke: 1.2 inside rgba(255,255,255,0.16);
+            padding: 20 22;
+            display: flex-col; justify: space-between;
 
-            frame#tab1 {
-              display: flex-col; align: center; gap: 4;
-              svg#ti1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/></svg>" { size: 22 22; fill: #38BDF8; }
-              text#tb1 "画室" { font: "pingfang" 14 600; fill: #38BDF8; }
+            frame#gp_hdr {
+              w: 556; display: flex-row; justify: space-between; align: center;
+              text#gp_t "映画级 3D LUT · RGB 色调曲线" { font: "pingfang" 16.5 600; fill: #FFFFFF; }
+              text#gp_m "KODAK PORTRA · 72%" { font: "mono" 12.5 700; fill: #7DD3FC; }
             }
-            frame#tab2 {
-              display: flex-col; align: center; gap: 4;
-              svg#ti2 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>" { size: 22 22; fill: #94A3B8; }
-              text#tb2 "图层" { font: "pingfang" 14 500; fill: #94A3B8; }
+
+            // Side-by-side Live Curve + 12-bar Luminance Histogram
+            frame#gp_mid {
+              w: 556; h: 108; display: flex-row; gap: 14;
+
+              frame#mini_curve {
+                w: 316; h: 108; radius: 14;
+                fill: rgba(5,8,18,0.82); stroke: 1 inside rgba(255,255,255,0.14); clip: true;
+                frame#mc_g { position: absolute; x: 0; y: 0; w: 316; h: 108; fill: line-grid(rgba(255,255,255,0.06) 36 1.0); }
+                path#mc_c1 { position: absolute; x: 12; y: 12; w: 292; h: 84; viewbox: 0 0 292 84; d: "M 0 80 C 80 76 130 42 190 22 C 235 8 265 6 292 4"; stroke: 2.5 center linear(90deg, #38BDF8, #FFFFFF, #F472B6) cap(round); }
+                circle#mc_n1 { position: absolute; x: 106; y: 58; w: 9; h: 9; fill: #38BDF8; stroke: 2 outside #FFFFFF; }
+                circle#mc_n2 { position: absolute; x: 202; y: 26; w: 9; h: 9; fill: #F472B6; stroke: 2 outside #FFFFFF; }
+              }
+
+              // 10-bar RGB Luminance Histogram
+              frame#mini_hist {
+                w: 226; h: 108; radius: 14; padding: 14 14 10 14;
+                fill: rgba(5,8,18,0.82); stroke: 1 inside rgba(255,255,255,0.14);
+                display: flex-row; justify: space-between; align: end;
+
+                frame#hb1  { w: 14; h: 24; radius: 4; fill: #38BDF8; }
+                frame#hb2  { w: 14; h: 46; radius: 4; fill: #38BDF8; }
+                frame#hb3  { w: 14; h: 68; radius: 4; fill: #60A5FA; }
+                frame#hb4  { w: 14; h: 80; radius: 4; fill: #818CF8; }
+                frame#hb5  { w: 14; h: 62; radius: 4; fill: #A78BFA; }
+                frame#hb6  { w: 14; h: 74; radius: 4; fill: #C084FC; }
+                frame#hb7  { w: 14; h: 52; radius: 4; fill: #E879F9; }
+                frame#hb8  { w: 14; h: 38; radius: 4; fill: #F472B6; }
+                frame#hb9  { w: 14; h: 28; radius: 4; fill: #FB7185; }
+                frame#hb10 { w: 14; h: 16; radius: 4; fill: #FBBF24; }
+              }
             }
-            frame#tab3 {
-              display: flex-col; align: center; gap: 4;
-              svg#ti3 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='3'/></svg>" { size: 22 22; fill: #94A3B8; }
-              text#tb3 "调色" { font: "pingfang" 14 500; fill: #94A3B8; }
-            }
-            frame#tab4 {
-              display: flex-col; align: center; gap: 4;
-              svg#ti4 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>" { size: 22 22; fill: #94A3B8; }
-              text#tb4 "导出" { font: "pingfang" 14 500; fill: #94A3B8; }
+
+            // 4 Miniature 3D LUT Film-Strip Preview Swatches (darkened bottom edge for crisp AAA label contrast!)
+            frame#lut_strip {
+              w: 556; display: flex-row; gap: 10;
+
+              frame#ls1 {
+                grow: 1; h: 68; radius: 12; padding: 8 10;
+                fill: linear(180deg, #C88A4B 0%, #4E331A 52%, #1C1108 100%);
+                stroke: 2 inside #38BDF8;
+                display: flex-col; justify: end;
+                text#ls1_t "Portra" { font: "mono" 12 700; fill: #FFFFFF; }
+              }
+              frame#ls2 {
+                grow: 1; h: 68; radius: 12; padding: 8 10;
+                fill: linear(180deg, #FF4D2E 0%, #4C1725 52%, #110E24 100%);
+                stroke: 1 inside rgba(255,255,255,0.22);
+                display: flex-col; justify: end;
+                text#ls2_t "800T" { font: "mono" 12 700; fill: #FFFFFF; }
+              }
+              frame#ls3 {
+                grow: 1; h: 68; radius: 12; padding: 8 10;
+                fill: linear(180deg, #10B981 0%, #065F46 52%, #042F2E 100%);
+                stroke: 1 inside rgba(255,255,255,0.22);
+                display: flex-col; justify: end;
+                text#ls3_t "Velvia" { font: "mono" 12 700; fill: #FFFFFF; }
+              }
+              frame#ls4 {
+                grow: 1; h: 68; radius: 12; padding: 8 10;
+                fill: linear(180deg, #A855F7 0%, #3B1D6E 52%, #140D2E 100%);
+                stroke: 1 inside rgba(255,255,255,0.22);
+                display: flex-col; justify: end;
+                text#ls4_t "Cyber" { font: "mono" 12 700; fill: #FFFFFF; }
+              }
             }
           }
 
-          frame#home_bar {
-            position: absolute;
-            anchor: bottom-center;
-            y: -14; w: 220; h: 7;
-            radius: 4;
-            fill: rgba(255,255,255,0.75);
+          // --- E. COMPACT LAYER TREE STACK ---
+          frame#layer_stack {
+            position: absolute; x: 24; y: 1002; w: 600; h: 214;
+            radius: 26; smooth: 0.62;
+            fill: rgba(15,23,42,0.74);
+            stroke: 1.2 inside rgba(255,255,255,0.14);
+            padding: 18 22;
+            display: flex-col; justify: space-between;
+
+            frame#lr1 {
+              w: 556; padding: 11 14; radius: 14;
+              fill: rgba(56,189,248,0.18); stroke: 1 inside rgba(56,189,248,0.52);
+              display: flex-row; justify: space-between; align: center;
+              frame#lr1_l {
+                display: flex-row; align: center; gap: 12;
+                frame#sw1 { w: 22; h: 22; radius: 6; fill: linear(135deg, #38BDF8, #F472B6); }
+                text#lr1_n "3D Liquid Ribbon · Glass" { font: "sans" 15.5 600; fill: #FFFFFF; }
+              }
+              text#lr1_m "PBR · 100%" { font: "mono" 12.5 700; fill: #BAE6FD; }
+            }
+
+            frame#lr2 {
+              w: 556; padding: 11 14; radius: 14;
+              fill: rgba(255,255,255,0.05); stroke: 1 inside rgba(255,255,255,0.10);
+              display: flex-row; justify: space-between; align: center;
+              frame#lr2_l {
+                display: flex-row; align: center; gap: 12;
+                frame#sw2 { w: 22; h: 22; radius: 6; fill: linear(135deg, #0284C7, #10B981); }
+                text#lr2_n "Liquid Glass Refraction" { font: "sans" 15.5 600; fill: #F1F5F9; }
+              }
+              text#lr2_m "REFRACT 14" { font: "mono" 12.5 600; fill: #A7F3D0; }
+            }
+
+            frame#lr3 {
+              w: 556; padding: 11 14; radius: 14;
+              fill: rgba(255,255,255,0.05); stroke: 1 inside rgba(255,255,255,0.10);
+              display: flex-row; justify: space-between; align: center;
+              frame#lr3_l {
+                display: flex-row; align: center; gap: 12;
+                frame#sw3 { w: 22; h: 22; radius: 6; fill: linear(135deg, #1E1B4B, #EC4899); }
+                text#lr3_n "Silk Waves + Topography" { font: "sans" 15.5 600; fill: #F1F5F9; }
+              }
+              text#lr3_m "SCREEN · 85%" { font: "mono" 12.5 600; fill: #E9D5FF; }
+            }
           }
 
-          // Subtle diagonal studio glass reflection across OLED screen
-          frame#screen_glare {
-            position: absolute;
-            x: -140; y: -120; w: 420; h: 1600;
-            rotate: 22;
-            fill: linear(90deg, rgba(255,255,255,0.0), rgba(255,255,255,0.045) 50%, rgba(255,255,255,0.0));
+          // --- F. FLOATING LIQUID GLASS iOS BOTTOM DOCK & HOME INDICATOR ---
+          frame#ios_dock {
+            position: absolute; x: 54; y: 1234; w: 540; h: 78;
+            radius: 39;
+            fill: rgba(15,23,42,0.82);
+            stroke: 1.2 inside rgba(255,255,255,0.28);
+            backdrop-blur: 20 saturate(1.5) refract(10);
+            padding: 0 36;
+            display: flex-row; justify: space-between; align: center;
+
+            svg#d_ic1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>" { size: 26 26; fill: #38BDF8; }
+            svg#d_ic2 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1'><circle cx='12' cy='12' r='9'/><path d='M12 3v18M3 12h18'/></svg>" { size: 26 26; fill: #CBD5E1; }
+            svg#d_ic3 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1'><path d='M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z'/></svg>" { size: 26 26; fill: #CBD5E1; }
+            svg#d_ic4 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1'><path d='M4 20h16M12 4v12m0 0l-4-4m4 4l4-4'/></svg>" { size: 26 26; fill: #CBD5E1; }
+          }
+
+          frame#home_ind {
+            position: absolute; x: 224; y: 1332; w: 200; h: 7; radius: 4;
+            fill: rgba(255,255,255,0.82);
+          }
+
+          // Subtle diagonal OLED glass screen specular highlight sweep
+          frame#oled_glare {
+            position: absolute; x: -160; y: -120; w: 540; h: 1620;
+            rotate: 16;
+            fill: linear(90deg, rgba(255,255,255,0.0), rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.0));
             blend: screen;
             role: "decor";
           }
@@ -428,78 +447,121 @@ canvas 1242x2400 {
     }
   }
 
-  // FLOATING BACKDROP-BLURRED GLASS CALLOUT PILLS WITH VECTOR SVG ICONS
-  frame#callout_left use(float_pill) {
+  // =========================================================================
+  // 7. OVERLAPPING 3D-TILTED APPLE LIQUID GLASS CALLOUT CARDS FLANKING THE IPHONE
+  // =========================================================================
+  frame#callout_l1 use(float_glass) {
     position: absolute;
-    x: 24; y: 1138; w: 320;
-    role: "overlay-ok";
+    x: 34; y: 786; w: 326; h: 108;
+    rotate-x: 4; rotate-y: 12; perspective: 1200; sheen: 0.30;
 
-    circle#cl_dot {
-      w: 44; h: 44;
+    frame#cl1_ico {
+      w: 48; h: 48; radius: 14; smooth: 0.6;
       fill: linear(135deg, #38BDF8, #6366F1);
       display: flex-row; justify: center; align: center;
-      svg#cl_svg "<svg viewBox='0 0 24 24' fill='currentColor'><path d='M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z'/></svg>" {
-        size: 22 22; fill: #FFFFFF;
-      }
+      svg#s_cl1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/></svg>" { size: 24 24; fill: #FFFFFF; }
     }
-    frame#cl_txt {
-      display: flex-col; gap: 2;
-      text#cl_t "真背景毛玻璃" { font: "pingfang" 20 600; fill: #FFFFFF; }
-      text#cl_s "无黑边 · 饱和增艳" { font: "pingfang" 14.5 400; fill: #CBD5E1; }
+    frame#cl1_txt {
+      display: flex-col; gap: 3;
+      text#cl1_t "3D PBR 光线步进" { font: "pingfang" 19 600; fill: #FFFFFF; }
+      text#cl1_s "实时金属折射 · 120 fps" { font: "pingfang" 14 400; fill: #BAE6FD; }
     }
   }
 
-  frame#callout_right use(float_pill) {
+  frame#callout_r1 use(float_glass) {
     position: absolute;
-    x: 896; y: 1624; w: 322;
-    role: "overlay-ok";
+    x: 896; y: 1072; w: 320; h: 108;
+    rotate-x: 4; rotate-y: -12; perspective: 1200; sheen: 0.30;
 
-    circle#cr_dot {
-      w: 44; h: 44;
-      fill: linear(135deg, #10B981, #34D399);
+    frame#cr1_ico {
+      w: 48; h: 48; radius: 14; smooth: 0.6;
+      fill: linear(135deg, #10B981, #059669);
       display: flex-row; justify: center; align: center;
-      svg#cr_svg "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'/></svg>" {
-        size: 22 22; fill: #052E16;
-      }
+      svg#s_cr1 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4'><polyline points='20 6 9 17 4 12'/></svg>" { size: 24 24; fill: #FFFFFF; }
     }
-    frame#cr_txt {
-      display: flex-col; gap: 2;
-      text#cr_t "AI 视觉自动审计" { font: "pingfang" 20 600; fill: #FFFFFF; }
-      text#cr_s "WCAG 对比度自愈" { font: "pingfang" 14.5 400; fill: #CBD5E1; }
+    frame#cr1_txt {
+      display: flex-col; gap: 3;
+      text#cr1_t "AI 视觉审计 100%" { font: "pingfang" 19 600; fill: #FFFFFF; }
+      text#cr1_s "WCAG 对比度自动修复" { font: "pingfang" 14 400; fill: #A7F3D0; }
+    }
+  }
+
+  frame#callout_l2 use(float_glass) {
+    position: absolute;
+    x: 24; y: 1628; w: 320; h: 108;
+    rotate-x: -3; rotate-y: 10; perspective: 1200; sheen: 0.28;
+
+    frame#cl2_ico {
+      w: 48; h: 48; radius: 14; smooth: 0.6;
+      fill: linear(135deg, #EC4899, #8B5CF6);
+      display: flex-row; justify: center; align: center;
+      svg#s_cl2 "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2'><circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='3'/></svg>" { size: 24 24; fill: #FFFFFF; }
+    }
+    frame#cl2_txt {
+      display: flex-col; gap: 3;
+      text#cl2_t "光学液态玻璃折射" { font: "pingfang" 19 600; fill: #FFFFFF; }
+      text#cl2_s "边缘色散 + Fresnel 高光" { font: "pingfang" 14 400; fill: #FBCFE8; }
     }
   }
 
   // =========================================================================
-  // BOTTOM 3-COLUMN BENTO FEATURE STRIP
+  // 8. BOTTOM 3-COLUMN REFRACTIVE LIQUID GLASS BENTO FEATURE STRIP
   // =========================================================================
-  frame#bottom_bento {
+  frame#bento_row {
     position: absolute;
-    x: 66; y: 2026; w: 1110; h: 296;
+    x: 56; y: 2012; w: 1130; h: 312;
     display: grid;
     cols: 1fr 1fr 1fr;
-    gap: 22;
+    gap: 20;
 
-    frame#bn1 use(bento_card) {
-      text#bn1_k "01 · ULTRA-LEAN" { font: "mono" 13 700; tracking: 1.5; fill: $cyan; }
-      text#bn1_t "1.0 MB 单二进制" { font: "pingfang" 27 600; fill: #FFFFFF; }
-      text#bn1_d "纯 Rust + NEON SIMD 多核并行，彻底告别 400MB 浏览器与笨重脚本。" {
-        font: "pingfang" 17 400; leading: 1.52; fill: #94A3B8;
+    frame#b1 use(bento_card) {
+      frame#b1_top {
+        display: flex-row; justify: space-between; align: center; w: 315;
+        text#b1_k "METAL GPU" { font: "mono" 12.5 700; tracking: 1.6; fill: #7DD3FC; }
+        svg#b1_ic "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg>" { size: 22 22; fill: #38BDF8; }
+      }
+      text#b1_val "38 ms" {
+        font: "display" 54 800; tracking: -1.6;
+        fill: linear(90deg, #FFFFFF, #7DD3FC);
+      }
+      frame#b1_copy {
+        display: flex-col; gap: 5;
+        text#b1_t "4K 极速批量合成" { font: "pingfang" 22 600; fill: #FFFFFF; }
+        text#b1_s "多核 SIMD 与 wgpu 管线无缝协同" { w: 300; font: "pingfang" 15.5 400; leading: 1.4; fill: #CBD5E1; }
       }
     }
 
-    frame#bn2 use(bento_card) {
-      text#bn2_k "02 · FILM LAB" { font: "mono" 13 700; tracking: 1.5; fill: $violet; }
-      text#bn2_t "映画级 3D LUT" { font: "pingfang" 27 600; fill: #FFFFFF; }
-      text#bn2_d "原生解析 .cube 调色表，支持四面体插值、光学辉光与 24 种混合模式。" {
-        font: "pingfang" 17 400; leading: 1.52; fill: #94A3B8;
+    frame#b2 use(bento_card) {
+      frame#b2_top {
+        display: flex-row; justify: space-between; align: center; w: 315;
+        text#b2_k "OPTICAL FX" { font: "mono" 12.5 700; tracking: 1.6; fill: #DDD6FE; }
+        svg#b2_ic "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='9'/><path d='M12 3a9 9 0 0 1 0 18'/></svg>" { size: 22 22; fill: #A78BFA; }
+      }
+      text#b2_val "17³ LUT" {
+        font: "display" 54 800; tracking: -1.6;
+        fill: linear(90deg, #FFFFFF, #D8B4FE);
+      }
+      frame#b2_copy {
+        display: flex-col; gap: 5;
+        text#b2_t "胶片电影调色管线" { font: "pingfang" 22 600; fill: #FFFFFF; }
+        text#b2_s "内置辉光、色散、四面体 3D LUT" { w: 300; font: "pingfang" 15.5 400; leading: 1.4; fill: #CBD5E1; }
       }
     }
 
-    frame#bn3 use(bento_card) {
-      text#bn3_k "03 · AI CLOSED LOOP" { font: "mono" 13 700; tracking: 1.5; fill: $emerald; }
-      text#bn3_t "Slim 5 工具 MCP" { font: "pingfang" 27 600; fill: #FFFFFF; }
-      text#bn3_d "管道式 DSL 与视觉自检闭环，自动修补对比度、截断、二维码与主体遮挡。" {
-        font: "pingfang" 17 400; leading: 1.52; fill: #94A3B8;
+    frame#b3 use(bento_card) {
+      frame#b3_top {
+        display: flex-row; justify: space-between; align: center; w: 315;
+        text#b3_k "PURE RUST" { font: "mono" 12.5 700; tracking: 1.6; fill: #A7F3D0; }
+        svg#b3_ic "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><rect x='3' y='3' width='18' height='18' rx='4'/><path d='M9 12l2 2 4-4'/></svg>" { size: 22 22; fill: #34D399; }
+      }
+      text#b3_val "1.1 MB" {
+        font: "display" 54 800; tracking: -1.6;
+        fill: linear(90deg, #FFFFFF, #6EE7B7);
+      }
+      frame#b3_copy {
+        display: flex-col; gap: 5;
+        text#b3_t "零依赖单文件部署" { font: "pingfang" 22 600; fill: #FFFFFF; }
+        text#b3_s "一键导出 PNG · WebP · 矢量 SVG" { w: 300; font: "pingfang" 15.5 400; leading: 1.4; fill: #CBD5E1; }
       }
     }
   }
