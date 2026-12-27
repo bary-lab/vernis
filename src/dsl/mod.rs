@@ -15,6 +15,7 @@ use crate::grading::{
 use crate::layout::{Align, Anchor, Dim, DisplayMode, Justify, PositionMode, TrackSize};
 use crate::paint::{GradientStop, ImageFit, MeshPoint, Paint};
 use crate::scene::{Layer, LayerKind, LayerStroke, Scene, StrokeAlign};
+use crate::sculpture::{SculptureKind, SculptureMaterial, SculptureSpec};
 use crate::text::{TextAlign, TextStyle};
 use crate::vector::{FillRule, LineCap, LineJoin};
 
@@ -439,6 +440,7 @@ impl<'a> DslParser<'a> {
                 | "img"
                 | "qr"
                 | "svg"
+                | "sculpture"
         );
         if !is_node_kw {
             return false;
@@ -481,6 +483,9 @@ impl<'a> DslParser<'a> {
                 "svg" => LayerKind::Svg {
                     source: String::new(),
                 },
+                "sculpture" => LayerKind::Sculpture {
+                    spec: SculptureSpec::default(),
+                },
                 _ => {
                     return Err(VernisError::Parse(format!(
                         "Unknown layer type '{kind_kw}'"
@@ -509,6 +514,9 @@ impl<'a> DslParser<'a> {
                 LayerKind::Path { d, .. } => *d = expanded,
                 LayerKind::Qr { data, .. } => *data = expanded,
                 LayerKind::Svg { source } => *source = expanded,
+                LayerKind::Sculpture { spec } => {
+                    spec.kind = SculptureKind::parse(&expanded)?;
+                }
                 _ => {}
             }
         } else if self.bytes.get(self.pos) == Some(&b'$') {
@@ -525,6 +533,9 @@ impl<'a> DslParser<'a> {
                 LayerKind::Path { d, .. } => *d = resolved,
                 LayerKind::Qr { data, .. } => *data = resolved,
                 LayerKind::Svg { source } => *source = resolved,
+                LayerKind::Sculpture { spec } => {
+                    spec.kind = SculptureKind::parse(&resolved)?;
+                }
                 _ => {}
             }
         }
@@ -848,6 +859,46 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
         "data" => {
             if let LayerKind::Qr { data, .. } = &mut layer.kind {
                 *data = unquote(val);
+            }
+        }
+        "material" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.material = SculptureMaterial::parse(&unquote(val))?;
+            }
+        }
+        "primary" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.primary = Color::parse(val)?;
+            }
+        }
+        "secondary" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.secondary = Color::parse(val)?;
+            }
+        }
+        "accent" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.accent = Color::parse(val)?;
+            }
+        }
+        "yaw" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.yaw_deg = parse_f32(val)?;
+            }
+        }
+        "pitch" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.pitch_deg = parse_f32(val)?;
+            }
+        }
+        "zoom" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.zoom = parse_f32(val)?;
+            }
+        }
+        "roughness" => {
+            if let LayerKind::Sculpture { spec } = &mut layer.kind {
+                spec.roughness = parse_f32(val)?;
             }
         }
         "stroke" => {

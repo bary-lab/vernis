@@ -15,6 +15,7 @@ pub mod mcp;
 pub mod paint;
 pub mod qr;
 pub mod scene;
+pub mod sculpture;
 pub mod simd;
 pub mod svg_import;
 pub mod text;

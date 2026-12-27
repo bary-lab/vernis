@@ -16,6 +16,7 @@ use crate::grading::{apply_color_grade, ColorGrade};
 use crate::layout::{compute_layout, LayoutBox, LayoutStyle};
 use crate::paint::{ImageFit, Paint, PaintSampler};
 use crate::qr::QrMatrix;
+use crate::sculpture::{render_sculpture, SculptureSpec};
 use crate::simd::{fill_solid_masked_row, lerp_masked_row};
 use crate::svg_import::{parse_svg, SvgPaint};
 use crate::text::{render_text_layout, TextStyle};
@@ -178,6 +179,10 @@ pub enum LayerKind {
     /// Multi-shape SVG icon/illustration from file path or inline `<svg>...</svg>` string.
     Svg {
         source: String,
+    },
+    /// Physically-Based Multi-Core 3D Raymarched Studio Sculpture (`sculpture#hero "torus-knot"`).
+    Sculpture {
+        spec: SculptureSpec,
     },
 }
 
@@ -596,7 +601,7 @@ fn render_layer_contents(
             layer.kind,
             LayerKind::Image { .. } | LayerKind::Qr { .. } | LayerKind::Svg { .. }
         )
-        || !layer.shadows.is_empty()
+        || (!layer.shadows.is_empty() && !matches!(layer.kind, LayerKind::Sculpture { .. }))
         || (allow_backdrop_blur && layer.backdrop_blur.is_some())
         || (layer.clip_children && has_visible_children)
         || (has_stroke
@@ -793,6 +798,30 @@ fn render_layer_contents(
                     }
                 }
             }
+        }
+        LayerKind::Sculpture { spec } => {
+            let sw = lbox.w.round().max(1.0) as u32;
+            let sh = lbox.h.round().max(1.0) as u32;
+            let rendered = render_sculpture(sw, sh, spec);
+            let ox = lbox.x.round() as i32;
+            let oy = lbox.y.round() as i32;
+            // Render optional outer drop shadows from the sculpture's exact 3D rendered silhouette!
+            if !layer.shadows.is_empty() {
+                let mut smask = AlphaMask {
+                    x: ox,
+                    y: oy,
+                    width: sw,
+                    height: sh,
+                    data: vec![0u8; (sw as usize) * (sh as usize)],
+                };
+                for (i, px) in rendered.data.chunks_exact(4).enumerate() {
+                    smask.data[i] = px[3];
+                }
+                for sh_spec in layer.shadows.iter().filter(|s| !s.inset) {
+                    render_drop_shadow(dst, &smask, sh_spec);
+                }
+            }
+            composite_canvas(dst, &rendered, ox, oy, 1.0, BlendMode::Normal, None);
         }
         _ => {
             if let Some(mask) = &shape_mask {
@@ -1084,7 +1113,8 @@ pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillR
         | LayerKind::Image { .. }
         | LayerKind::Text { .. }
         | LayerKind::Qr { .. }
-        | LayerKind::Svg { .. } => Some((
+        | LayerKind::Svg { .. }
+        | LayerKind::Sculpture { .. } => Some((
             VPath::rounded_rect(
                 lbox.x,
                 lbox.y,
@@ -1169,6 +1199,7 @@ fn record_node(
         LayerKind::Image { .. } => "image",
         LayerKind::Qr { .. } => "qr",
         LayerKind::Svg { .. } => "svg",
+        LayerKind::Sculpture { .. } => "sculpture",
     };
     let (text_content, text_color, font_size, font_weight, is_curved_arc) = match &layer.kind {
         LayerKind::Text { content, style } => {

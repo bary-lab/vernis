@@ -189,3 +189,7 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
 - Updated bilingual `README.md`, `README_CN.md`, and `DSL_REFERENCE.md` covering all v3 studio capabilities (3D perspective + sheen, curved arc typography, rich inline spans, bloom/chromatic/sharpen/3-way color wheels, procedural brushed-metal/halftone/paper-grain textures, ISO QR codes, multi-shape SVG importer) and fresh v3.1 benchmark tables & 8-poster visual gallery.
 - Added `integration_v3_studio_features_and_qr_autofix` end-to-end test verifying 3D perspective + brushed metal + SVG + rich spans + curved arc + bloom/chromatic/sharpen + QR scannability autofix (`<100 → 100/100`).
 - Rebuilt final `v3.2.0` `release-lite` and `release-full --features gpu` single binaries and passed all zero-warning CPU/GPU tests and Clippy checks.
+
+## v3.3.0 — Multi-Core Physically-Based 3D Raymarched Studio Sculpture Engine (`sculpture#id`)
+- Built `src/sculpture.rs`: zero-dependency multi-core 3D SDF raymarcher with GGX microfacet speculars, Schlick Fresnel thin-film iridescence, ACES filmic tone mapping, 3-point photographic softbox HDRI lighting, soft raymarched shadows, 3-tap analytical AO, and 2×2 edge supersampling.
+- Added 6 studio hero 3D sculptures (`torus-knot`, `headphones`, `chrome-orb`, `prism-arch`, `crystal-rings`, `liquid-ribbon`) and 5 PBR materials (`glass`, `titanium`, `chrome`, `obsidian-gold`, `ceramic`) integrated directly into `.vrn` DSL with automatic 3D silhouette drop-shadow casting.
