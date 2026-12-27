@@ -208,6 +208,25 @@ fn measure_intrinsic(
                 clamp_dim(ih, st.min_h, st.max_h),
             );
         }
+        LayerKind::Markdown { content, style } => {
+            let max_md_w = w
+                .map(|ww| (ww - pad_x).max(16.0))
+                .or_else(|| st.max_w.map(|mw| (mw - pad_x).max(16.0)))
+                .or_else(|| {
+                    if avail_w > 16.0 {
+                        Some((avail_w - pad_x).max(16.0))
+                    } else {
+                        None
+                    }
+                });
+            let ml = crate::markdown::layout_markdown(fonts, content, style, max_md_w);
+            let iw = w.unwrap_or(ml.width + pad_x);
+            let ih = h.unwrap_or(ml.height + pad_y);
+            return (
+                clamp_dim(iw, st.min_w, st.max_w),
+                clamp_dim(ih, st.min_h, st.max_h),
+            );
+        }
         _ => {
             let flow_children: Vec<&Layer> = node
                 .children

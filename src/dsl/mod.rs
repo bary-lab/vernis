@@ -1,5 +1,6 @@
 pub mod csv;
 pub mod json;
+pub mod palette;
 pub mod tokens;
 
 use std::collections::HashMap;
@@ -15,6 +16,7 @@ use crate::grading::{
     BloomSpec, ColorGrade, FilmGrainSpec, LevelsSpec, Lut3D, SharpenSpec, VignetteSpec,
 };
 use crate::layout::{Align, Anchor, Dim, DisplayMode, Justify, PositionMode, TrackSize};
+use crate::markdown::MarkdownStyle;
 use crate::paint::{GradientStop, ImageFit, MeshPoint, Paint};
 use crate::scene::{Layer, LayerKind, LayerStroke, Scene, StrokeAlign};
 use crate::sculpture::{SculptureKind, SculptureMaterial, SculptureSpec};
@@ -275,6 +277,14 @@ impl<'a> DslParser<'a> {
                 for (k, v) in loaded {
                     self.vars.insert(k, v);
                 }
+            } else if self.starts_with("@palette") {
+                self.pos += "@palette".len();
+                let raw_args = self.read_until_stmt_end();
+                let expanded = self.expand_vars(&raw_args);
+                let pal = palette::parse_palette_directive(&expanded)?;
+                for (k, v) in pal.to_vars() {
+                    self.vars.insert(k, v);
+                }
             } else if self.starts_with("@style") {
                 self.pos += "@style".len();
                 let name = self.consume_ident()?;
@@ -473,6 +483,7 @@ impl<'a> DslParser<'a> {
                 | "svg"
                 | "sculpture"
                 | "chart"
+                | "markdown"
         );
         if !is_node_kw {
             return false;
@@ -525,6 +536,10 @@ impl<'a> DslParser<'a> {
                 "chart" => LayerKind::Chart {
                     spec: ChartSpec::default(),
                 },
+                "markdown" => LayerKind::Markdown {
+                    content: String::new(),
+                    style: MarkdownStyle::default(),
+                },
                 _ => {
                     return Err(VernisError::Parse(format!(
                         "Unknown layer type '{kind_kw}'"
@@ -548,7 +563,8 @@ impl<'a> DslParser<'a> {
             let s = self.consume_quoted_string()?;
             let expanded = self.expand_vars(&s);
             match &mut layer.kind {
-                LayerKind::Text { content, .. } => *content = expanded,
+                LayerKind::Text { content, .. }
+                | LayerKind::Markdown { content, .. } => *content = expanded,
                 LayerKind::Image { src, .. } => *src = expanded,
                 LayerKind::Path { d, .. } => *d = expanded,
                 LayerKind::Qr { data, .. } | LayerKind::Barcode { data, .. } => *data = expanded,
@@ -570,7 +586,8 @@ impl<'a> DslParser<'a> {
                 .map(|v| unquote(v))
                 .unwrap_or_default();
             match &mut layer.kind {
-                LayerKind::Text { content, .. } => *content = resolved,
+                LayerKind::Text { content, .. }
+                | LayerKind::Markdown { content, .. } => *content = resolved,
                 LayerKind::Image { src, .. } => *src = resolved,
                 LayerKind::Path { d, .. } => *d = resolved,
                 LayerKind::Qr { data, .. } | LayerKind::Barcode { data, .. } => *data = resolved,
@@ -862,6 +879,8 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
         "gap" => {
             if let LayerKind::Chart { spec } = &mut layer.kind {
                 spec.gap = parse_f32(val)?;
+            } else if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.item_gap = parse_f32(val)?;
             } else {
                 let nums = parse_f32_list(val)?;
                 if nums.len() == 1 {
@@ -928,6 +947,13 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
                         spec.accent = paint;
                     }
                 }
+                LayerKind::Markdown { style, .. } => {
+                    if key == "bg" {
+                        layer.fills.push(paint);
+                    } else if let Paint::Solid(c) = paint {
+                        style.text_color = c;
+                    }
+                }
                 _ => layer.fills.push(paint),
             }
         }
@@ -957,8 +983,14 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
             }
         }
         "accent" => {
-            if let LayerKind::Sculpture { spec } = &mut layer.kind {
-                spec.accent = Color::parse(val)?;
+            match &mut layer.kind {
+                LayerKind::Sculpture { spec } => {
+                    spec.accent = Color::parse(val)?;
+                }
+                LayerKind::Markdown { style, .. } => {
+                    style.accent_color = Color::parse(val)?;
+                }
+                _ => {}
             }
         }
         "yaw" => {
@@ -1049,20 +1081,40 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
                 layer.transform.pivot = [nums[0], nums[1]];
             }
         }
-        // Text-specific properties
+        // Text & Markdown properties
         "content" | "text" => {
-            if let LayerKind::Text { content, .. } = &mut layer.kind {
-                *content = unquote(val);
+            match &mut layer.kind {
+                LayerKind::Text { content, .. } | LayerKind::Markdown { content, .. } => {
+                    *content = unquote(val);
+                }
+                _ => {}
             }
         }
         "font" => {
-            if let LayerKind::Text { style, .. } = &mut layer.kind {
-                apply_font_shorthand(style, val)?;
+            match &mut layer.kind {
+                LayerKind::Text { style, .. } => {
+                    apply_font_shorthand(style, val)?;
+                }
+                LayerKind::Markdown { style, .. } => {
+                    let mut tmp = TextStyle {
+                        font_family: style.font_family.clone(),
+                        font_size: style.font_size,
+                        weight: style.weight,
+                        ..Default::default()
+                    };
+                    apply_font_shorthand(&mut tmp, val)?;
+                    style.font_family = tmp.font_family;
+                    style.font_size = tmp.font_size;
+                    style.weight = tmp.weight;
+                }
+                _ => {}
             }
         }
         "font-family" | "family" => {
-            if let LayerKind::Text { style, .. } = &mut layer.kind {
-                style.font_family = unquote(val);
+            match &mut layer.kind {
+                LayerKind::Text { style, .. } => style.font_family = unquote(val),
+                LayerKind::Markdown { style, .. } => style.font_family = unquote(val),
+                _ => {}
             }
         }
         "cjk-font" | "cjk-family" => {
@@ -1071,13 +1123,17 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
             }
         }
         "font-size" | "fs" => {
-            if let LayerKind::Text { style, .. } = &mut layer.kind {
-                style.font_size = parse_f32(val)?;
+            match &mut layer.kind {
+                LayerKind::Text { style, .. } => style.font_size = parse_f32(val)?,
+                LayerKind::Markdown { style, .. } => style.font_size = parse_f32(val)?,
+                _ => {}
             }
         }
         "weight" | "font-weight" => {
-            if let LayerKind::Text { style, .. } = &mut layer.kind {
-                style.weight = parse_weight(val)?;
+            match &mut layer.kind {
+                LayerKind::Text { style, .. } => style.weight = parse_weight(val)?,
+                LayerKind::Markdown { style, .. } => style.weight = parse_weight(val)?,
+                _ => {}
             }
         }
         "italic" => {
@@ -1086,8 +1142,10 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
             }
         }
         "leading" | "line-height" => {
-            if let LayerKind::Text { style, .. } = &mut layer.kind {
-                style.line_height = parse_f32(val)?;
+            match &mut layer.kind {
+                LayerKind::Text { style, .. } => style.line_height = parse_f32(val)?,
+                LayerKind::Markdown { style, .. } => style.line_height = parse_f32(val)?,
+                _ => {}
             }
         }
         "tracking" | "letter-spacing" => {
@@ -1304,6 +1362,42 @@ fn apply_layer_prop(layer: &mut Layer, key: &str, val: &str, base_dir: &Path) ->
         "show-peak" | "peak" => {
             if let LayerKind::Chart { spec } = &mut layer.kind {
                 spec.show_peak = parse_bool(val)?;
+            }
+        }
+        // Markdown styling properties
+        "heading-color" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.heading_color = Color::parse(val)?;
+            }
+        }
+        "bold-color" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.bold_color = Color::parse(val)?;
+            }
+        }
+        "bullet-color" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.accent_color = Color::parse(val)?;
+            }
+        }
+        "code-bg" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.code_bg = Color::parse(val)?;
+            }
+        }
+        "code-color" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.code_color = Color::parse(val)?;
+            }
+        }
+        "code-border" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.code_border = Color::parse(val)?;
+            }
+        }
+        "item-gap" => {
+            if let LayerKind::Markdown { style, .. } = &mut layer.kind {
+                style.item_gap = parse_f32(val)?;
             }
         }
         _ => {

@@ -494,10 +494,10 @@ canvas 1080x1440 {
   qr#ticket "https://vernis.dev/exhibition" { size: 92 92; fill: #111318; bg: #FFFFFF; padding: 8; radius: 12; dot-radius: 0.3; }
 }"##
         .to_string(),
-        _ => "Vernis .vrn Pipeline DSL Summary (v4.3 Studio):\n\
-- Variables & Design Tokens: @tokens \"brand.json\"; (W3C DTCG / Figma Variables JSON with {alias.path} resolution) | $name = value; | {{param | default}} | alpha/lighten/darken\n\
+        _ => "Vernis .vrn Pipeline DSL Summary (v4.4 Studio):\n\
+- Auto-Harmony Palette & Design Tokens: @palette #HEX [mode=dark|light]; (auto-derives WCAG AA $bg, $surface, $surface_alt, $border, $text, $muted, $accent, $accent_soft, $on_accent) | @tokens \"brand.json\"; | $name = value; | {{param | default}} | alpha/lighten/darken\n\
 - Reusable styles: @style name { ... } -> frame#id use(name) { ... }\n\
-- Nodes: canvas WxH, frame, rect, circle, ellipse, star, path, text, image, qr, barcode, svg, sculpture, chart (bar|donut|sparkline|ring with values, labels, colors, fill, track, grid, thickness, gap, bar-radius, orientation, center-label, center-sub, area-opacity, show-peak)\n\
+- Nodes: canvas WxH, frame, rect, circle, ellipse, star, path, text, markdown (headings #/##/###, **bold**, *italic*, `code` pills, - bullets), image, qr, barcode, svg, sculpture, chart (bar|donut|sparkline|ring with values, labels, colors, fill, track, grid, thickness, gap, bar-radius, orientation, center-label, center-sub, area-opacity, show-peak)\n\
 - Layout: display (flex-row|flex-col|grid|block), position (relative|absolute), anchor (9-point), w/h (px|%|auto), gap, padding, margin, justify, align, grow, cols (fr/px/%/repeat)\n\
 - 3D & 2D Transforms: rotate, rotate-x, rotate-y, perspective (default 1200), sheen (optical glass specular), scale (supports 1 -1 glossy mirror flips on sculptures!), skew, translate, pivot\n\
 - Visuals: fill (solid, linear, radial, conic, mesh, dot-grid, line-grid, brushed-metal, halftone, paper-grain, scanlines, silk-waves, topography, caustics, ray-burst, bokeh), stroke (width inside|center|outside paint dash(...) cap(...) join(...)), radius, smooth (0.6 = squircle), backdrop-blur (R saturate(1.5) brightness(1.05) refract(14) noise(0.02)), blur, shadow, clip: true, mask: true|luminance|invert\n\

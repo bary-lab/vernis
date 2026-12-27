@@ -4,11 +4,14 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::sync::Arc;
 
+use vernis::animate::{run_animate, AnimFx, AnimateConfig};
 use vernis::batch::{run_batch, BatchConfig};
 use vernis::codec::pdf::{encode_pdf, PdfCompression, PdfOptions};
 use vernis::codec::svg_export::export_svg;
 use vernis::codec::{decode_image_bytes, encode_canvas, ImageFormat};
+use vernis::color::Color;
 use vernis::dsl::json::{parse_json, JsonValue};
+use vernis::dsl::palette::{generate_wcag_palette, PaletteMode};
 use vernis::dsl::tokens::{load_design_tokens_file, parse_design_tokens_str};
 use vernis::dsl::{parse_scene, parse_scene_with_tokens};
 use vernis::eval::{
@@ -152,6 +155,7 @@ fn integration_all_four_hero_posters_score_100() {
         "examples/posters/09_responsive_social_kit.vrn",
         "examples/posters/10_fintech_infographic_charts.vrn",
         "examples/posters/11_html_migrated_og.vrn",
+        "examples/posters/12_animated_producthunt_card.vrn",
     ];
     for p in posters {
         let path = Path::new(p);
@@ -643,6 +647,7 @@ fn cross_platform_macos_font_names_graceful_fallback() {
             "examples/posters/09_responsive_social_kit.vrn",
             "examples/posters/10_fintech_infographic_charts.vrn",
             "examples/posters/11_html_migrated_og.vrn",
+            "examples/posters/12_animated_producthunt_card.vrn",
         ] {
             let path = Path::new(p);
             let src = std::fs::read_to_string(path).unwrap();
@@ -1285,5 +1290,133 @@ fn integration_v43_html_import_templates_and_print_prepress() {
     let sh = std::fs::read_to_string("install.sh").unwrap();
     let ps1 = std::fs::read_to_string("install.ps1").unwrap();
     assert!(sh.contains("bary-lab/vernis") && sh.contains("SHA256SUMS.txt") && sh.contains("--lite"));
+    assert!(sh.contains("--retry 3 --retry-delay 1"));
     assert!(ps1.contains("bary-lab/vernis") && ps1.contains("SHA256SUMS.txt") && ps1.contains("-Lite"));
+}
+
+#[test]
+fn integration_v44_animate_apng_gif_palette_and_markdown() {
+    let fonts = FontRegistry::new_system();
+    let tmp = std::env::temp_dir().join("vernis_int_v44");
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(&tmp);
+
+    // 1. Verify `@palette` guarantees WCAG >= 4.5:1 across 10 arbitrary seed hexes in dark & light modes
+    for hex in [
+        "#6366F1", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444",
+        "#EC4899", "#FFFF00", "#14B8A6", "#111827", "#F9FAFB",
+    ] {
+        let seed = Color::parse(hex).unwrap();
+        for mode in [PaletteMode::Dark, PaletteMode::Light] {
+            let p = generate_wcag_palette(seed, mode);
+            assert!(p.text.contrast_ratio(p.bg) >= 7.0);
+            assert!(p.muted.contrast_ratio(p.surface) >= 4.5);
+            assert!(p.accent.contrast_ratio(p.surface) >= 4.5);
+            assert!(p.on_accent.contrast_ratio(p.accent) >= 4.5);
+        }
+    }
+
+    // 2. Parse & render a `.vrn` driven by `@palette` + rich `markdown` across PNG, WebP, SVG & PDF 1.7
+    let dsl = r##"
+    @palette #10B981 mode=light;
+    canvas 560x320 {
+      bg: $bg;
+      display: flex-col;
+      padding: 24;
+      gap: 14;
+      markdown#md "# Release Notes\n- **Native** *Markdown* card with `APNG` & `GIF89a`\n- Verified `@palette` WCAG contrast" {
+        w: 100%;
+        radius: 16; padding: 18;
+        bg: $surface;
+        stroke: 1 inside $border;
+        font: "sans" 16 400;
+        color: $muted;
+        heading-color: $text;
+        bold-color: $text;
+        accent: $accent;
+        code-bg: $accent_soft;
+        code-color: $accent;
+      }
+    }
+    "##;
+    let scene = parse_scene(dsl, &HashMap::new(), &tmp).unwrap();
+    let out = render_scene(&scene, &fonts).unwrap();
+    assert_eq!(decode_image_bytes(&encode_canvas(&out.canvas, ImageFormat::Png, 90).unwrap()).unwrap().width, 560);
+    assert_eq!(decode_image_bytes(&encode_canvas(&out.canvas, ImageFormat::Webp, 90).unwrap()).unwrap().height, 320);
+    let pdf = encode_pdf(&out.canvas, &PdfOptions::default()).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.7\n"));
+    let svg = export_svg(&scene, &fonts);
+    assert!(
+        svg.contains("Release Notes")
+            && svg.contains("<circle ")
+            && svg.contains("<rect ")
+            && svg.contains("APNG")
+            && svg.contains("font-style=\"italic\"")
+    );
+
+    // 3. End-to-end `run_animate` -> APNG + GIF89a + storyboard `--sheet`
+    let anim_vrn = tmp.join("anim.vrn");
+    std::fs::write(
+        &anim_vrn,
+        r##"
+        @palette #6366F1 mode=dark;
+        canvas 200x120 {
+          bg: silk-waves($bg, #1C1954, #4F46E5, #EC4899, 1.1, 20deg);
+          sculpture#orb "torus-knot" {
+            position: absolute; anchor: center; w: 72; h: 72;
+            material: "glass"; primary: $accent; secondary: #38BDF8; accent: #F472B6;
+            role: "product";
+          }
+        }
+        "##,
+    )
+    .unwrap();
+
+    let apng_out = tmp.join("teaser.apng");
+    let sheet_out = tmp.join("sheet.png");
+    let sum_apng = run_animate(
+        &AnimateConfig {
+            scene_path: anim_vrn.clone(),
+            output_path: apng_out.clone(),
+            frames: 6,
+            fps: 12,
+            fx: AnimFx::Orbit,
+            scale: 1.0,
+            sheet_path: Some(sheet_out.clone()),
+            params: HashMap::new(),
+            tokens: HashMap::new(),
+        },
+        &fonts,
+    )
+    .unwrap();
+    assert_eq!(sum_apng.frames, 6);
+    let apng_bytes = std::fs::read(&apng_out).unwrap();
+    assert!(apng_bytes.windows(4).any(|w| w == b"acTL"));
+    assert!(apng_bytes.windows(4).any(|w| w == b"fcTL"));
+    assert!(apng_bytes.windows(4).any(|w| w == b"fdAT"));
+    assert!(decode_image_bytes(&std::fs::read(&sheet_out).unwrap()).unwrap().width > 1000);
+
+    let gif_out = tmp.join("teaser.gif");
+    let sum_gif = run_animate(
+        &AnimateConfig {
+            scene_path: anim_vrn,
+            output_path: gif_out.clone(),
+            frames: 4,
+            fps: 10,
+            fx: AnimFx::Shimmer,
+            scale: 1.0,
+            sheet_path: None,
+            params: HashMap::new(),
+            tokens: HashMap::new(),
+        },
+        &fonts,
+    )
+    .unwrap();
+    assert_eq!(sum_gif.frames, 4);
+    let gif_bytes = std::fs::read(&gif_out).unwrap();
+    assert!(gif_bytes.starts_with(b"GIF89a"));
+    assert!(gif_bytes.windows(11).any(|w| w == b"NETSCAPE2.0"));
+    assert_eq!(*gif_bytes.last().unwrap(), 0x3B);
+
+    let _ = std::fs::remove_dir_all(&tmp);
 }

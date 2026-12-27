@@ -16,6 +16,7 @@ use crate::filter::{
 use crate::font::FontRegistry;
 use crate::grading::{apply_color_grade, ColorGrade};
 use crate::layout::{compute_layout, LayoutBox, LayoutStyle};
+use crate::markdown::{render_markdown_to_canvas, MarkdownStyle};
 use crate::paint::{ImageFit, Paint, PaintSampler};
 use crate::qr::QrMatrix;
 use crate::sculpture::{render_sculpture, SculptureSpec};
@@ -194,6 +195,11 @@ pub enum LayerKind {
     /// First-class native vector data-viz chart (`chart#kpi "bar|donut|sparkline|ring"`).
     Chart {
         spec: ChartSpec,
+    },
+    /// Native rich Markdown card layer (`markdown#features "## Title\n- **Bold** \`code\`"`).
+    Markdown {
+        content: String,
+        style: MarkdownStyle,
     },
 }
 
@@ -467,6 +473,9 @@ fn scale_layer(layer: &mut Layer, s: f32) {
             spec.thickness *= s;
             spec.bar_radius *= s;
             scale_paint(&mut spec.accent, s);
+        }
+        LayerKind::Markdown { style, .. } => {
+            *style = style.scaled(s);
         }
         _ => {}
     }
@@ -847,6 +856,7 @@ fn render_layer_contents(
                 | LayerKind::Barcode { .. }
                 | LayerKind::Svg { .. }
                 | LayerKind::Chart { .. }
+                | LayerKind::Markdown { .. }
         )
         || (!layer.shadows.is_empty() && !matches!(layer.kind, LayerKind::Sculpture { .. }))
         || (allow_backdrop_blur && layer.backdrop_blur.is_some())
@@ -1010,6 +1020,26 @@ fn render_layer_contents(
                 (lbox.h - pad_t - pad_b).max(4.0),
             ];
             render_chart_to_canvas(dst, ctx.fonts, spec, crect, &mat);
+        }
+        LayerKind::Markdown { content, style } => {
+            if let Some(mask) = &shape_mask {
+                for fill in &layer.fills {
+                    if !matches!(fill, Paint::None) {
+                        paint_mask(dst, mask, fill, lbox);
+                    }
+                }
+            }
+            let pad_l = layer.layout.padding[3];
+            let pad_t = layer.layout.padding[0];
+            let pad_r = layer.layout.padding[1];
+            let pad_b = layer.layout.padding[2];
+            let mrect = [
+                lbox.x + pad_l,
+                lbox.y + pad_t,
+                (lbox.w - pad_l - pad_r).max(16.0),
+                (lbox.h - pad_t - pad_b).max(16.0),
+            ];
+            render_markdown_to_canvas(dst, ctx.fonts, content, style, mrect, &mat);
         }
         LayerKind::Svg { source } => {
             let xml = if source.trim_start().starts_with('<') {
@@ -1435,7 +1465,8 @@ pub fn build_layer_path(layer: &Layer, lbox: &LayoutBox) -> Option<(VPath, FillR
         | LayerKind::Barcode { .. }
         | LayerKind::Svg { .. }
         | LayerKind::Sculpture { .. }
-        | LayerKind::Chart { .. } => Some((
+        | LayerKind::Chart { .. }
+        | LayerKind::Markdown { .. } => Some((
             VPath::rounded_rect(
                 lbox.x,
                 lbox.y,
@@ -1523,6 +1554,7 @@ fn record_node(
         LayerKind::Svg { .. } => "svg",
         LayerKind::Sculpture { .. } => "sculpture",
         LayerKind::Chart { .. } => "chart",
+        LayerKind::Markdown { .. } => "markdown",
     };
     let (text_content, text_color, font_size, font_weight, is_curved_arc) = match &layer.kind {
         LayerKind::Text { content, style } => {
@@ -1541,6 +1573,13 @@ fn record_node(
                 style.arc_radius.is_some(),
             )
         }
+        LayerKind::Markdown { content, style } => (
+            Some(content.clone()),
+            Some(style.text_color),
+            Some(style.font_size),
+            Some(style.weight),
+            false,
+        ),
         LayerKind::Qr { fg, .. } => {
             let approx_color = match fg {
                 Paint::Solid(c) => Some(*c),

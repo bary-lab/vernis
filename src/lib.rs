@@ -1,3 +1,4 @@
+pub mod animate;
 pub mod barcode;
 pub mod batch;
 pub mod blend;
@@ -15,6 +16,7 @@ pub mod grading;
 pub mod import_html;
 pub mod kit;
 pub mod layout;
+pub mod markdown;
 pub mod mcp;
 pub mod paint;
 pub mod qr;

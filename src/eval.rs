@@ -1203,6 +1203,9 @@ fn hide_text_layers(layer: &mut Layer) {
             // Hide only glyph ink while preserving layout geometry and any frosted glass / scrim fills on the text box!
             style.opacity = 0.0;
         }
+        LayerKind::Markdown { style, .. } => {
+            style.opacity = 0.0;
+        }
         LayerKind::Qr { fg, .. } => {
             // Preserve QR backing fill while hiding modules to measure true contrast against backing!
             *fg = Paint::None;

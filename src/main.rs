@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
+use vernis::animate::{run_animate, AnimFx, AnimateConfig};
 use vernis::batch::{run_batch, BatchConfig};
 use vernis::blend::{composite_canvas, BlendMode};
 use vernis::canvas::Canvas;
@@ -34,6 +35,8 @@ USAGE:\n\
 COMMANDS:\n\
   render      <scene.vrn> -o <out.png|jpg|webp|svg|pdf> [--scale 1|2|3] [--tokens <brand.json>]\n\
               [--bleed <px>] [--crop-marks] [--dpi 300] [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
+  animate     <scene.vrn> -o <out.apng|out.gif> [--frames 16] [--fps 12] [--fx orbit|shimmer|pulse|aurora]\n\
+              [--scale 1] [--sheet <preview.png>] [--tokens <brand.json>] [--param k=v]\n\
   init        [--list] [--template og|product|appstore|infographic|poster|kit] [-o poster.vrn]\n\
   import-html <file.html> -o <out.vrn> [--size 1200x630]\n\
   kit         <scene.vrn> --presets og,twitter,ig-story,xhs,youtube -o <DIR> [--tokens <brand.json>]\n\
@@ -77,6 +80,7 @@ fn main() -> ExitCode {
 
     let res = match args[0].as_str() {
         "render" => cmd_render(&args[1..]),
+        "animate" => cmd_animate(&args[1..]),
         "init" => cmd_init(&args[1..]),
         "import-html" => cmd_import_html(&args[1..]),
         "kit" => cmd_kit(&args[1..]),
@@ -1117,5 +1121,132 @@ fn cmd_import_html(args: &[String]) -> Result<()> {
         out_path.display(),
         vrn.len()
     );
+    Ok(())
+}
+
+fn cmd_animate(args: &[String]) -> Result<()> {
+    let mut input: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut frames: usize = 16;
+    let mut fps: u16 = 12;
+    let mut fx = AnimFx::Orbit;
+    let mut scale: f32 = 1.0;
+    let mut sheet_path: Option<PathBuf> = None;
+    let mut params: HashMap<String, String> = HashMap::new();
+    let mut token_files: Vec<PathBuf> = Vec::new();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out" | "--output" => {
+                i += 1;
+                output = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing output path after -o/--out".into())
+                })?));
+            }
+            "--frames" | "-n" => {
+                i += 1;
+                frames = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing count after --frames".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --frames (expected 2..=120)".into()))?;
+            }
+            "--fps" => {
+                i += 1;
+                fps = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing rate after --fps".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --fps (expected 1..=60)".into()))?;
+            }
+            "--fx" => {
+                i += 1;
+                let v = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing effect after --fx".into()))?;
+                fx = AnimFx::parse(v)?;
+            }
+            "--scale" | "-s" => {
+                i += 1;
+                scale = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --scale".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --scale".into()))?;
+            }
+            "--sheet" => {
+                i += 1;
+                sheet_path = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --sheet".into())
+                })?));
+            }
+            "--tokens" => {
+                i += 1;
+                token_files.push(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing JSON path after --tokens".into())
+                })?));
+            }
+            "-p" | "--param" => {
+                i += 1;
+                let kv = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing key=val after --param".into()))?;
+                let (k, v) = kv.split_once('=').ok_or_else(|| {
+                    VernisError::Cli(format!("--param expects key=value, got '{kv}'"))
+                })?;
+                params.insert(k.to_string(), v.to_string());
+            }
+            s if !s.starts_with('-') && input.is_none() => input = Some(PathBuf::from(s)),
+            other => return Err(VernisError::Cli(format!("Unknown animate option '{other}'"))),
+        }
+        i += 1;
+    }
+
+    let scene_path = input.ok_or_else(|| {
+        VernisError::Cli(
+            "Usage: vernis animate <file.vrn> -o <out.apng|out.gif> [--frames 16] [--fps 12] [--fx orbit|shimmer|pulse|aurora] [--sheet preview.png]"
+                .into(),
+        )
+    })?;
+    let output_path = output.unwrap_or_else(|| scene_path.with_extension("apng"));
+
+    let mut tokens = HashMap::new();
+    for tf in &token_files {
+        for (k, v) in load_design_tokens_file(tf)? {
+            tokens.insert(k, v);
+        }
+    }
+
+    let fonts = FontRegistry::new_system();
+    let sum = run_animate(
+        &AnimateConfig {
+            scene_path,
+            output_path,
+            frames,
+            fps,
+            fx,
+            scale,
+            sheet_path,
+            params,
+            tokens,
+        },
+        &fonts,
+    )?;
+
+    println!(
+        "Animated {} ({}x{}, {} frames @ {} fps, fx={}, {:.1} KiB) in {:.1} ms",
+        sum.output_path.display(),
+        sum.width,
+        sum.height,
+        sum.frames,
+        sum.fps,
+        sum.fx.as_str(),
+        sum.output_bytes as f64 / 1024.0,
+        sum.elapsed_ms
+    );
+    if let Some(sheet) = sum.sheet_path {
+        println!("Storyboard sheet: {}", sheet.display());
+    }
     Ok(())
 }

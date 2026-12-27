@@ -40,6 +40,7 @@ pub fn export_svg(scene: &Scene, fonts: &FontRegistry) -> String {
     emit_layer(
         &scene.root,
         &layout,
+        fonts,
         &mut defs,
         &mut body,
         &mut counter,
@@ -62,9 +63,11 @@ pub fn export_svg(scene: &Scene, fonts: &FontRegistry) -> String {
     svg
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_layer(
     layer: &Layer,
     lbox: &LayoutBox,
+    fonts: &FontRegistry,
     defs: &mut String,
     body: &mut String,
     counter: &mut usize,
@@ -268,6 +271,35 @@ fn emit_layer(
             ];
             crate::chart::emit_chart_svg(spec, crect, defs, body, counter, &pad);
         }
+        LayerKind::Markdown { content, style } => {
+            if let Some(d) = &shape_d {
+                for f in &layer.fills {
+                    let fref = emit_paint_ref(f, defs, counter, lbox.w, lbox.h);
+                    if fref != "none" {
+                        let _ = writeln!(body, "{pad}  <path d=\"{d}\" fill=\"{fref}\"/>");
+                    }
+                }
+                if let Some(st) = &layer.stroke {
+                    let sref = emit_paint_ref(&st.paint, defs, counter, lbox.w, lbox.h);
+                    let _ = writeln!(
+                        body,
+                        "{pad}  <path d=\"{d}\" fill=\"none\" stroke=\"{sref}\" stroke-width=\"{:.2}\"/>",
+                        st.width
+                    );
+                }
+            }
+            let pad_l = layer.layout.padding[3];
+            let pad_t = layer.layout.padding[0];
+            let pad_r = layer.layout.padding[1];
+            let pad_b = layer.layout.padding[2];
+            let mrect = [
+                lbox.x + pad_l,
+                lbox.y + pad_t,
+                (lbox.w - pad_l - pad_r).max(16.0),
+                (lbox.h - pad_t - pad_b).max(16.0),
+            ];
+            crate::markdown::emit_markdown_svg(fonts, content, style, mrect, body, &pad);
+        }
         _ => {
             if let Some(d) = &shape_d {
                 for f in &layer.fills {
@@ -312,6 +344,7 @@ fn emit_layer(
                 emit_layer(
                     &layer.children[idx],
                     &lbox.children[idx],
+                    fonts,
                     defs,
                     body,
                     counter,
@@ -324,6 +357,7 @@ fn emit_layer(
                 emit_layer(
                     &layer.children[idx],
                     &lbox.children[idx],
+                    fonts,
                     defs,
                     body,
                     counter,

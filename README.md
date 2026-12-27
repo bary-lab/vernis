@@ -1,18 +1,18 @@
-# Vernis 4.3
+# Vernis 4.4
 
 [![CI](https://github.com/bary-lab/vernis/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/vernis/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/bary-lab/vernis)](https://github.com/bary-lab/vernis/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**World-Class AI-Native Headless Layer, 3D PBR, Data-Viz Charts, HTML/CSS Importer, Print Prepress & Live Studio Engine in Pure Rust**
+**World-Class AI-Native Headless Layer, 3D PBR, Animated APNG/GIF89a, Data-Viz Charts, HTML/CSS Importer, Print Prepress & Live Studio Engine in Pure Rust**
 
 [English](README.md) · [简体中文](README_CN.md) · [DSL Reference](DSL_REFERENCE.md) · [Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
 ---
 
-**Vernis** replaces clunky **ImageMagick** pipelines, **400 MB–1.5 GB Headless Chromium / Satori** stacks, and manual Figma/InDesign resizing workflows with a single **1.27 MiB** zero-dependency Rust binary (or **2.23 MiB** with optional `wgpu` Metal/Vulkan/DX12 GPU acceleration) — shipping with one-command verified installers and 3-OS CI across **macOS arm64**, **Linux x86_64**, and **Windows x86_64**.
+**Vernis** replaces clunky **ImageMagick** pipelines, **400 MB–1.5 GB Headless Chromium / Satori** stacks, and manual Figma/InDesign resizing workflows with a single **1.30 MiB** zero-dependency Rust binary (or **2.26 MiB** with optional `wgpu` Metal/Vulkan/DX12 GPU acceleration) — shipping with one-command verified installers and 3-OS CI across **macOS arm64**, **Linux x86_64**, and **Windows x86_64**.
 
-Designed from the ground up for **AI design agents and commercial agency studios**, Vernis 4.3 unifies Figma/CSS Flexbox & Grid layout, a **zero-dep HTML + CSS Flexbox/Grid Importer (`vernis import-html`)**, **6 built-in commercial starter templates (`vernis init`)**, a **Print Prepress CMYK Gamut & Ink-Limit Auditor (`vernis eval --print`)**, **first-class native vector Data-Viz charts (`chart bar|donut|sparkline|ring`)**, **W3C Design Tokens / Figma Variables JSON import (`@tokens` / `--tokens`)**, a **zero-dep live hot-reload browser Studio IDE (`vernis studio`)**, **single- and multi-page print-ready PDF 1.7 export** with full bleed & ISO crop/registration marks, **HiDPI Retina scaling (`--scale 2/3`)**, **multi-size responsive social/print campaign kits (`vernis kit`)**, **multi-core 3D PBR raymarched studio sculptures**, **5 generative procedural shaders**, **Apple Liquid Glass optical bevel refraction (`refract`)**, mixed CJK + Latin OpenType variable typography, 24 blend modes, cinema `.cube` 3D LUTs, **ISO QR codes** & **Code-128B barcodes**, **multi-shape SVG import**, a **Slim 5-Tool MCP Server**, and an autonomous **`eval --autofix`** pixel visual auditor.
+Designed from the ground up for **AI design agents and commercial agency studios**, Vernis 4.4 unifies Figma/CSS Flexbox & Grid layout, **pure-Rust animated APNG & GIF89a teaser cards (`vernis animate --fx orbit|shimmer|pulse|aurora`)** with storyboard sheets, **WCAG 2.1 AA perceptual auto-harmony palettes (`@palette #HEX mode=dark|light`)**, **native rich `markdown` cards**, a **zero-dep HTML + CSS Flexbox/Grid Importer (`vernis import-html`)**, **6 built-in commercial starter templates (`vernis init`)**, a **Print Prepress CMYK Gamut & Ink-Limit Auditor (`vernis eval --print`)**, **first-class native vector Data-Viz charts (`chart bar|donut|sparkline|ring`)**, **W3C Design Tokens / Figma Variables JSON import (`@tokens` / `--tokens`)**, a **zero-dep live hot-reload browser Studio IDE (`vernis studio`)**, **single- and multi-page print-ready PDF 1.7 export**, **HiDPI Retina scaling (`--scale 2/3`)**, **multi-size responsive campaign kits (`vernis kit`)**, **multi-core 3D PBR raymarched studio sculptures**, **Apple Liquid Glass refraction (`refract`)**, mixed CJK + Latin OpenType variable typography, **Slim 5-Tool MCP Server**, and **`eval --autofix`**.
 
 ---
 
@@ -92,11 +92,18 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 
 ![HTML and CSS Imported OG Card](examples/outputs/11_html_migrated_og.png)
 
+### 12. Animated Product Hunt & README Launch Teaser (`1200×630` — `@palette #6366F1 mode=dark`, Native `markdown` Card, Liquid Glass & Seamless 360° 3D PBR Orbit APNG `1.42 MiB` + Storyboard Sheet, `100/100 PASS`)
+> Source: [`examples/posters/12_animated_producthunt_card.vrn`](examples/posters/12_animated_producthunt_card.vrn) · Looping APNG: [`12_animated_producthunt_card.apng`](examples/outputs/12_animated_producthunt_card.apng) · Storyboard: [`12_animated_producthunt_sheet.png`](examples/outputs/12_animated_producthunt_sheet.png)
+
+![Animated Product Hunt Launch Card](examples/outputs/12_animated_producthunt_card.png)
+
+![Animation Storyboard Sheet](examples/outputs/12_animated_producthunt_sheet.png)
+
 ---
 
 ## Core Capabilities
 
-| Subsystem | What Vernis 4.3 Ships Out of the Box |
+| Subsystem | What Vernis 4.4 Ships Out of the Box |
 | :--- | :--- |
 | **3D PBR Raymarched Sculptures** | Pure-Rust multi-core SDF raymarcher (`sculpture`): 6 hero sculptures (`torus-knot`, `headphones`, `chrome-orb`, `prism-arch`, `crystal-rings`, `liquid-ribbon`), 5 linear-space PBR materials (`glass`, `titanium`, `chrome`, `obsidian-gold`, `ceramic`), GGX microfacet speculars, Schlick Fresnel iridescence, ACES filmic tone mapping, soft shadows, AO, 2×2 edge AA, and lossless `scale: 1 -1;` mirror floor reflections |
 | **Generative Studio Shaders** | **`silk-waves`** (2-level Inigo Quilez domain-warped fBm), **`topography`** (gradient-normalized AA contour isolines), **`caustics`** (Voronoi refracted light filaments), **`ray-burst`** (seamless C∞ volumetric god-rays with incandescent core), **`bokeh`** (f/1.4 optical Fresnel orbs), plus **`brushed-metal`**, **`halftone`**, **`paper-grain`**, and **`scanlines`** |
@@ -107,6 +114,7 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 | **Data-Viz Charts & Design Tokens** | First-class native vector **`chart bar`** (vertical/horizontal), **`chart donut`** (annular wedges), **`chart sparkline`** (Catmull-Rom cubic Bézier + area glow + peak dot), and **`chart ring`** (radial KPI arcs) across PNG/WebP/SVG/PDF; plus **W3C Design Tokens / Figma Variables JSON** (`@tokens "brand.json";` / `--tokens`) with `{alias.path}` resolution |
 | **Codecs, Multi-Page PDF & Live Studio** | Pure-Rust PNG, JPEG, WebP, Vector SVG & **Single/Multi-Page Print-Ready PDF 1.7** (300 DPI Flate/DCT + `--bleed` + ISO `--crop-marks`, `vernis kit --pdf`, `vernis batch --pdf`), **HiDPI Retina `--scale 2/3`**, **`vernis kit`** responsive exporter, **Zero-Dep Live Hot-Reload Browser Studio (`vernis studio`)**, **Slim 5-Tool MCP Server**, and **`eval --autofix`** |
 | **Migration, Templates & Print Prepress** | Zero-dep **HTML + CSS Flexbox/Grid Importer (`vernis import-html`)**, **6 curated `100/100` starter templates (`vernis init --template og\|product\|appstore\|infographic\|poster\|kit`)**, and **Print Prepress CMYK Auditor (`vernis eval --print`)** checking 300-DPI resolution, 3 mm safe-zone margins, `TAC <= 300%` rich-black ink limits, and `>= 6 pt` micro-text legibility |
+| **Animation, Auto-Palette & Markdown** | Zero-dep **APNG** (dirty-rect delta `acTL`/`fcTL`/`fdAT`) & **GIF89a** (adaptive median-cut 256-color + Bayer dithering + LZW + `NETSCAPE2.0`) animation engine (`vernis animate --fx orbit\|shimmer\|pulse\|aurora --sheet`), perceptual OKLCH **`@palette #HEX mode=dark\|light`** WCAG 2.1 AA token synthesis, and native rich **`markdown`** card layers (`#`, `**bold**`, `*italic*`, `` `code` `` pills, `- bullets`) across PNG/WebP/SVG/PDF |
 
 ---
 
@@ -115,10 +123,10 @@ Every poster below is rendered **100% headlessly by Vernis** from declarative `.
 Install prebuilt binaries with automatic **SHA-256 verification** against `SHA256SUMS.txt` into `~/.local/bin` (override via `VERNIS_INSTALL_DIR`):
 
 ```bash
-# macOS (Apple Silicon arm64) & Linux (x86_64) — Full GPU tier (~2.23 MiB, default)
+# macOS (Apple Silicon arm64) & Linux (x86_64) — Full GPU tier (~2.26 MiB, default)
 curl -fsSL https://raw.githubusercontent.com/bary-lab/vernis/main/install.sh | sh
 
-# macOS & Linux — Lite CPU-only tier (~1.27 MiB, zero GPU deps)
+# macOS & Linux — Lite CPU-only tier (~1.30 MiB, zero GPU deps)
 curl -fsSL https://raw.githubusercontent.com/bary-lab/vernis/main/install.sh | sh -s -- --lite
 ```
 
@@ -135,11 +143,11 @@ Manual archive downloads (`.tar.gz` / `.zip` + `SHA256SUMS.txt`) are also availa
 ## Building Both Tiers from Source
 
 ```bash
-# 1. Lite Tier (Pure CPU + Multi-Core NEON SIMD — 1.27 MiB single binary)
+# 1. Lite Tier (Pure CPU + Multi-Core NEON SIMD — 1.30 MiB single binary)
 cargo build --profile release-lite --no-default-features
 ./target/release-lite/vernis --version
 
-# 2. Full GPU Tier (Adds wgpu Metal/Vulkan/DX12 pyramid compute shaders — 2.23 MiB single binary)
+# 2. Full GPU Tier (Adds wgpu Metal/Vulkan/DX12 pyramid compute shaders — 2.26 MiB single binary)
 cargo build --profile release-full --features gpu
 ./target/release-full/vernis --version
 ```
@@ -149,6 +157,12 @@ cargo build --profile release-full --features gpu
 ## Quick Start CLI
 
 ```bash
+# Animate any .vrn poster into a seamless looping APNG or GIF89a + storyboard contact sheet
+vernis animate examples/posters/12_animated_producthunt_card.vrn \
+  -o teaser.apng --frames 12 --fps 12 --fx orbit --sheet storyboard.png
+vernis animate examples/posters/12_animated_producthunt_card.vrn \
+  -o teaser.gif --frames 12 --fps 10 --fx shimmer
+
 # Scaffold any of 6 curated 100/100 starter templates in 1 second
 vernis init --list
 vernis init --template og -o launch_og.vrn

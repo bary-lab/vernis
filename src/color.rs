@@ -202,6 +202,25 @@ impl Color {
         )
     }
 
+    /// Converts sRGB `Color` into perceptually uniform OKLCH `(l: 0..1, c: 0..0.4, h_deg: 0..360)`.
+    pub fn to_oklch(self) -> (f32, f32, f32) {
+        let lr = Self::srgb_to_linear(self.r.clamp(0.0, 1.0));
+        let lg = Self::srgb_to_linear(self.g.clamp(0.0, 1.0));
+        let lb = Self::srgb_to_linear(self.b.clamp(0.0, 1.0));
+
+        let l = (0.412_221_46 * lr + 0.536_332_55 * lg + 0.051_445_995 * lb).max(0.0).cbrt();
+        let m = (0.211_903_5 * lr + 0.680_699_5 * lg + 0.107_396_96 * lb).max(0.0).cbrt();
+        let s = (0.088_302_46 * lr + 0.281_718_85 * lg + 0.629_978_7 * lb).max(0.0).cbrt();
+
+        let ok_l = 0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s;
+        let ok_a = 1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s;
+        let ok_b = 0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s;
+
+        let c = (ok_a * ok_a + ok_b * ok_b).sqrt();
+        let h = ok_b.atan2(ok_a).to_degrees().rem_euclid(360.0);
+        (ok_l.clamp(0.0, 1.0), c, h)
+    }
+
     pub fn lighten(self, amount: f32) -> Color {
         self.lerp(Color::WHITE.with_alpha(self.a), amount.clamp(0.0, 1.0))
     }

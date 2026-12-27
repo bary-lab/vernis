@@ -1,0 +1,213 @@
+// Vernis Commercial Showcase #12: Animated Product Hunt & README Launch Teaser Card (1200x630)
+// Driven by `@palette #6366F1 mode=dark` (WCAG 2.1 AA perceptual auto-harmony), native `markdown`
+// rich feature card (headings, bold, italic, rounded inline `code` pills, bullets), Apple Liquid Glass
+// (`refract(14)`), and 3D PBR raymarched `torus-knot` glass sculpture for seamless 360° APNG/GIF orbit.
+
+@palette #6366F1 mode=dark;
+
+canvas 1200x630 {
+  bg: silk-waves($bg, #1B174E, #4F46E5, #EC4899, 1.12, 22deg);
+  display: flex-col;
+  justify: space-between;
+  padding: 34 44;
+  gap: 16;
+
+  |> grade {
+    contrast: 0.05;
+    bloom: 0.74 16 0.20 #C7D2FE;
+    vignette: 0.28 0.70 0.48 #02030A;
+    grain: 0.014 1.0 mono;
+  }
+
+  // Atmospheric Studio Backdrop
+  frame#bg_topo {
+    position: absolute; x: 0; y: 0; w: 1200; h: 630;
+    fill: topography(rgba(0,0,0,0), rgba(255,255,255,0.065), 1.35, 16, 0.9);
+    role: "decor";
+  }
+  frame#bg_rays {
+    position: absolute; x: 0; y: 0; w: 1200; h: 630;
+    fill: ray-burst(0.82, 0.46, rgba(129,140,248,0.34), 12, 0.07, 0.65);
+    blend: screen;
+    role: "decor";
+  }
+  frame#bg_scrim {
+    position: absolute; x: 0; y: 0; w: 1200; h: 630;
+    fill: linear(135deg, rgba(6,8,20,0.88) 0%, rgba(8,11,26,0.72) 55%, rgba(6,8,20,0.52) 100%);
+    role: "decor";
+  }
+  frame#bg_dots {
+    position: absolute; x: 0; y: 0; w: 1200; h: 630;
+    fill: dot-grid(rgba(255,255,255,0.055) 28 1.0);
+    role: "decor";
+  }
+
+  // 1. TOP LAUNCH HEADER BAR
+  frame#top_bar {
+    w: 100%;
+    display: flex-row;
+    justify: space-between;
+    align: center;
+
+    frame#brand_group {
+      display: flex-row; align: center; gap: 12;
+
+      frame#logo_box {
+        w: 36; h: 36; radius: 11; smooth: 0.62;
+        fill: linear(135deg, #6366F1 0%, #38BDF8 55%, #EC4899 100%);
+        stroke: 1.2 inside rgba(255,255,255,0.62);
+        display: flex-row; justify: center; align: center;
+
+        path#v_mark {
+          w: 18; h: 18; viewbox: 0 0 24 24;
+          d: "M 4 5 L 10.5 19 L 13.5 19 L 20 5 L 16.5 5 L 12 15.2 L 7.5 5 Z";
+          fill: #FFFFFF;
+        }
+      }
+
+      frame#brand_pill {
+        radius: 999; padding: 7 16;
+        fill: alpha($surface, 0.88);
+        stroke: 1 inside $border;
+        backdrop-blur: 14 saturate(1.35) refract(6);
+        text#brand_txt "VERNIS 4.4  ·  ANIMATED TEASER ENGINE" {
+          font: "mono" 12 700; tracking: 1.3; fill: $accent_soft;
+        }
+      }
+    }
+
+    frame#ph_pill {
+      radius: 999; padding: 7 16;
+      fill: $accent_soft;
+      stroke: 1 inside rgba(255,255,255,0.48);
+      text#ph_txt "★ PRODUCT LAUNCH  ·  APNG + GIF89a" {
+        font: "mono" 12 800; tracking: 1.1; fill: $on_accent;
+      }
+    }
+  }
+
+  // 2. HERO STAGE: EDITORIAL HEADLINE + MARKDOWN CARD + 3D ORBIT STAGE
+  frame#hero_stage {
+    w: 100%; grow: 1;
+    display: flex-row;
+    justify: space-between;
+    align: center;
+    gap: 32;
+
+    frame#left_col {
+      grow: 1; align-self: stretch;
+      display: flex-col;
+      justify: center;
+      align: stretch;
+      gap: 14;
+
+      text#headline "SHIP ANIMATED\nLAUNCH CARDS." {
+        shrink: 0;
+        font: "display" 54 800;
+        tracking: -1.8;
+        leading: 1.02;
+        fill: linear(95deg, $text 0%, #E0E7FF 56%, $accent_soft 100%);
+        text-shadow: 0 10 28 rgba(99,102,241,0.34);
+        role: "headline";
+      }
+
+      markdown#features "## Built for Modern Launches\n- **305× faster** cold starts with *zero* Chromium bloat\n- Loop any poster via `vernis animate` → `APNG` & `GIF89a`\n- WCAG `@palette #6366F1` + native `markdown` & `import-html`" {
+        shrink: 0;
+        w: 100%;
+        radius: 20; smooth: 0.62;
+        padding: 16 20;
+        bg: alpha($surface, 0.86);
+        stroke: 1.2 inside alpha($border, 0.85);
+        backdrop-blur: 18 saturate(1.42) refract(8);
+        shadow: 0 18 40 rgba(0,0,0,0.44);
+        font: "sans" 15.5 400;
+        leading: 1.46;
+        item-gap: 8;
+        color: $muted;
+        heading-color: $text;
+        bold-color: $text;
+        accent: $accent;
+        code-bg: alpha($accent, 0.20);
+        code-color: $accent_soft;
+        code-border: alpha($accent, 0.45);
+      }
+    }
+
+    // Right: Apple Liquid Glass Pedestal housing the 360°-orbiting 3D PBR Glass Sculpture
+    frame#orbit_stage {
+      shrink: 0;
+      w: 360; h: 360;
+      radius: 28; smooth: 0.65;
+      fill: linear(148deg, rgba(255,255,255,0.12) 0%, alpha($surface, 0.72) 56%, alpha($bg, 0.88) 100%);
+      stroke: 1.5 inside linear(135deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.10) 52%, alpha($accent, 0.58) 100%);
+      backdrop-blur: 22 saturate(1.55) brightness(1.05) refract(14);
+      shadow: 0 28 64 rgba(0,0,0,0.62);
+      clip: true;
+      role: "product";
+
+      circle#orb_glow {
+        position: absolute; anchor: center; w: 84%; h: 84%;
+        fill: radial(0.5 0.5 0.5 0.5, rgba(129,140,248,0.46) 0%, rgba(56,189,248,0.22) 56%, rgba(0,0,0,0) 100%);
+        blend: screen; blur: 28; role: "decor";
+      }
+
+      sculpture#hero_orb "torus-knot" {
+        position: absolute; anchor: center; w: 92%; h: 92%;
+        material: "glass";
+        primary: $accent;
+        secondary: #38BDF8;
+        accent: #F472B6;
+        yaw: 20; pitch: 24; zoom: 1.12;
+        roughness: 0.12;
+      }
+
+      frame#orbit_badge {
+        position: absolute; anchor: bottom-center; y: -14;
+        radius: 999; padding: 5 14;
+        fill: alpha($bg, 0.88);
+        stroke: 1 inside alpha($border, 0.85);
+        text#ob_txt "3D PBR ORBIT · 12 FPS LOOP" {
+          font: "mono" 11 700; tracking: 1.2; fill: $accent_soft;
+        }
+      }
+    }
+  }
+
+  // 3. BOTTOM AUTO-PALETTE SWATCH & TELEMETRY FOOTER
+  frame#footer {
+    w: 100%;
+    radius: 16; smooth: 0.62;
+    padding: 11 20;
+    fill: alpha($surface, 0.86);
+    stroke: 1 inside alpha($border, 0.78);
+    backdrop-blur: 14 saturate(1.35) refract(6);
+    display: flex-row;
+    justify: space-between;
+    align: center;
+
+    frame#palette_strip {
+      display: flex-row; align: center; gap: 12;
+
+      frame#swatches {
+        display: flex-row; align: center; gap: 6;
+        circle#sw1 { w: 14; h: 14; fill: $bg; stroke: 1 inside $border; }
+        circle#sw2 { w: 14; h: 14; fill: $surface_alt; stroke: 1 inside $border; }
+        circle#sw3 { w: 14; h: 14; fill: $accent; }
+        circle#sw4 { w: 14; h: 14; fill: $accent_soft; }
+        circle#sw5 { w: 14; h: 14; fill: $text; }
+      }
+
+      text#pal_lbl "@palette #6366F1 · WCAG AA AUTO-HARMONY" {
+        font: "mono" 12.5 700; tracking: 1.0; fill: $text;
+      }
+      frame#ft_div { w: 1; h: 14; fill: $border; role: "decor"; }
+      text#tier_lbl "1.3 MiB Pure Rust" {
+        font: "mono" 12.5 600; fill: $accent_soft;
+      }
+    }
+
+    barcode#ph_bc "VRN-4.4-LAUNCH" {
+      w: 168; h: 24; color: $text;
+    }
+  }
+}

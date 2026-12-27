@@ -91,14 +91,14 @@ case "${OS}:${ARCH}" in
 esac
 
 if [ -z "$VERSION" ]; then
-  EFFECTIVE_URL="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" || true)"
+  EFFECTIVE_URL="$(curl -fsSLI --retry 3 --retry-delay 1 -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" || true)"
   CANDIDATE="${EFFECTIVE_URL##*/}"
   case "$CANDIDATE" in
     v*)
       VERSION="$CANDIDATE"
       ;;
     *)
-      VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+      VERSION="$(curl -fsSL --retry 3 --retry-delay 1 "https://api.github.com/repos/${REPO}/releases/latest" \
         | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
         | head -n 1)"
       ;;
@@ -133,8 +133,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "Downloading ${ARCHIVE} (${VERSION} · ${TARGET})..."
-curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}"
-curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
+curl -fsSL --retry 3 --retry-delay 1 "${BASE_URL}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}"
+curl -fsSL --retry 3 --retry-delay 1 "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 
 EXPECTED_SHA="$(awk -v file="$ARCHIVE" '$2 == file || $2 == "*" file { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")"
 if [ -z "$EXPECTED_SHA" ]; then
