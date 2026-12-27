@@ -556,9 +556,11 @@ impl<'a> PaintSampler<'a> {
                 let dy = (py - oy) / self.w.max(self.h);
                 let dist = (dx * dx + dy * dy).sqrt();
                 let ang = dy.atan2(dx) + dist * twist;
-                let r_cnt = rays.max(2.0);
-                let beam1 = (ang * r_cnt).sin() * 0.5 + 0.5;
-                let beam2 = (ang * (r_cnt * 1.618) + 1.2).cos() * 0.5 + 0.5;
+                let n1 = rays.round().max(2.0);
+                // Exact integer secondary harmonic guarantees C∞ 360° continuity with zero ±π branch-cut seam!
+                let n2 = (n1 * 1.5).round().max(n1 + 1.0);
+                let beam1 = (ang * n1).sin() * 0.5 + 0.5;
+                let beam2 = (ang * n2 + 1.2).cos() * 0.5 + 0.5;
                 let beam = (beam1 * 0.62 + beam2 * 0.38)
                     .powf(1.0 + (1.0 - softness.clamp(0.0, 0.95)) * 2.8);
                 // Smooth volumetric luminous core (no dark center pinhole!) + soft exponential beam falloff

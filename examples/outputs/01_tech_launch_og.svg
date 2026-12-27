@@ -1,392 +1,387 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
-    <pattern id="dot_1" width="28.0" height="28.0" patternUnits="userSpaceOnUse">
-      <circle cx="14.00" cy="14.00" r="1.00" fill="rgba(255,255,255,0.075)"/>
+    <linearGradient id="lg_1" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
+      <stop offset="0.0%" stop-color="rgb(4,6,14)" stop-opacity="0.920"/>
+      <stop offset="54.0%" stop-color="rgb(4,6,14)" stop-opacity="0.780"/>
+      <stop offset="100.0%" stop-color="rgb(4,6,14)" stop-opacity="0.000"/>
+    </linearGradient>
+    <pattern id="dot_2" width="28.0" height="28.0" patternUnits="userSpaceOnUse">
+      <circle cx="14.00" cy="14.00" r="1.00" fill="rgba(255,255,255,0.060)"/>
     </pattern>
-    <filter id="flt_2" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="26.00"/>
-    </filter>
-    <radialGradient id="rg_3" cx="50.0%" cy="50.0%" r="50.0%">
-      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="0.950"/>
-      <stop offset="52.0%" stop-color="rgb(56,189,248)" stop-opacity="0.340"/>
-      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.000"/>
-    </radialGradient>
-    <filter id="flt_4" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="30.00"/>
-    </filter>
-    <radialGradient id="rg_5" cx="50.0%" cy="50.0%" r="50.0%">
-      <stop offset="0.0%" stop-color="rgb(168,85,247)" stop-opacity="0.920"/>
-      <stop offset="54.0%" stop-color="rgb(99,102,241)" stop-opacity="0.380"/>
-      <stop offset="100.0%" stop-color="rgb(99,102,241)" stop-opacity="0.000"/>
-    </radialGradient>
-    <filter id="flt_6" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="25.00"/>
-    </filter>
-    <radialGradient id="rg_7" cx="50.0%" cy="50.0%" r="50.0%">
-      <stop offset="0.0%" stop-color="rgb(244,63,94)" stop-opacity="0.820"/>
-      <stop offset="100.0%" stop-color="rgb(244,63,94)" stop-opacity="0.000"/>
-    </radialGradient>
-    <linearGradient id="lg_8" x1="50.0%" y1="0.0%" x2="50.0%" y2="100.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.000"/>
-      <stop offset="50.0%" stop-color="rgb(186,230,253)" stop-opacity="0.070"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.000"/>
+    <linearGradient id="lg_3" x1="50.0%" y1="0.0%" x2="50.0%" y2="100.0%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.110"/>
+      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.030"/>
     </linearGradient>
-    <linearGradient id="lg_9" x1="14.6%" y1="14.6%" x2="85.4%" y2="85.4%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.220"/>
-      <stop offset="50.0%" stop-color="rgb(255,255,255)" stop-opacity="0.040"/>
-      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.200"/>
+    <linearGradient id="lg_4" x1="14.6%" y1="14.6%" x2="85.4%" y2="85.4%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.280"/>
+      <stop offset="52.0%" stop-color="rgb(255,255,255)" stop-opacity="0.050"/>
+      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.340"/>
     </linearGradient>
-    <filter id="flt_10" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0.00" dy="8.00" stdDeviation="12.00" flood-color="rgb(56,189,248)" flood-opacity="0.450"/>
+    <filter id="flt_5" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="22.00"/>
     </filter>
-    <linearGradient id="lg_11" x1="14.6%" y1="14.6%" x2="85.4%" y2="85.4%">
+    <radialGradient id="rg_6" cx="50.0%" cy="50.0%" r="50.0%">
+      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="0.520"/>
+      <stop offset="52.0%" stop-color="rgb(168,85,247)" stop-opacity="0.280"/>
+      <stop offset="100.0%" stop-color="rgb(0,0,0)" stop-opacity="0.000"/>
+    </radialGradient>
+    <filter id="flt_7" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0.00" dy="32.00" stdDeviation="32.00" flood-color="rgb(0,0,0)" flood-opacity="0.720"/>
+    </filter>
+    <filter id="flt_8" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0.00" dy="36.00" stdDeviation="41.00" flood-color="rgb(0,0,0)" flood-opacity="0.680"/>
+      <feDropShadow dx="0.00" dy="6.00" stdDeviation="9.00" flood-color="rgb(0,0,0)" flood-opacity="0.420"/>
+    </filter>
+    <linearGradient id="lg_9" x1="21.3%" y1="9.0%" x2="78.7%" y2="91.0%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.160"/>
+      <stop offset="55.0%" stop-color="rgb(10,14,28)" stop-opacity="0.420"/>
+      <stop offset="100.0%" stop-color="rgb(12,18,34)" stop-opacity="0.580"/>
+    </linearGradient>
+    <linearGradient id="lg_10" x1="14.6%" y1="14.6%" x2="85.4%" y2="85.4%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.740"/>
+      <stop offset="48.0%" stop-color="rgb(255,255,255)" stop-opacity="0.140"/>
+      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.540"/>
+    </linearGradient>
+    <clipPath id="clip_11"><path d="M726.35 338.55 L1105.65 338.55 C1116.25 338.55 1122.00 344.30 1122.00 354.90 L1122.00 444.20 C1122.00 454.80 1116.25 460.55 1105.65 460.55 L726.35 460.55 C715.75 460.55 710.00 454.80 710.00 444.20 L710.00 354.90 C710.00 344.30 715.75 338.55 726.35 338.55 Z"/></clipPath>
+    <pattern id="grid_12" width="41.0" height="41.0" patternUnits="userSpaceOnUse">
+      <path d="M 41.0 0 L 0 0 0 41.0" fill="none" stroke="rgba(255,255,255,0.070)" stroke-width="1.00"/>
+    </pattern>
+    <filter id="flt_13" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0.00" dy="0.00" stdDeviation="6.00" flood-color="rgb(56,189,248)" flood-opacity="0.650"/>
+    </filter>
+    <linearGradient id="lg_14" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
+      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="1.000"/>
+      <stop offset="55.0%" stop-color="rgb(255,255,255)" stop-opacity="1.000"/>
+      <stop offset="100.0%" stop-color="rgb(244,114,182)" stop-opacity="1.000"/>
+    </linearGradient>
+    <filter id="flt_15" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0.00" dy="8.00" stdDeviation="12.00" flood-color="rgb(56,189,248)" flood-opacity="0.480"/>
+    </filter>
+    <linearGradient id="lg_16" x1="14.6%" y1="14.6%" x2="85.4%" y2="85.4%">
       <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="1.000"/>
       <stop offset="55.0%" stop-color="rgb(99,102,241)" stop-opacity="1.000"/>
-      <stop offset="100.0%" stop-color="rgb(168,85,247)" stop-opacity="1.000"/>
-    </linearGradient>
-    <linearGradient id="lg_12" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
-      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="0.550"/>
-      <stop offset="100.0%" stop-color="rgb(168,85,247)" stop-opacity="0.400"/>
-    </linearGradient>
-    <filter id="flt_13" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0.00" dy="0.00" stdDeviation="5.00" flood-color="rgb(52,211,153)" flood-opacity="1.000"/>
-    </filter>
-    <linearGradient id="lg_14" x1="0.5%" y1="43.0%" x2="99.5%" y2="57.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="1.000"/>
-      <stop offset="52.0%" stop-color="rgb(224,242,254)" stop-opacity="1.000"/>
-      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="1.000"/>
-    </linearGradient>
-    <linearGradient id="lg_15" x1="25.0%" y1="6.7%" x2="75.0%" y2="93.3%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.095"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.025"/>
-    </linearGradient>
-    <linearGradient id="lg_16" x1="21.3%" y1="9.0%" x2="78.7%" y2="91.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.320"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.050"/>
+      <stop offset="100.0%" stop-color="rgb(236,72,153)" stop-opacity="1.000"/>
     </linearGradient>
     <linearGradient id="lg_17" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
+      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="0.680"/>
+      <stop offset="100.0%" stop-color="rgb(244,114,182)" stop-opacity="0.520"/>
+    </linearGradient>
+    <filter id="flt_18" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0.00" dy="0.00" stdDeviation="5.00" flood-color="rgb(52,211,153)" flood-opacity="1.000"/>
+    </filter>
+    <linearGradient id="lg_19" x1="0.3%" y1="44.8%" x2="99.7%" y2="55.2%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="1.000"/>
+      <stop offset="54.0%" stop-color="rgb(224,242,254)" stop-opacity="1.000"/>
+      <stop offset="100.0%" stop-color="rgb(125,211,252)" stop-opacity="1.000"/>
+    </linearGradient>
+    <linearGradient id="lg_20" x1="25.0%" y1="6.7%" x2="75.0%" y2="93.3%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.100"/>
+      <stop offset="100.0%" stop-color="rgb(10,14,28)" stop-opacity="0.620"/>
+    </linearGradient>
+    <linearGradient id="lg_21" x1="17.9%" y1="11.7%" x2="82.1%" y2="88.3%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.420"/>
+      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.060"/>
+    </linearGradient>
+    <linearGradient id="lg_22" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
       <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="1.000"/>
       <stop offset="100.0%" stop-color="rgb(125,211,252)" stop-opacity="1.000"/>
     </linearGradient>
-    <linearGradient id="lg_18" x1="25.0%" y1="6.7%" x2="75.0%" y2="93.3%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.095"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.025"/>
+    <linearGradient id="lg_23" x1="25.0%" y1="6.7%" x2="75.0%" y2="93.3%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.100"/>
+      <stop offset="100.0%" stop-color="rgb(10,14,28)" stop-opacity="0.620"/>
     </linearGradient>
-    <linearGradient id="lg_19" x1="21.3%" y1="9.0%" x2="78.7%" y2="91.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.320"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.050"/>
+    <linearGradient id="lg_24" x1="17.9%" y1="11.7%" x2="82.1%" y2="88.3%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.420"/>
+      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.060"/>
     </linearGradient>
-    <linearGradient id="lg_20" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
+    <linearGradient id="lg_25" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
       <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="1.000"/>
-      <stop offset="100.0%" stop-color="rgb(196,181,253)" stop-opacity="1.000"/>
+      <stop offset="100.0%" stop-color="rgb(216,180,254)" stop-opacity="1.000"/>
     </linearGradient>
-    <linearGradient id="lg_21" x1="25.0%" y1="6.7%" x2="75.0%" y2="93.3%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.095"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.025"/>
+    <linearGradient id="lg_26" x1="25.0%" y1="6.7%" x2="75.0%" y2="93.3%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.100"/>
+      <stop offset="100.0%" stop-color="rgb(10,14,28)" stop-opacity="0.620"/>
     </linearGradient>
-    <linearGradient id="lg_22" x1="21.3%" y1="9.0%" x2="78.7%" y2="91.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.320"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.050"/>
+    <linearGradient id="lg_27" x1="17.9%" y1="11.7%" x2="82.1%" y2="88.3%">
+      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.420"/>
+      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.060"/>
     </linearGradient>
-    <linearGradient id="lg_23" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
+    <linearGradient id="lg_28" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
       <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="1.000"/>
       <stop offset="100.0%" stop-color="rgb(110,231,183)" stop-opacity="1.000"/>
     </linearGradient>
-    <filter id="flt_24" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0.00" dy="24.00" stdDeviation="27.00" flood-color="rgb(0,0,0)" flood-opacity="0.480"/>
-    </filter>
-    <linearGradient id="lg_25" x1="17.9%" y1="11.7%" x2="82.1%" y2="88.3%">
-      <stop offset="0.0%" stop-color="rgb(139,92,246)" stop-opacity="0.240"/>
-      <stop offset="100.0%" stop-color="rgb(15,23,42)" stop-opacity="0.580"/>
-    </linearGradient>
-    <linearGradient id="lg_26" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
-      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="1.000"/>
-      <stop offset="35.0%" stop-color="rgb(129,140,248)" stop-opacity="1.000"/>
-      <stop offset="70.0%" stop-color="rgb(236,72,153)" stop-opacity="1.000"/>
-      <stop offset="100.0%" stop-color="rgb(245,158,11)" stop-opacity="1.000"/>
-    </linearGradient>
-    <filter id="flt_27" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0.00" dy="32.00" stdDeviation="36.00" flood-color="rgb(0,0,0)" flood-opacity="0.600"/>
-      <feDropShadow dx="0.00" dy="4.00" stdDeviation="7.00" flood-color="rgb(0,0,0)" flood-opacity="0.350"/>
-    </filter>
-    <linearGradient id="lg_28" x1="21.3%" y1="9.0%" x2="78.7%" y2="91.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.140"/>
-      <stop offset="55.0%" stop-color="rgb(255,255,255)" stop-opacity="0.045"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.080"/>
-    </linearGradient>
-    <linearGradient id="lg_29" x1="21.3%" y1="9.0%" x2="78.7%" y2="91.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.550"/>
-      <stop offset="52.0%" stop-color="rgb(255,255,255)" stop-opacity="0.100"/>
-      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.340"/>
-    </linearGradient>
-    <linearGradient id="lg_30" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
-      <stop offset="0.0%" stop-color="rgb(255,255,255)" stop-opacity="0.040"/>
-      <stop offset="50.0%" stop-color="rgb(255,255,255)" stop-opacity="0.220"/>
-      <stop offset="100.0%" stop-color="rgb(255,255,255)" stop-opacity="0.040"/>
-    </linearGradient>
-    <linearGradient id="lg_31" x1="50.0%" y1="0.0%" x2="50.0%" y2="100.0%">
-      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="0.280"/>
-      <stop offset="60.0%" stop-color="rgb(139,92,246)" stop-opacity="0.100"/>
-      <stop offset="100.0%" stop-color="rgb(56,189,248)" stop-opacity="0.000"/>
-    </linearGradient>
-    <filter id="flt_32" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0.00" dy="4.00" stdDeviation="6.00" flood-color="rgb(56,189,248)" flood-opacity="0.550"/>
-    </filter>
-    <linearGradient id="lg_33" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
-      <stop offset="0.0%" stop-color="rgb(56,189,248)" stop-opacity="1.000"/>
-      <stop offset="50.0%" stop-color="rgb(168,85,247)" stop-opacity="1.000"/>
-      <stop offset="100.0%" stop-color="rgb(52,211,153)" stop-opacity="1.000"/>
-    </linearGradient>
   </defs>
-  <rect width="1200" height="630" fill="#050712"/>
+  <rect width="1200" height="630" fill="#04060E"/>
   <g id="root">
+    <g id="caustic_stage" opacity="0.460" style="mix-blend-mode:screen">
+      <path d="M440.00 0.00 L1200.00 0.00 L1200.00 630.00 L440.00 630.00 Z" fill="rgba(0,0,0,0.000)"/>
+    </g>
+    <g id="topo_lines">
+      <path d="M0.00 0.00 L1200.00 0.00 L1200.00 630.00 L0.00 630.00 Z" fill="rgba(0,0,0,0.000)"/>
+    </g>
+    <g id="vol_rays" style="mix-blend-mode:screen">
+      <path d="M0.00 0.00 L1200.00 0.00 L1200.00 630.00 L0.00 630.00 Z" fill="rgba(125,211,252,0.360)"/>
+    </g>
+    <g id="studio_bokeh" opacity="0.450" style="mix-blend-mode:screen">
+      <path d="M520.00 0.00 L1200.00 0.00 L1200.00 630.00 L520.00 630.00 Z" fill="#38BDF8"/>
+    </g>
+    <g id="left_scrim">
+      <path d="M0.00 0.00 L860.00 0.00 L860.00 630.00 L0.00 630.00 Z" fill="url(#lg_1)"/>
+    </g>
     <g id="bg_grid">
-      <path d="M0.00 0.00 L1200.00 0.00 L1200.00 630.00 L0.00 630.00 Z" fill="url(#dot_1)"/>
+      <path d="M0.00 0.00 L1200.00 0.00 L1200.00 630.00 L0.00 630.00 Z" fill="url(#dot_2)"/>
     </g>
-    <g id="orb_cyan" style="mix-blend-mode:screen" filter="url(#flt_2)">
-      <path d="M1090.00 150.00 C1090.00 265.98 995.98 360.00 880.00 360.00 C764.02 360.00 670.00 265.98 670.00 150.00 C670.00 34.02 764.02 -60.00 880.00 -60.00 C995.98 -60.00 1090.00 34.02 1090.00 150.00 Z" fill="url(#rg_3)"/>
-    </g>
-    <g id="orb_violet" style="mix-blend-mode:screen" filter="url(#flt_4)">
-      <path d="M1270.00 420.00 C1270.00 544.26 1169.26 645.00 1045.00 645.00 C920.74 645.00 820.00 544.26 820.00 420.00 C820.00 295.74 920.74 195.00 1045.00 195.00 C1169.26 195.00 1270.00 295.74 1270.00 420.00 Z" fill="url(#rg_5)"/>
-    </g>
-    <g id="orb_rose" style="mix-blend-mode:screen" filter="url(#flt_6)">
-      <path d="M970.00 515.00 C970.00 608.89 893.89 685.00 800.00 685.00 C706.11 685.00 630.00 608.89 630.00 515.00 C630.00 421.11 706.11 345.00 800.00 345.00 C893.89 345.00 970.00 421.11 970.00 515.00 Z" fill="url(#rg_7)"/>
-    </g>
-    <g id="light_beam" style="mix-blend-mode:screen" transform="matrix(0.9703 -0.2419 0.2419 0.9703 42.01 142.18)">
-      <path d="M-100.00 -220.00 L1300.00 -220.00 L1300.00 20.00 L-100.00 20.00 Z" fill="url(#lg_8)"/>
+    <g id="ghost_mark">
+      <text font-family="display" font-size="290.00" font-weight="800" letter-spacing="-12.00" fill="url(#lg_3)">
+        <tspan x="572.00" y="302.00">3.9</tspan>
+      </text>
     </g>
     <g id="outer_border">
-      <path d="M48.03 20.00 L1151.97 20.00 C1170.14 20.00 1180.00 29.86 1180.00 48.03 L1180.00 581.97 C1180.00 600.14 1170.14 610.00 1151.97 610.00 L48.03 610.00 C29.86 610.00 20.00 600.14 20.00 581.97 L20.00 48.03 C20.00 29.86 29.86 20.00 48.03 20.00 Z" fill="none" stroke="url(#lg_9)" stroke-width="1.00"/>
+      <path d="M48.03 20.00 L1151.97 20.00 C1170.14 20.00 1180.00 29.86 1180.00 48.03 L1180.00 581.97 C1180.00 600.14 1170.14 610.00 1151.97 610.00 L48.03 610.00 C29.86 610.00 20.00 600.14 20.00 581.97 L20.00 48.03 C20.00 29.86 29.86 20.00 48.03 20.00 Z" fill="none" stroke="url(#lg_4)" stroke-width="1.00"/>
     </g>
-    <g id="main_row">
-      <g id="left_col">
-        <g id="top_bar">
-          <g id="logo_mark" filter="url(#flt_10)">
-            <path d="M76.02 56.00 L87.98 56.00 C97.07 56.00 102.00 60.93 102.00 70.02 L102.00 81.98 C102.00 91.07 97.07 96.00 87.98 96.00 L76.02 96.00 C66.93 96.00 62.00 91.07 62.00 81.98 L62.00 70.02 C62.00 60.93 66.93 56.00 76.02 56.00 Z" fill="url(#lg_11)"/>
-            <path d="M76.02 56.00 L87.98 56.00 C97.07 56.00 102.00 60.93 102.00 70.02 L102.00 81.98 C102.00 91.07 97.07 96.00 87.98 96.00 L76.02 96.00 C66.93 96.00 62.00 91.07 62.00 81.98 L62.00 70.02 C62.00 60.93 66.93 56.00 76.02 56.00 Z" fill="none" stroke="rgba(255,255,255,0.480)" stroke-width="1.00"/>
-            <g id="v_glyph">
-              <path d="M74.67 69.58 L80.62 82.42 L83.38 82.42 L89.33 69.58 L86.12 69.58 L82.00 78.93 L77.88 69.58 Z" fill="#FFFFFF"/>
+    <g id="reg_tl">
+      <path d="M41.00 34.00 L41.00 48.00 M34.00 41.00 L48.00 41.00" fill="none" stroke="rgba(255,255,255,0.320)" stroke-width="1.00"/>
+    </g>
+    <g id="reg_tr">
+      <path d="M1159.00 34.00 L1159.00 48.00 M1152.00 41.00 L1166.00 41.00" fill="none" stroke="rgba(255,255,255,0.320)" stroke-width="1.00"/>
+    </g>
+    <g id="reg_bl">
+      <path d="M41.00 582.00 L41.00 596.00 M34.00 589.00 L48.00 589.00" fill="none" stroke="rgba(255,255,255,0.320)" stroke-width="1.00"/>
+    </g>
+    <g id="reg_br">
+      <path d="M1159.00 582.00 L1159.00 596.00 M1152.00 589.00 L1166.00 589.00" fill="none" stroke="rgba(255,255,255,0.320)" stroke-width="1.00"/>
+    </g>
+    <g id="sculpture_aura" style="mix-blend-mode:screen" filter="url(#flt_5)">
+      <path d="M1148.00 242.00 C1148.00 369.03 1045.03 472.00 918.00 472.00 C790.97 472.00 688.00 369.03 688.00 242.00 C688.00 114.97 790.97 12.00 918.00 12.00 C1045.03 12.00 1148.00 114.97 1148.00 242.00 Z" fill="url(#rg_6)"/>
+    </g>
+    <g id="hero_knot" filter="url(#flt_7)">
+    </g>
+    <g id="orbit_ring">
+      <g id="orb_circle">
+        <path d="M1144.00 102.00 C1144.00 131.82 1119.82 156.00 1090.00 156.00 C1060.18 156.00 1036.00 131.82 1036.00 102.00 C1036.00 72.18 1060.18 48.00 1090.00 48.00 C1119.82 48.00 1144.00 72.18 1144.00 102.00 Z" fill="rgba(6,10,22,0.540)"/>
+        <path d="M1144.00 102.00 C1144.00 131.82 1119.82 156.00 1090.00 156.00 C1060.18 156.00 1036.00 131.82 1036.00 102.00 C1036.00 72.18 1060.18 48.00 1090.00 48.00 C1119.82 48.00 1144.00 72.18 1144.00 102.00 Z" fill="none" stroke="rgba(255,255,255,0.340)" stroke-width="1.00"/>
+      </g>
+      <g id="orb_arc">
+        <text font-family="mono" font-size="9.50" font-weight="700" letter-spacing="1.50" fill="#BAE6FD">
+          <tspan x="1030.00" y="51.77">PBR · SDF · 3D</tspan>
+        </text>
+      </g>
+      <g id="orb_bot">
+        <text font-family="mono" font-size="9.00" font-weight="600" letter-spacing="1.30" fill="#F5D0FE">
+          <tspan x="1030.00" y="51.25">METAL · NEON</tspan>
+        </text>
+      </g>
+      <g id="orb_mid">
+        <text font-family="display" font-size="17.00" font-weight="800" fill="#FFFFFF">
+          <tspan x="1072.40" y="107.39">v3.9</tspan>
+        </text>
+      </g>
+    </g>
+    <g id="inspector_card" filter="url(#flt_8)" transform="matrix(1.0000 0.0000 0.0000 1.0000 0.00 0.00)">
+      <path d="M719.10 274.00 L1112.90 274.00 C1134.62 274.00 1146.00 285.38 1146.00 307.10 L1146.00 546.90 C1146.00 568.62 1134.62 580.00 1112.90 580.00 L719.10 580.00 C697.38 580.00 686.00 568.62 686.00 546.90 L686.00 307.10 C686.00 285.38 697.38 274.00 719.10 274.00 Z" fill="url(#lg_9)"/>
+      <path d="M719.10 274.00 L1112.90 274.00 C1134.62 274.00 1146.00 285.38 1146.00 307.10 L1146.00 546.90 C1146.00 568.62 1134.62 580.00 1112.90 580.00 L719.10 580.00 C697.38 580.00 686.00 568.62 686.00 546.90 L686.00 307.10 C686.00 285.38 697.38 274.00 719.10 274.00 Z" fill="none" stroke="url(#lg_10)" stroke-width="1.50"/>
+      <g id="win_hdr">
+        <g id="dots_and_url">
+          <g id="dots">
+            <g id="d1">
+              <path d="M719.00 306.83 C719.00 309.31 716.99 311.33 714.50 311.33 C712.01 311.33 710.00 309.31 710.00 306.83 C710.00 304.34 712.01 302.33 714.50 302.33 C716.99 302.33 719.00 304.34 719.00 306.83 Z" fill="#FB7185"/>
+            </g>
+            <g id="d2">
+              <path d="M735.00 306.83 C735.00 309.31 732.99 311.33 730.50 311.33 C728.01 311.33 726.00 309.31 726.00 306.83 C726.00 304.34 728.01 302.33 730.50 302.33 C732.99 302.33 735.00 304.34 735.00 306.83 Z" fill="#FBBF24"/>
+            </g>
+            <g id="d3">
+              <path d="M751.00 306.83 C751.00 309.31 748.99 311.33 746.50 311.33 C744.01 311.33 742.00 309.31 742.00 306.83 C742.00 304.34 744.01 302.33 746.50 302.33 C748.99 302.33 751.00 304.34 751.00 306.83 Z" fill="#34D399"/>
             </g>
           </g>
-          <g id="pill_badge">
-            <path d="M132.12 59.88 L536.17 59.88 C545.07 59.88 552.29 67.09 552.29 76.00 L552.29 76.00 C552.29 84.91 545.07 92.12 536.17 92.12 L132.12 92.12 C123.22 92.12 116.00 84.91 116.00 76.00 L116.00 76.00 C116.00 67.09 123.22 59.88 132.12 59.88 Z" fill="rgba(15,23,42,0.580)"/>
-            <path d="M132.12 59.88 L536.17 59.88 C545.07 59.88 552.29 67.09 552.29 76.00 L552.29 76.00 C552.29 84.91 545.07 92.12 536.17 92.12 L132.12 92.12 C123.22 92.12 116.00 84.91 116.00 76.00 L116.00 76.00 C116.00 67.09 123.22 59.88 132.12 59.88 Z" fill="none" stroke="url(#lg_12)" stroke-width="1.00"/>
-            <g id="live_dot" filter="url(#flt_13)">
-              <path d="M140.00 76.00 C140.00 78.21 138.21 80.00 136.00 80.00 C133.79 80.00 132.00 78.21 132.00 76.00 C132.00 73.79 133.79 72.00 136.00 72.00 C138.21 72.00 140.00 73.79 140.00 76.00 Z" fill="#34D399"/>
-            </g>
-            <g id="badge_txt">
-              <text font-family="mono" font-size="12.50" font-weight="600" letter-spacing="1.10" fill="#E0F2FE">
-                <tspan x="149.00" y="80.72">RELEASE v3.0  ·  PURE RUST  ·  SINGLE BINARY</tspan>
-              </text>
-            </g>
+          <g id="win_title">
+            <text font-family="mono" font-size="11.50" font-weight="600" fill="#E2E8F0">
+              <tspan x="763.00" y="311.17">vernis://color-grade-graph</tspan>
+            </text>
           </g>
         </g>
-        <g id="hero_copy">
-          <g id="headline">
-            <text font-family="display" font-size="84.00" font-weight="800" letter-spacing="-2.60" fill="url(#lg_14)">
-              <tspan x="62.00" y="257.95">Vernis 3.0</tspan>
+        <g id="audit_chip">
+          <path d="M1024.14 296.00 L1111.18 296.00 C1117.15 296.00 1122.00 300.85 1122.00 306.83 L1122.00 306.82 C1122.00 312.80 1117.15 317.65 1111.18 317.65 L1024.14 317.65 C1018.16 317.65 1013.31 312.80 1013.31 306.82 L1013.31 306.83 C1013.31 300.85 1018.16 296.00 1024.14 296.00 Z" fill="rgba(16,185,129,0.220)"/>
+          <path d="M1024.14 296.00 L1111.18 296.00 C1117.15 296.00 1122.00 300.85 1122.00 306.83 L1122.00 306.82 C1122.00 312.80 1117.15 317.65 1111.18 317.65 L1024.14 317.65 C1018.16 317.65 1013.31 312.80 1013.31 306.82 L1013.31 306.83 C1013.31 300.85 1018.16 296.00 1024.14 296.00 Z" fill="none" stroke="rgba(52,211,153,0.580)" stroke-width="1.00"/>
+          <g id="audit_txt">
+            <text font-family="mono" font-size="10.50" font-weight="700" letter-spacing="0.80" fill="#A7F3D0">
+              <tspan x="1024.31" y="310.79">100/100 PASS</tspan>
             </text>
-          </g>
-          <g id="sub_zh">
-            <text font-family="pingfang" font-size="28.00" font-weight="600" letter-spacing="0.40" fill="#F1F5F9">
-              <tspan x="62.00" y="334.37">AI 原生无头图层与海报设计合成引擎</tspan>
-            </text>
-          </g>
-          <g id="sub_en">
-            <text font-family="sans" font-size="18.50" font-weight="400" fill="#94A3B8">
-              <tspan x="62.00" y="380.57">Replace ImageMagick &amp; 400MB Headless Chromium with a 1.0 MB pure-</tspan>
-              <tspan x="62.00" y="407.95">Rust compositing engine.</tspan>
-            </text>
-          </g>
-        </g>
-        <g id="kpi_row">
-          <g id="kpi_1">
-            <path d="M80.69 492.60 L221.60 492.60 C233.72 492.60 240.29 499.17 240.29 511.29 L240.29 555.31 C240.29 567.43 233.72 574.00 221.60 574.00 L80.69 574.00 C68.57 574.00 62.00 567.43 62.00 555.31 L62.00 511.29 C62.00 499.17 68.57 492.60 80.69 492.60 Z" fill="url(#lg_15)"/>
-            <path d="M80.69 492.60 L221.60 492.60 C233.72 492.60 240.29 499.17 240.29 511.29 L240.29 555.31 C240.29 567.43 233.72 574.00 221.60 574.00 L80.69 574.00 C68.57 574.00 62.00 567.43 62.00 555.31 L62.00 511.29 C62.00 499.17 68.57 492.60 80.69 492.60 Z" fill="none" stroke="url(#lg_16)" stroke-width="1.00"/>
-            <g id="k1_val">
-              <text font-family="display" font-size="25.00" font-weight="800" letter-spacing="-0.60" fill="url(#lg_17)">
-                <tspan x="82.00" y="531.60">1.0 MB</tspan>
-              </text>
-            </g>
-            <g id="k1_lbl">
-              <text font-family="sans" font-size="12.50" font-weight="500" fill="#94A3B8">
-                <tspan x="82.00" y="556.60">Lite Single Binary</tspan>
-              </text>
-            </g>
-          </g>
-          <g id="kpi_2">
-            <path d="M272.98 492.60 L434.99 492.60 C447.10 492.60 453.68 499.17 453.68 511.29 L453.68 555.31 C453.68 567.43 447.10 574.00 434.99 574.00 L272.98 574.00 C260.86 574.00 254.29 567.43 254.29 555.31 L254.29 511.29 C254.29 499.17 260.86 492.60 272.98 492.60 Z" fill="url(#lg_18)"/>
-            <path d="M272.98 492.60 L434.99 492.60 C447.10 492.60 453.68 499.17 453.68 511.29 L453.68 555.31 C453.68 567.43 447.10 574.00 434.99 574.00 L272.98 574.00 C260.86 574.00 254.29 567.43 254.29 555.31 L254.29 511.29 C254.29 499.17 260.86 492.60 272.98 492.60 Z" fill="none" stroke="url(#lg_19)" stroke-width="1.00"/>
-            <g id="k2_val">
-              <text font-family="display" font-size="25.00" font-weight="800" letter-spacing="-0.60" fill="url(#lg_20)">
-                <tspan x="274.29" y="531.60">44 img/s</tspan>
-              </text>
-            </g>
-            <g id="k2_lbl">
-              <text font-family="sans" font-size="12.50" font-weight="500" fill="#94A3B8">
-                <tspan x="274.29" y="556.60">10-Core NEON SIMD</tspan>
-              </text>
-            </g>
-          </g>
-          <g id="kpi_3">
-            <path d="M486.36 492.60 L643.31 492.60 C655.43 492.60 662.00 499.17 662.00 511.29 L662.00 555.31 C662.00 567.43 655.43 574.00 643.31 574.00 L486.36 574.00 C474.25 574.00 467.68 567.43 467.68 555.31 L467.68 511.29 C467.68 499.17 474.25 492.60 486.36 492.60 Z" fill="url(#lg_21)"/>
-            <path d="M486.36 492.60 L643.31 492.60 C655.43 492.60 662.00 499.17 662.00 511.29 L662.00 555.31 C662.00 567.43 655.43 574.00 643.31 574.00 L486.36 574.00 C474.25 574.00 467.68 567.43 467.68 555.31 L467.68 511.29 C467.68 499.17 474.25 492.60 486.36 492.60 Z" fill="none" stroke="url(#lg_22)" stroke-width="1.00"/>
-            <g id="k3_val">
-              <text font-family="display" font-size="25.00" font-weight="800" letter-spacing="-0.60" fill="url(#lg_23)">
-                <tspan x="487.68" y="531.60">37.7 ms</tspan>
-              </text>
-            </g>
-            <g id="k3_lbl">
-              <text font-family="sans" font-size="12.50" font-weight="500" fill="#94A3B8">
-                <tspan x="487.68" y="556.60">4K Metal wgpu GPU</tspan>
-              </text>
-            </g>
           </g>
         </g>
       </g>
-      <g id="right_stage">
-        <g id="back_card" filter="url(#flt_24)" transform="matrix(0.9969 0.0785 -0.0785 0.9969 14.73 -72.97)">
-          <path d="M777.70 66.00 L1094.30 66.00 C1110.96 66.00 1120.00 75.04 1120.00 91.70 L1120.00 210.30 C1120.00 226.96 1110.96 236.00 1094.30 236.00 L777.70 236.00 C761.04 236.00 752.00 226.96 752.00 210.30 L752.00 91.70 C752.00 75.04 761.04 66.00 777.70 66.00 Z" fill="url(#lg_25)"/>
-          <path d="M777.70 66.00 L1094.30 66.00 C1110.96 66.00 1120.00 75.04 1120.00 91.70 L1120.00 210.30 C1120.00 226.96 1110.96 236.00 1094.30 236.00 L777.70 236.00 C761.04 236.00 752.00 226.96 752.00 210.30 L752.00 91.70 C752.00 75.04 761.04 66.00 777.70 66.00 Z" fill="none" stroke="rgba(255,255,255,0.300)" stroke-width="1.00"/>
-          <g id="bc_hdr">
-            <text font-family="mono" font-size="11.00" font-weight="600" letter-spacing="1.40" fill="#DDD6FE">
-              <tspan x="774.00" y="97.31">COLOR PIPELINE · 3D LUT</tspan>
+      <g id="curve_viewport">
+        <path d="M726.35 338.55 L1105.65 338.55 C1116.25 338.55 1122.00 344.30 1122.00 354.90 L1122.00 444.20 C1122.00 454.80 1116.25 460.55 1105.65 460.55 L726.35 460.55 C715.75 460.55 710.00 454.80 710.00 444.20 L710.00 354.90 C710.00 344.30 715.75 338.55 726.35 338.55 Z" fill="rgba(5,8,18,0.680)"/>
+        <path d="M726.35 338.55 L1105.65 338.55 C1116.25 338.55 1122.00 344.30 1122.00 354.90 L1122.00 444.20 C1122.00 454.80 1116.25 460.55 1105.65 460.55 L726.35 460.55 C715.75 460.55 710.00 454.80 710.00 444.20 L710.00 354.90 C710.00 344.30 715.75 338.55 726.35 338.55 Z" fill="none" stroke="rgba(255,255,255,0.160)" stroke-width="1.00"/>
+        <g clip-path="url(#clip_11)">
+          <g id="cv_grid">
+            <path d="M710.00 338.55 L1122.00 338.55 L1122.00 460.55 L710.00 460.55 Z" fill="url(#grid_12)"/>
+          </g>
+          <g id="cv_ref">
+            <path d="M726.00 444.55 L1106.00 354.55" fill="none" stroke="rgba(255,255,255,0.180)" stroke-width="1.00" stroke-dasharray="4.00 4.00"/>
+          </g>
+          <g id="cv_rose">
+            <path d="M726.00 442.55 C821.00 438.55 881.00 394.55 961.00 378.55 C1021.00 366.55 1066.00 362.55 1106.00 356.55" fill="none" stroke="rgba(244,114,182,0.820)" stroke-width="2.20"/>
+          </g>
+          <g id="cv_cyan">
+            <path d="M726.00 445.55 C836.00 428.55 891.00 416.55 976.00 388.55 C1041.00 366.55 1076.00 358.55 1106.00 354.55" fill="none" stroke="rgba(56,189,248,0.880)" stroke-width="2.20"/>
+          </g>
+          <g id="cv_master" filter="url(#flt_13)">
+            <path d="M726.00 446.55 C828.00 442.55 876.00 406.55 944.00 386.55 C1008.00 368.55 1058.00 356.55 1106.00 353.55" fill="none" stroke="url(#lg_14)" stroke-width="2.80"/>
+          </g>
+          <g id="pt1">
+            <path d="M841.00 417.05 C841.00 419.54 838.99 421.55 836.50 421.55 C834.01 421.55 832.00 419.54 832.00 417.05 C832.00 414.56 834.01 412.55 836.50 412.55 C838.99 412.55 841.00 414.56 841.00 417.05 Z" fill="#38BDF8"/>
+            <path d="M841.00 417.05 C841.00 419.54 838.99 421.55 836.50 421.55 C834.01 421.55 832.00 419.54 832.00 417.05 C832.00 414.56 834.01 412.55 836.50 412.55 C838.99 412.55 841.00 414.56 841.00 417.05 Z" fill="none" stroke="#FFFFFF" stroke-width="2.00"/>
+          </g>
+          <g id="pt2">
+            <path d="M950.00 387.55 C950.00 390.31 947.76 392.55 945.00 392.55 C942.24 392.55 940.00 390.31 940.00 387.55 C940.00 384.79 942.24 382.55 945.00 382.55 C947.76 382.55 950.00 384.79 950.00 387.55 Z" fill="#FFFFFF"/>
+            <path d="M950.00 387.55 C950.00 390.31 947.76 392.55 945.00 392.55 C942.24 392.55 940.00 390.31 940.00 387.55 C940.00 384.79 942.24 382.55 945.00 382.55 C947.76 382.55 950.00 384.79 950.00 387.55 Z" fill="none" stroke="#38BDF8" stroke-width="2.00"/>
+          </g>
+          <g id="pt3">
+            <path d="M1037.00 363.05 C1037.00 365.54 1034.99 367.55 1032.50 367.55 C1030.01 367.55 1028.00 365.54 1028.00 363.05 C1028.00 360.56 1030.01 358.55 1032.50 358.55 C1034.99 358.55 1037.00 360.56 1037.00 363.05 Z" fill="#F472B6"/>
+            <path d="M1037.00 363.05 C1037.00 365.54 1034.99 367.55 1032.50 367.55 C1030.01 367.55 1028.00 365.54 1028.00 363.05 C1028.00 360.56 1030.01 358.55 1032.50 358.55 C1034.99 358.55 1037.00 360.56 1037.00 363.05 Z" fill="none" stroke="#FFFFFF" stroke-width="2.00"/>
+          </g>
+          <g id="cv_lbl_l">
+            <text font-family="mono" font-size="10.00" font-weight="700" letter-spacing="1.00" fill="#BAE6FD">
+              <tspan x="722.00" y="358.83">ACES FILMIC · 17³ LUT</tspan>
             </text>
           </g>
-          <g id="lut_bar">
-            <path d="M780.00 110.30 L1088.00 110.30 C1091.31 110.30 1094.00 112.99 1094.00 116.30 L1094.00 116.30 C1094.00 119.61 1091.31 122.30 1088.00 122.30 L780.00 122.30 C776.69 122.30 774.00 119.61 774.00 116.30 L774.00 116.30 C774.00 112.99 776.69 110.30 780.00 110.30 Z" fill="url(#lg_26)"/>
-          </g>
-          <g id="bc_sub">
-            <text font-family="sans" font-size="12.50" font-weight="500" fill="rgba(226,232,240,0.820)">
-              <tspan x="774.00" y="145.15">Kodak Portra · Tetrahedral 17³ · Optical Bloom</tspan>
+          <g id="cv_lbl_r">
+            <text font-family="mono" font-size="10.00" font-weight="600" letter-spacing="0.80" fill="#F8FAFC">
+              <tspan x="1029.02" y="446.83">REFRACT 14px</tspan>
             </text>
           </g>
         </g>
-        <g id="inspector_card" filter="url(#flt_27)" transform="matrix(1.0000 0.0000 0.0000 1.0000 0.00 0.00)">
-          <path d="M750.37 168.00 L1097.63 168.00 C1117.32 168.00 1128.00 178.68 1128.00 198.37 L1128.00 533.63 C1128.00 553.32 1117.32 564.00 1097.63 564.00 L750.37 564.00 C730.68 564.00 720.00 553.32 720.00 533.63 L720.00 198.37 C720.00 178.68 730.68 168.00 750.37 168.00 Z" fill="url(#lg_28)"/>
-          <path d="M750.37 168.00 L1097.63 168.00 C1117.32 168.00 1128.00 178.68 1128.00 198.37 L1128.00 533.63 C1128.00 553.32 1117.32 564.00 1097.63 564.00 L750.37 564.00 C730.68 564.00 720.00 553.32 720.00 533.63 L720.00 198.37 C720.00 178.68 730.68 168.00 750.37 168.00 Z" fill="none" stroke="url(#lg_29)" stroke-width="1.50"/>
-          <g id="win_hdr">
-            <g id="dots">
-              <g id="d1">
-                <path d="M754.00 199.80 C754.00 202.56 751.76 204.80 749.00 204.80 C746.24 204.80 744.00 202.56 744.00 199.80 C744.00 197.04 746.24 194.80 749.00 194.80 C751.76 194.80 754.00 197.04 754.00 199.80 Z" fill="#FB7185"/>
-              </g>
-              <g id="d2">
-                <path d="M772.00 199.80 C772.00 202.56 769.76 204.80 767.00 204.80 C764.24 204.80 762.00 202.56 762.00 199.80 C762.00 197.04 764.24 194.80 767.00 194.80 C769.76 194.80 772.00 197.04 772.00 199.80 Z" fill="#FBBF24"/>
-              </g>
-              <g id="d3">
-                <path d="M790.00 199.80 C790.00 202.56 787.76 204.80 785.00 204.80 C782.24 204.80 780.00 202.56 780.00 199.80 C780.00 197.04 782.24 194.80 785.00 194.80 C787.76 194.80 790.00 197.04 790.00 199.80 Z" fill="#34D399"/>
-              </g>
-            </g>
-            <g id="win_title">
-              <text font-family="mono" font-size="12.00" font-weight="500" fill="rgba(226,232,240,0.750)">
-                <tspan x="963.06" y="204.34">vernis://layer-tree</tspan>
-              </text>
-            </g>
+      </g>
+      <g id="cap_row">
+        <g id="c1">
+          <path d="M720.00 481.45 L808.20 481.45 C813.72 481.45 818.20 485.93 818.20 491.45 L818.20 499.10 C818.20 504.62 813.72 509.10 808.20 509.10 L720.00 509.10 C714.48 509.10 710.00 504.62 710.00 499.10 L710.00 491.45 C710.00 485.93 714.48 481.45 720.00 481.45 Z" fill="rgba(56,189,248,0.160)"/>
+          <path d="M720.00 481.45 L808.20 481.45 C813.72 481.45 818.20 485.93 818.20 491.45 L818.20 499.10 C818.20 504.62 813.72 509.10 808.20 509.10 L720.00 509.10 C714.48 509.10 710.00 504.62 710.00 499.10 L710.00 491.45 C710.00 485.93 714.48 481.45 720.00 481.45 Z" fill="none" stroke="rgba(56,189,248,0.420)" stroke-width="1.00"/>
+          <g id="ic_c1">
+            <path d="M735.13 488.78 L748.13 488.78 L748.13 501.78 L735.13 501.78 Z" fill="#7DD3FC"/>
           </g>
-          <g id="div1">
-            <path d="M744.00 223.60 L1104.00 223.60 L1104.00 224.60 L744.00 224.60 Z" fill="url(#lg_30)"/>
+          <g id="t_c1">
+            <text font-family="mono" font-size="10.50" font-weight="700" fill="#F0F9FF">
+              <tspan x="754.13" y="499.24">3D PBR</tspan>
+            </text>
           </g>
-          <g id="layers_list">
-            <g id="l1">
-              <path d="M759.18 240.60 L1088.82 240.60 C1098.66 240.60 1104.00 245.94 1104.00 255.78 L1104.00 266.27 C1104.00 276.11 1098.66 281.45 1088.82 281.45 L759.18 281.45 C749.34 281.45 744.00 276.11 744.00 266.27 L744.00 255.78 C744.00 245.94 749.34 240.60 759.18 240.60 Z" fill="rgba(56,189,248,0.160)"/>
-              <path d="M759.18 240.60 L1088.82 240.60 C1098.66 240.60 1104.00 245.94 1104.00 255.78 L1104.00 266.27 C1104.00 276.11 1098.66 281.45 1088.82 281.45 L759.18 281.45 C749.34 281.45 744.00 276.11 744.00 266.27 L744.00 255.78 C744.00 245.94 749.34 240.60 759.18 240.60 Z" fill="none" stroke="rgba(56,189,248,0.480)" stroke-width="1.00"/>
-              <g id="l1_left">
-                <g id="ic1">
-                  <path d="M758.00 253.03 L774.00 253.03 L774.00 269.03 L758.00 269.03 Z" fill="#38BDF8"/>
-                </g>
-                <g id="l1_n">
-                  <text font-family="sans" font-size="14.50" font-weight="600" fill="#FFFFFF">
-                    <tspan x="784.00" y="266.50">3D Glass · Backdrop Blur</tspan>
-                  </text>
-                </g>
-              </g>
-              <g id="l1_m">
-                <text font-family="mono" font-size="12.00" font-weight="600" fill="#7DD3FC">
-                  <tspan x="1045.49" y="265.56">r=32px</tspan>
-                </text>
-              </g>
-            </g>
-            <g id="l2">
-              <path d="M759.18 291.45 L1088.82 291.45 C1098.66 291.45 1104.00 296.79 1104.00 306.63 L1104.00 317.12 C1104.00 326.96 1098.66 332.30 1088.82 332.30 L759.18 332.30 C749.34 332.30 744.00 326.96 744.00 317.12 L744.00 306.63 C744.00 296.79 749.34 291.45 759.18 291.45 Z" fill="rgba(255,255,255,0.060)"/>
-              <path d="M759.18 291.45 L1088.82 291.45 C1098.66 291.45 1104.00 296.79 1104.00 306.63 L1104.00 317.12 C1104.00 326.96 1098.66 332.30 1088.82 332.30 L759.18 332.30 C749.34 332.30 744.00 326.96 744.00 317.12 L744.00 306.63 C744.00 296.79 749.34 291.45 759.18 291.45 Z" fill="none" stroke="rgba(255,255,255,0.120)" stroke-width="1.00"/>
-              <g id="l2_left">
-                <g id="ic2">
-                  <path d="M758.00 303.88 L774.00 303.88 L774.00 319.88 L758.00 319.88 Z" fill="#C4B5FD"/>
-                </g>
-                <g id="l2_n">
-                  <text font-family="sans" font-size="14.50" font-weight="500" fill="#E2E8F0">
-                    <tspan x="784.00" y="317.35">Aurora Orbs · Screen</tspan>
-                  </text>
-                </g>
-              </g>
-              <g id="l2_m">
-                <text font-family="mono" font-size="12.00" font-weight="500" fill="#C4B5FD">
-                  <tspan x="1060.33" y="316.41">100%</tspan>
-                </text>
-              </g>
-            </g>
-            <g id="l3">
-              <path d="M759.18 342.30 L1088.82 342.30 C1098.66 342.30 1104.00 347.64 1104.00 357.48 L1104.00 367.97 C1104.00 377.81 1098.66 383.15 1088.82 383.15 L759.18 383.15 C749.34 383.15 744.00 377.81 744.00 367.97 L744.00 357.48 C744.00 347.64 749.34 342.30 759.18 342.30 Z" fill="rgba(255,255,255,0.060)"/>
-              <path d="M759.18 342.30 L1088.82 342.30 C1098.66 342.30 1104.00 347.64 1104.00 357.48 L1104.00 367.97 C1104.00 377.81 1098.66 383.15 1088.82 383.15 L759.18 383.15 C749.34 383.15 744.00 377.81 744.00 367.97 L744.00 357.48 C744.00 347.64 749.34 342.30 759.18 342.30 Z" fill="none" stroke="rgba(255,255,255,0.120)" stroke-width="1.00"/>
-              <g id="l3_left">
-                <g id="ic3">
-                  <path d="M758.00 354.72 L774.00 354.72 L774.00 370.72 L758.00 370.72 Z" fill="#FDA4AF"/>
-                </g>
-                <g id="l3_n">
-                  <text font-family="sans" font-size="14.50" font-weight="500" fill="#E2E8F0">
-                    <tspan x="784.00" y="368.20">CJK + Variable Display</tspan>
-                  </text>
-                </g>
-              </g>
-              <g id="l3_m">
-                <text font-family="mono" font-size="12.00" font-weight="500" fill="#FDA4AF">
-                  <tspan x="1030.66" y="367.26">wght 800</tspan>
-                </text>
-              </g>
-            </g>
-            <g id="l4">
-              <path d="M759.18 393.15 L1088.82 393.15 C1098.66 393.15 1104.00 398.49 1104.00 408.33 L1104.00 418.82 C1104.00 428.66 1098.66 434.00 1088.82 434.00 L759.18 434.00 C749.34 434.00 744.00 428.66 744.00 418.82 L744.00 408.33 C744.00 398.49 749.34 393.15 759.18 393.15 Z" fill="rgba(16,185,129,0.140)"/>
-              <path d="M759.18 393.15 L1088.82 393.15 C1098.66 393.15 1104.00 398.49 1104.00 408.33 L1104.00 418.82 C1104.00 428.66 1098.66 434.00 1088.82 434.00 L759.18 434.00 C749.34 434.00 744.00 428.66 744.00 418.82 L744.00 408.33 C744.00 398.49 749.34 393.15 759.18 393.15 Z" fill="none" stroke="rgba(52,211,153,0.420)" stroke-width="1.00"/>
-              <g id="l4_left">
-                <g id="ic4">
-                  <path d="M758.00 405.57 L774.00 405.57 L774.00 421.57 L758.00 421.57 Z" fill="#34D399"/>
-                </g>
-                <g id="l4_n">
-                  <text font-family="sans" font-size="14.50" font-weight="600" fill="#ECFDF5">
-                    <tspan x="784.00" y="419.05">Visual Audit · WCAG AA+</tspan>
-                  </text>
-                </g>
-              </g>
-              <g id="l4_m">
-                <text font-family="mono" font-size="12.00" font-weight="700" fill="#34D399">
-                  <tspan x="1023.24" y="418.11">100 / 100</tspan>
-                </text>
-              </g>
-            </g>
+        </g>
+        <g id="c2">
+          <path d="M836.20 481.45 L950.36 481.45 C955.89 481.45 960.36 485.93 960.36 491.45 L960.36 499.10 C960.36 504.62 955.89 509.10 950.36 509.10 L836.20 509.10 C830.68 509.10 826.20 504.62 826.20 499.10 L826.20 491.45 C826.20 485.93 830.68 481.45 836.20 481.45 Z" fill="rgba(168,85,247,0.180)"/>
+          <path d="M836.20 481.45 L950.36 481.45 C955.89 481.45 960.36 485.93 960.36 491.45 L960.36 499.10 C960.36 504.62 955.89 509.10 950.36 509.10 L836.20 509.10 C830.68 509.10 826.20 504.62 826.20 499.10 L826.20 491.45 C826.20 485.93 830.68 481.45 836.20 481.45 Z" fill="none" stroke="rgba(168,85,247,0.440)" stroke-width="1.00"/>
+          <g id="ic_c2">
+            <path d="M851.33 488.78 L864.33 488.78 L864.33 501.78 L851.33 501.78 Z" fill="#DDD6FE"/>
           </g>
-          <g id="perf_box">
-            <path d="M760.35 450.00 L1087.65 450.00 C1098.25 450.00 1104.00 455.75 1104.00 466.35 L1104.00 521.65 C1104.00 532.25 1098.25 538.00 1087.65 538.00 L760.35 538.00 C749.75 538.00 744.00 532.25 744.00 521.65 L744.00 466.35 C744.00 455.75 749.75 450.00 760.35 450.00 Z" fill="rgba(4,7,15,0.580)"/>
-            <path d="M760.35 450.00 L1087.65 450.00 C1098.25 450.00 1104.00 455.75 1104.00 466.35 L1104.00 521.65 C1104.00 532.25 1098.25 538.00 1087.65 538.00 L760.35 538.00 C749.75 538.00 744.00 532.25 744.00 521.65 L744.00 466.35 C744.00 455.75 749.75 450.00 760.35 450.00 Z" fill="none" stroke="rgba(255,255,255,0.120)" stroke-width="1.00"/>
-            <g id="perf_hdr">
-              <g id="ph1">
-                <text font-family="mono" font-size="10.50" font-weight="600" letter-spacing="0.60" fill="#94A3B8">
-                  <tspan x="760.00" y="472.79">10-CORE NEON SIMD</tspan>
-                </text>
-              </g>
-              <g id="ph2">
-                <text font-family="mono" font-size="10.50" font-weight="600" fill="#38BDF8">
-                  <tspan x="945.20" y="472.79">PNG · JPG · WebP · SVG</tspan>
-                </text>
-              </g>
-            </g>
-            <g id="spark_stage">
-              <g id="spark_area">
-                <path d="M760.00 518.00 C798.00 516.00 814.00 502.00 856.00 506.00 C898.00 510.00 926.00 494.00 972.00 498.00 C1018.00 502.00 1042.00 491.00 1088.00 493.00 L1088.00 526.00 L760.00 526.00 Z" fill="url(#lg_31)"/>
-              </g>
-              <g id="spark" filter="url(#flt_32)">
-                <path d="M760.00 518.00 C798.00 516.00 814.00 502.00 856.00 506.00 C898.00 510.00 926.00 494.00 972.00 498.00 C1018.00 502.00 1042.00 491.00 1088.00 493.00" fill="none" stroke="url(#lg_33)" stroke-width="3.00"/>
-              </g>
-            </g>
+          <g id="t_c2">
+            <text font-family="mono" font-size="10.50" font-weight="700" fill="#F5F3FF">
+              <tspan x="870.33" y="499.24">SILK · SDF</tspan>
+            </text>
+          </g>
+        </g>
+        <g id="c3">
+          <path d="M978.36 481.45 L1112.00 481.45 C1117.52 481.45 1122.00 485.93 1122.00 491.45 L1122.00 499.10 C1122.00 504.62 1117.52 509.10 1112.00 509.10 L978.36 509.10 C972.84 509.10 968.36 504.62 968.36 499.10 L968.36 491.45 C968.36 485.93 972.84 481.45 978.36 481.45 Z" fill="rgba(244,114,182,0.160)"/>
+          <path d="M978.36 481.45 L1112.00 481.45 C1117.52 481.45 1122.00 485.93 1122.00 491.45 L1122.00 499.10 C1122.00 504.62 1117.52 509.10 1112.00 509.10 L978.36 509.10 C972.84 509.10 968.36 504.62 968.36 499.10 L968.36 491.45 C968.36 485.93 972.84 481.45 978.36 481.45 Z" fill="none" stroke="rgba(244,114,182,0.420)" stroke-width="1.00"/>
+          <g id="ic_c3">
+            <path d="M993.49 488.78 L1006.49 488.78 L1006.49 501.78 L993.49 501.78 Z" fill="#FBCFE8"/>
+          </g>
+          <g id="t_c3">
+            <text font-family="mono" font-size="10.50" font-weight="700" fill="#FDF2F8">
+              <tspan x="1012.49" y="499.24">MCP · AUTOFIX</tspan>
+            </text>
+          </g>
+        </g>
+      </g>
+      <g id="bc_footer">
+        <g id="eng_bc">
+          <path d="M710.00 530.00 L712.02 530.00 L712.02 558.00 L710.00 558.00 Z M713.03 530.00 L714.04 530.00 L714.04 558.00 L713.03 558.00 Z M716.05 530.00 L717.06 530.00 L717.06 558.00 L716.05 558.00 Z M721.10 530.00 L724.13 530.00 L724.13 558.00 L721.10 558.00 Z M725.14 530.00 L726.14 530.00 L726.14 558.00 L725.14 558.00 Z M727.15 530.00 L729.17 530.00 L729.17 558.00 L727.15 558.00 Z M732.20 530.00 L734.22 530.00 L734.22 558.00 L732.20 558.00 Z M737.24 530.00 L738.25 530.00 L738.25 558.00 L737.24 558.00 Z M739.26 530.00 L742.29 530.00 L742.29 558.00 L739.26 558.00 Z M743.30 530.00 L744.31 530.00 L744.31 558.00 L743.30 558.00 Z M745.32 530.00 L748.34 530.00 L748.34 558.00 L745.32 558.00 Z M751.37 530.00 L753.39 530.00 L753.39 558.00 L751.37 558.00 Z M754.40 530.00 L755.41 530.00 L755.41 558.00 L754.40 558.00 Z M757.42 530.00 L759.44 530.00 L759.44 558.00 L757.42 558.00 Z M760.45 530.00 L763.48 530.00 L763.48 558.00 L760.45 558.00 Z M765.50 530.00 L767.51 530.00 L767.51 558.00 L765.50 558.00 Z M769.53 530.00 L770.54 530.00 L770.54 558.00 L769.53 558.00 Z M771.55 530.00 L774.58 530.00 L774.58 558.00 L771.55 558.00 Z M776.59 530.00 L777.60 530.00 L777.60 558.00 L776.59 558.00 Z M779.62 530.00 L781.64 530.00 L781.64 558.00 L779.62 558.00 Z M783.66 530.00 L786.68 530.00 L786.68 558.00 L783.66 558.00 Z M787.69 530.00 L790.72 530.00 L790.72 558.00 L787.69 558.00 Z M792.74 530.00 L793.75 530.00 L793.75 558.00 L792.74 558.00 Z M794.76 530.00 L796.78 530.00 L796.78 558.00 L794.76 558.00 Z M798.79 530.00 L799.80 530.00 L799.80 558.00 L798.79 558.00 Z M801.82 530.00 L803.84 530.00 L803.84 558.00 L801.82 558.00 Z M804.85 530.00 L807.87 530.00 L807.87 558.00 L804.85 558.00 Z M809.89 530.00 L812.92 530.00 L812.92 558.00 L809.89 558.00 Z M813.93 530.00 L816.96 530.00 L816.96 558.00 L813.93 558.00 Z M817.96 530.00 L819.98 530.00 L819.98 558.00 L817.96 558.00 Z M820.99 530.00 L823.01 530.00 L823.01 558.00 L820.99 558.00 Z M824.02 530.00 L827.05 530.00 L827.05 558.00 L824.02 558.00 Z M828.05 530.00 L831.08 530.00 L831.08 558.00 L828.05 558.00 Z M832.09 530.00 L834.11 530.00 L834.11 558.00 L832.09 558.00 Z M837.14 530.00 L838.14 530.00 L838.14 558.00 L837.14 558.00 Z M839.15 530.00 L842.18 530.00 L842.18 558.00 L839.15 558.00 Z M843.19 530.00 L844.20 530.00 L844.20 558.00 L843.19 558.00 Z M847.23 530.00 L849.24 530.00 L849.24 558.00 L847.23 558.00 Z M850.25 530.00 L851.26 530.00 L851.26 558.00 L850.25 558.00 Z M854.29 530.00 L855.30 530.00 L855.30 558.00 L854.29 558.00 Z M857.32 530.00 L859.33 530.00 L859.33 558.00 L857.32 558.00 Z M860.34 530.00 L863.37 530.00 L863.37 558.00 L860.34 558.00 Z M865.39 530.00 L867.41 530.00 L867.41 558.00 L865.39 558.00 Z M870.43 530.00 L871.44 530.00 L871.44 558.00 L870.43 558.00 Z M872.45 530.00 L875.48 530.00 L875.48 558.00 L872.45 558.00 Z M876.49 530.00 L878.51 530.00 L878.51 558.00 L876.49 558.00 Z M879.51 530.00 L882.54 530.00 L882.54 558.00 L879.51 558.00 Z M883.55 530.00 L886.58 530.00 L886.58 558.00 L883.55 558.00 Z M887.59 530.00 L889.60 530.00 L889.60 558.00 L887.59 558.00 Z M890.61 530.00 L893.64 530.00 L893.64 558.00 L890.61 558.00 Z M894.65 530.00 L895.66 530.00 L895.66 558.00 L894.65 558.00 Z M898.69 530.00 L900.70 530.00 L900.70 558.00 L898.69 558.00 Z M901.71 530.00 L904.74 530.00 L904.74 558.00 L901.71 558.00 Z M907.77 530.00 L908.78 530.00 L908.78 558.00 L907.77 558.00 Z M909.78 530.00 L910.79 530.00 L910.79 558.00 L909.78 558.00 Z M911.80 530.00 L914.83 530.00 L914.83 558.00 L911.80 558.00 Z M917.86 530.00 L919.88 530.00 L919.88 558.00 L917.86 558.00 Z M920.88 530.00 L922.90 530.00 L922.90 558.00 L920.88 558.00 Z M925.93 530.00 L928.96 530.00 L928.96 558.00 L925.93 558.00 Z M929.97 530.00 L930.97 530.00 L930.97 558.00 L929.97 558.00 Z M931.98 530.00 L934.00 530.00 L934.00 558.00 L931.98 558.00 Z" fill="rgba(241,245,249,0.880)"/>
+        </g>
+        <g id="eng_sn">
+          <text font-family="mono" font-size="10.50" font-weight="600" letter-spacing="1.00" fill="#CBD5E1">
+            <tspan x="950.71" y="547.97">BUILD 3.9.0 · ZERO DEPS</tspan>
+          </text>
+        </g>
+      </g>
+    </g>
+    <g id="left_col">
+      <g id="top_bar">
+        <g id="logo_mark" filter="url(#flt_15)">
+          <path d="M77.26 54.00 L88.74 54.00 C98.68 54.00 104.00 59.32 104.00 69.26 L104.00 80.74 C104.00 90.68 98.68 96.00 88.74 96.00 L77.26 96.00 C67.32 96.00 62.00 90.68 62.00 80.74 L62.00 69.26 C62.00 59.32 67.32 54.00 77.26 54.00 Z" fill="url(#lg_16)"/>
+          <path d="M77.26 54.00 L88.74 54.00 C98.68 54.00 104.00 59.32 104.00 69.26 L104.00 80.74 C104.00 90.68 98.68 96.00 88.74 96.00 L77.26 96.00 C67.32 96.00 62.00 90.68 62.00 80.74 L62.00 69.26 C62.00 59.32 67.32 54.00 77.26 54.00 Z" fill="none" stroke="rgba(255,255,255,0.620)" stroke-width="1.20"/>
+          <g id="v_glyph">
+            <path d="M75.67 68.58 L81.62 81.42 L84.38 81.42 L90.33 68.58 L87.12 68.58 L83.00 77.93 L78.88 68.58 Z" fill="#FFFFFF"/>
+          </g>
+        </g>
+        <g id="pill_badge">
+          <path d="M134.12 58.88 L489.20 58.88 C498.11 58.88 505.33 66.09 505.33 75.00 L505.33 75.00 C505.33 83.91 498.11 91.12 489.20 91.12 L134.12 91.12 C125.22 91.12 118.00 83.91 118.00 75.00 L118.00 75.00 C118.00 66.09 125.22 58.88 134.12 58.88 Z" fill="rgba(10,14,28,0.680)"/>
+          <path d="M134.12 58.88 L489.20 58.88 C498.11 58.88 505.33 66.09 505.33 75.00 L505.33 75.00 C505.33 83.91 498.11 91.12 489.20 91.12 L134.12 91.12 C125.22 91.12 118.00 83.91 118.00 75.00 L118.00 75.00 C118.00 66.09 125.22 58.88 134.12 58.88 Z" fill="none" stroke="url(#lg_17)" stroke-width="1.10"/>
+          <g id="live_dot" filter="url(#flt_18)">
+            <path d="M144.00 75.00 C144.00 77.21 142.21 79.00 140.00 79.00 C137.79 79.00 136.00 77.21 136.00 75.00 C136.00 72.79 137.79 71.00 140.00 71.00 C142.21 71.00 144.00 72.79 144.00 75.00 Z" fill="#34D399"/>
+          </g>
+          <g id="badge_txt">
+            <text font-family="mono" font-size="12.50" font-weight="700" letter-spacing="1.10" fill="#F0F9FF">
+              <tspan x="153.00" y="79.72">RELEASE v3.9  ·  3D PBR + LIQUID GLASS</tspan>
+            </text>
+          </g>
+        </g>
+      </g>
+      <g id="hero_copy">
+        <g id="headline">
+          <text font-family="display" font-size="88.00" font-weight="800" letter-spacing="-3.00" fill="url(#lg_19)">
+            <tspan x="62.00" y="259.46">Vernis 3.9</tspan>
+          </text>
+        </g>
+        <g id="sub_zh">
+          <text font-family="pingfang" font-size="29.00" font-weight="600" letter-spacing="0.60" fill="#F8FAFC">
+            <tspan x="62.00" y="338.41">AI 原生无头图层与海报设计合成引擎</tspan>
+          </text>
+        </g>
+        <g id="sub_en">
+          <text font-family="sans" font-size="18.50" font-weight="400" fill="#CBD5E1">
+            <tspan x="62.00" y="385.14">Replace ImageMagick &amp; 400MB Headless Chromium with a 1.1 MB</tspan>
+            <tspan x="62.00" y="412.89">pure-Rust PBR &amp; Liquid Glass engine.</tspan>
+          </text>
+        </g>
+      </g>
+      <g id="kpi_row">
+        <g id="kpi_1">
+          <path d="M83.12 495.23 L213.83 495.23 C227.60 495.23 234.96 502.60 234.96 516.36 L234.96 554.88 C234.96 568.64 227.60 576.00 213.83 576.00 L83.12 576.00 C69.36 576.00 62.00 568.64 62.00 554.88 L62.00 516.36 C62.00 502.60 69.36 495.23 83.12 495.23 Z" fill="url(#lg_20)"/>
+          <path d="M83.12 495.23 L213.83 495.23 C227.60 495.23 234.96 502.60 234.96 516.36 L234.96 554.88 C234.96 568.64 227.60 576.00 213.83 576.00 L83.12 576.00 C69.36 576.00 62.00 568.64 62.00 554.88 L62.00 516.36 C62.00 502.60 69.36 495.23 83.12 495.23 Z" fill="none" stroke="url(#lg_21)" stroke-width="1.10"/>
+          <g id="k1_val">
+            <text font-family="display" font-size="26.00" font-weight="800" letter-spacing="-0.60" fill="url(#lg_22)">
+              <tspan x="80.00" y="534.23">1.1 MB</tspan>
+            </text>
+          </g>
+          <g id="k1_lbl">
+            <text font-family="sans" font-size="12.50" font-weight="500" fill="#CBD5E1">
+              <tspan x="80.00" y="559.60">Lite Single Binary</tspan>
+            </text>
+          </g>
+        </g>
+        <g id="kpi_2">
+          <path d="M270.08 495.23 L421.88 495.23 C435.65 495.23 443.01 502.60 443.01 516.36 L443.01 554.88 C443.01 568.64 435.65 576.00 421.88 576.00 L270.08 576.00 C256.32 576.00 248.96 568.64 248.96 554.88 L248.96 516.36 C248.96 502.60 256.32 495.23 270.08 495.23 Z" fill="url(#lg_23)"/>
+          <path d="M270.08 495.23 L421.88 495.23 C435.65 495.23 443.01 502.60 443.01 516.36 L443.01 554.88 C443.01 568.64 435.65 576.00 421.88 576.00 L270.08 576.00 C256.32 576.00 248.96 568.64 248.96 554.88 L248.96 516.36 C248.96 502.60 256.32 495.23 270.08 495.23 Z" fill="none" stroke="url(#lg_24)" stroke-width="1.10"/>
+          <g id="k2_val">
+            <text font-family="display" font-size="26.00" font-weight="800" letter-spacing="-0.60" fill="url(#lg_25)">
+              <tspan x="266.96" y="534.23">52 img/s</tspan>
+            </text>
+          </g>
+          <g id="k2_lbl">
+            <text font-family="sans" font-size="12.50" font-weight="500" fill="#CBD5E1">
+              <tspan x="266.96" y="559.60">10-Core NEON SIMD</tspan>
+            </text>
+          </g>
+        </g>
+        <g id="kpi_3">
+          <path d="M478.13 495.23 L624.88 495.23 C638.64 495.23 646.00 502.60 646.00 516.36 L646.00 554.88 C646.00 568.64 638.64 576.00 624.88 576.00 L478.13 576.00 C464.37 576.00 457.01 568.64 457.01 554.88 L457.01 516.36 C457.01 502.60 464.37 495.23 478.13 495.23 Z" fill="url(#lg_26)"/>
+          <path d="M478.13 495.23 L624.88 495.23 C638.64 495.23 646.00 502.60 646.00 516.36 L646.00 554.88 C646.00 568.64 638.64 576.00 624.88 576.00 L478.13 576.00 C464.37 576.00 457.01 568.64 457.01 554.88 L457.01 516.36 C457.01 502.60 464.37 495.23 478.13 495.23 Z" fill="none" stroke="url(#lg_27)" stroke-width="1.10"/>
+          <g id="k3_val">
+            <text font-family="display" font-size="26.00" font-weight="800" letter-spacing="-0.60" fill="url(#lg_28)">
+              <tspan x="475.01" y="534.23">38.0 ms</tspan>
+            </text>
+          </g>
+          <g id="k3_lbl">
+            <text font-family="sans" font-size="12.50" font-weight="500" fill="#CBD5E1">
+              <tspan x="475.01" y="559.60">4K Metal wgpu GPU</tspan>
+            </text>
           </g>
         </g>
       </g>

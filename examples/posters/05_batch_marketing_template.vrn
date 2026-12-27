@@ -1,5 +1,6 @@
 // Vernis Commercial Showcase #5: 50-Image Data-Driven Batch Marketing Template (1200x630)
-// Supports dynamic brand palettes, bilingual headlines, metrics, badges, and LUT presets via JSON/CSV!
+// Studio-grade parameterized campaign card: volumetric studio rays, dynamic optical bokeh,
+// Apple Liquid Glass refractive metric spotlight card, vector growth curve, per-campaign Code-128 barcode & QR!
 
 $bg_dark    = {{bg_dark    | "#060813"}};
 $accent     = {{accent     | "#38BDF8"}};
@@ -17,58 +18,82 @@ $code       = {{code       | "CAMPAIGN #001"}};
 
 canvas 1200x630 {
   bg: mesh($bg_dark,
-    (0.16 0.22 0.56 alpha($accent, 0.34)),
-    (0.84 0.30 0.56 alpha($accent2, 0.38)),
-    (0.74 0.85 0.52 alpha($accent, 0.26))
+    (0.14 0.18 0.56 alpha($accent, 0.36)),
+    (0.84 0.26 0.56 alpha($accent2, 0.42)),
+    (0.76 0.86 0.52 alpha($accent, 0.28))
   );
 
   |> grade {
-    contrast: 0.04;
-    vignette: 0.38 0.66 0.48 #03040A;
+    contrast: 0.05;
+    vignette: 0.40 0.66 0.50 #03040A;
     grain: 0.020 1.0 mono;
   }
 
+  // 1. Volumetric campaign key-light god-rays sweeping from upper right
+  frame#camp_rays {
+    position: absolute; x: 0; y: 0; w: 1200; h: 630;
+    fill: ray-burst(0.82, 0.14, alpha($accent, 0.44), 12, 0.10, 0.64);
+    blend: screen;
+    role: "decor";
+  }
+
+  // 2. Dynamic dual-palette optical bokeh orbs
+  frame#camp_bokeh {
+    position: absolute; x: 540; y: 0; w: 660; h: 630;
+    fill: bokeh($accent, $accent2, 16, 14, 52, 23);
+    blend: screen;
+    opacity: 0.42;
+    role: "decor";
+  }
+
+  // 3. Left atmospheric dark scrim for ultra-crisp AAA text legibility across all 50 palettes
+  frame#left_scrim {
+    position: absolute; x: 0; y: 0; w: 800; h: 630;
+    fill: linear(90deg, rgba(4,6,14,0.82) 0%, rgba(4,6,14,0.52) 58%, rgba(4,6,14,0.0) 100%);
+    role: "decor";
+  }
+
+  // 4. Subtle architectural coordinate dot grid & Swiss registration crosshairs
   frame#grid_bg {
     position: absolute; x: 0; y: 0; w: 1200; h: 630;
     fill: dot-grid(rgba(255,255,255,0.065) 30 1.0);
     role: "decor";
   }
 
-  // Dynamic blurred dual aurora light orbs behind the right glass metric card
+  // Luminous blurred dual aurora orbs directly behind the right Liquid Glass card
   circle#orb1 {
-    position: absolute; x: 740; y: -50; w: 360; h: 360;
-    fill: radial(0.5 0.5 0.5 0.5, alpha($accent, 0.82) 0%, alpha($accent, 0.0) 100%);
+    position: absolute; x: 730; y: -50; w: 360; h: 360;
+    fill: radial(0.5 0.5 0.5 0.5, alpha($accent, 0.86) 0%, alpha($accent, 0.0) 100%);
     blend: screen;
-    blur: 48;
+    blur: 44;
     role: "decor";
   }
-
   circle#orb2 {
-    position: absolute; x: 840; y: 260; w: 360; h: 360;
-    fill: radial(0.5 0.5 0.5 0.5, alpha($accent2, 0.78) 0%, alpha($accent2, 0.0) 100%);
+    position: absolute; x: 840; y: 270; w: 360; h: 360;
+    fill: radial(0.5 0.5 0.5 0.5, alpha($accent2, 0.82) 0%, alpha($accent2, 0.0) 100%);
     blend: screen;
-    blur: 52;
+    blur: 48;
     role: "decor";
   }
 
   frame#outer_hairline {
     position: absolute; x: 20; y: 20; w: 1160; h: 590;
     radius: 22; smooth: 0.6;
-    stroke: 1 inside linear(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 55%, alpha($accent, 0.28));
+    stroke: 1 inside linear(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.04) 55%, alpha($accent, 0.36));
     role: "decor";
   }
 
   // Main 2-column content layout
   frame#layout_row {
-    position: absolute; x: 64; y: 54; w: 1072; h: 522;
+    position: absolute; x: 64; y: 52; w: 1072; h: 526;
     display: flex-row;
     justify: space-between;
     align: center;
-    gap: 40;
+    gap: 36;
 
-    // LEFT: Category pill, bold bilingual title, subtitle, CTA button
+    // LEFT: Category pill, bold bilingual title, subtitle, CTA button + Code-128 batch serial
     frame#copy_col {
-      w: 650; h: 500;
+      w: 636; h: 506;
       display: flex-col;
       justify: space-between;
       align: start;
@@ -78,9 +103,9 @@ canvas 1200x630 {
 
         frame#cat_pill {
           radius: 999; padding: 8 18;
-          fill: rgba(15,23,42,0.62);
-          stroke: 1 inside alpha($accent, 0.58);
-          backdrop-blur: 14 saturate(1.3);
+          fill: rgba(10,14,26,0.72);
+          stroke: 1 inside alpha($accent, 0.64);
+          backdrop-blur: 14 saturate(1.35) refract(6);
           display: flex-row; align: center; gap: 8;
 
           circle#c_dot { w: 8; h: 8; fill: $accent; }
@@ -89,103 +114,123 @@ canvas 1200x630 {
 
         frame#tag_pill {
           radius: 999; padding: 8 14;
-          fill: alpha($accent2, 0.22);
-          stroke: 1 inside alpha($accent2, 0.52);
+          fill: alpha($accent2, 0.28);
+          stroke: 1 inside alpha($accent2, 0.62);
           text#t_txt $badge { font: "mono" 12 700; tracking: 1.0; fill: #F8FAFC; }
         }
       }
 
       frame#headline_group {
-        display: flex-col; gap: 18; w: 640;
+        display: flex-col; gap: 18; w: 632;
 
         text#h_title $title {
-          w: 640;
+          w: 632;
           font: "pingfang" 58 600;
           tracking: 0.4;
           leading: 1.16;
           max-lines: 2;
-          fill: linear(100deg, #FFFFFF 0%, #F1F5F9 60%, lighten($accent, 0.35) 100%);
-          text-shadow: 0 8 28 rgba(0,0,0,0.45);
+          fill: linear(100deg, #FFFFFF 0%, #F1F5F9 60%, lighten($accent, 0.36) 100%);
+          text-shadow: 0 8 28 rgba(0,0,0,0.48);
           role: "headline";
         }
 
         text#h_sub $subtitle {
-          w: 636;
+          w: 626;
           font: "pingfang" 21 400;
           leading: 1.48;
           max-lines: 2;
-          fill: #CBD5E1;
-        }
-      }
-
-      frame#bottom_cta_row {
-        display: flex-row; align: center; gap: 22;
-
-        frame#cta_pill {
-          radius: 999; padding: 14 30;
-          fill: linear(135deg, lighten($accent, 0.20) 0%, $accent 100%);
-          stroke: 1 inside rgba(255,255,255,0.45);
-          shadow: 0 12 30 alpha($accent, 0.40);
-          text#cta_t $cta {
-            font: "pingfang" 18 700;
-            tracking: 0.8;
-            fill: #070B14;
-          }
-        }
-
-        text#code_t $code {
-          font: "mono" 13 600;
-          tracking: 1.4;
-          fill: rgba(203,213,225,0.72);
-        }
-      }
-    }
-
-    // RIGHT: Frosted Glass Hero Metric Spotlight Card
-    frame#metric_card {
-      w: 376; h: 468;
-      radius: 28; smooth: 0.6;
-      padding: 32 32;
-      fill: linear(145deg, rgba(255,255,255,0.13) 0%, rgba(12,16,30,0.52) 100%);
-      stroke: 1.5 inside linear(145deg, rgba(255,255,255,0.48), rgba(255,255,255,0.06) 55%, alpha($accent, 0.42));
-      backdrop-blur: 28 saturate(1.5) brightness(1.05);
-      shadow: 0 28 64 rgba(0,0,0,0.55);
-      display: flex-col;
-      justify: space-between;
-
-      frame#mc_top {
-        display: flex-col; gap: 10;
-        text#mc_k "KEY BENCHMARK" { font: "mono" 12 700; tracking: 1.8; fill: lighten($accent, 0.35); }
-        text#mc_val $metric_val {
-          font: "display" 68 800;
-          tracking: -2.0;
-          leading: 1.04;
-          fill: linear(120deg, #FFFFFF 0%, lighten($accent, 0.38) 100%);
-          text-shadow: 0 10 30 alpha($accent, 0.35);
-        }
-        text#mc_lbl $metric_lbl {
-          font: "pingfang" 22 500;
           fill: #E2E8F0;
         }
       }
 
-      frame#mc_div {
-        w: 312; h: 1;
-        fill: linear(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0.28), rgba(255,255,255,0.05));
+      frame#bottom_cta_row {
+        w: 626;
+        display: flex-row; justify: space-between; align: center;
+
+        frame#cta_left {
+          display: flex-row; align: center; gap: 18;
+
+          frame#cta_pill {
+            radius: 999; padding: 14 30;
+            fill: linear(135deg, lighten($accent, 0.22) 0%, $accent 100%);
+            stroke: 1 inside rgba(255,255,255,0.52);
+            shadow: 0 12 30 alpha($accent, 0.44);
+            text#cta_t $cta {
+              font: "pingfang" 18 700;
+              tracking: 0.8;
+              fill: #070B14;
+            }
+          }
+
+          frame#code_meta {
+            display: flex-col; gap: 4;
+            barcode#camp_bc $code { w: 146; h: 24; color: rgba(241,245,249,0.85); }
+            text#code_t $code { font: "mono" 11.5 600; tracking: 1.3; fill: #CBD5E1; }
+          }
+        }
+      }
+    }
+
+    // RIGHT: Apple Liquid Glass Refractive Hero Metric Spotlight Card with Vector Sparkline & QR!
+    frame#metric_card {
+      w: 400; h: 486;
+      radius: 28; smooth: 0.65;
+      padding: 28 30;
+      fill: linear(145deg, rgba(14,20,38,0.68) 0%, rgba(10,14,28,0.74) 58%, rgba(8,11,22,0.84) 100%);
+      stroke: 1.5 inside linear(135deg, rgba(255,255,255,0.62), rgba(255,255,255,0.08) 55%, alpha($accent, 0.54));
+      backdrop-blur: 24 saturate(1.58) brightness(1.04) refract(12);
+      shadow: 0 32 70 rgba(0,0,0,0.60);
+      display: flex-col;
+      justify: space-between;
+
+      frame#mc_top {
+        display: flex-col; gap: 6;
+        text#mc_k "VERIFIED BENCHMARK" { font: "mono" 11.5 700; tracking: 1.8; fill: lighten($accent, 0.55); }
+        text#mc_val $metric_val {
+          font: "display" 66 800; tracking: -2.0; leading: 1.02;
+          fill: linear(95deg, #FFFFFF 0%, lighten($accent, 0.35) 100%);
+        }
+        text#mc_lbl $metric_lbl { font: "pingfang" 18 500; fill: #E2E8F0; }
       }
 
+      // Live vector performance trajectory sparkline!
+      frame#spark_box {
+        w: 340; h: 78; radius: 14;
+        fill: rgba(5,8,18,0.66);
+        stroke: 1 inside rgba(255,255,255,0.14);
+        clip: true;
+
+        frame#sp_grid { position: absolute; x: 0; y: 0; w: 340; h: 78; fill: line-grid(rgba(255,255,255,0.06) 34 1.0); }
+        path#sp_curve {
+          position: absolute; x: 14; y: 12; w: 312; h: 54; viewbox: 0 0 312 54;
+          d: "M 0 48 C 56 44 96 36 148 26 C 204 15 256 12 312 4";
+          stroke: 2.6 center linear(90deg, $accent2, $accent 55%, #FFFFFF) cap(round);
+        }
+        circle#sp_tip { position: absolute; x: 320; y: 11; w: 9; h: 9; fill: #FFFFFF; stroke: 2 outside $accent; }
+      }
+
+      frame#mc_div {
+        w: 340; h: 1;
+        fill: linear(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.28), rgba(255,255,255,0.04));
+      }
+
+      // Bottom Secondary KPI + Dynamic Per-Campaign Scannable ISO QR!
       frame#mc_bot {
-        display: flex-row; justify: space-between; align: end; w: 312;
+        w: 340; display: flex-row; justify: space-between; align: center;
 
         frame#m2_col {
           display: flex-col; gap: 4;
-          text#m2_v $metric2_v { font: "display" 34 800; fill: #FFFFFF; }
-          text#m2_l $metric2_l { font: "pingfang" 15 400; fill: #94A3B8; }
+          text#m2_v $metric2_v { font: "display" 36 800; tracking: -0.8; fill: #FFFFFF; }
+          text#m2_l $metric2_l { font: "pingfang" 15.5 400; fill: #CBD5E1; }
         }
 
-        frame#mini_accent_bar {
-          w: 76; h: 10; radius: 5;
-          fill: linear(90deg, $accent, $accent2);
+        qr#camp_qr "https://vernis.dev/c/{{id | default}}" {
+          size: 74 74;
+          padding: 6;
+          radius: 10;
+          bg: #FFFFFF;
+          fill: #070B14;
+          dot-radius: 0.25;
         }
       }
     }

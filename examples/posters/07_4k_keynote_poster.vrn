@@ -1,22 +1,39 @@
 // Vernis 4K UHD (3840x2160) & Giant Blur Kernel (140px) GPU Stress Showcase
+// Studio-grade 4K Keynote Poster: flowing silk-waves + volumetric god-rays + giant 140px GPU blur orbs +
+// 3D PBR raymarched iridescent glass torus knot + Apple Liquid Glass refractive card + 4K Tetrahedral LUT.
 
 canvas 3840x2160 {
   bg: mesh(#050712,
-    (0.18 0.22 0.52 rgba(56,189,248,0.34)),
-    (0.82 0.28 0.56 rgba(139,92,246,0.42)),
-    (0.75 0.80 0.52 rgba(244,63,94,0.30)),
-    (0.35 0.84 0.48 rgba(16,185,129,0.22))
+    (0.16 0.20 0.56 rgba(56,189,248,0.34)),
+    (0.84 0.28 0.56 rgba(139,92,246,0.44)),
+    (0.76 0.82 0.52 rgba(244,63,94,0.32)),
+    (0.34 0.86 0.48 rgba(16,185,129,0.24))
   );
 
   |> grade {
-    lut: "kodak-portra" 0.38;
+    lut: "kodak-portra" 0.36;
     contrast: 0.06;
-    vignette: 0.36 0.64 0.46 #020308;
-    grain: 0.022 1.2 mono;
+    vignette: 0.38 0.64 0.48 #020308;
+    grain: 0.020 1.2 mono;
+  }
+
+  frame#uhd_rays {
+    position: absolute; x: 0; y: 0; w: 3840; h: 2160;
+    fill: ray-burst(0.76, 0.16, rgba(125,211,252,0.40), 14, 0.08, 0.62);
+    blend: screen;
+    role: "decor";
+  }
+
+  frame#uhd_bokeh {
+    position: absolute; x: 1600; y: 0; w: 2240; h: 2160;
+    fill: bokeh(#38BDF8, #F472B6, 28, 40, 145, 73);
+    blend: screen;
+    opacity: 0.45;
+    role: "decor";
   }
 
   circle#giant_orb_1 {
-    position: absolute; x: 2240; y: -120; w: 1200; h: 1200;
+    position: absolute; x: 2200; y: -140; w: 1280; h: 1280;
     fill: radial(0.5 0.5 0.5 0.5, rgba(56,189,248,0.88), rgba(56,189,248,0.0));
     blend: screen;
     blur: 140;
@@ -24,65 +41,88 @@ canvas 3840x2160 {
   }
 
   circle#giant_orb_2 {
-    position: absolute; x: 2560; y: 920; w: 1320; h: 1320;
-    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.84), rgba(168,85,247,0.0));
+    position: absolute; x: 2520; y: 900; w: 1380; h: 1380;
+    fill: radial(0.5 0.5 0.5 0.5, rgba(168,85,247,0.86), rgba(168,85,247,0.0));
     blend: screen;
     blur: 150;
     role: "decor";
   }
 
+  // Hero 3D PBR Raymarched 4K Sculpture floating behind the right side of the Liquid Glass monolith!
+  sculpture#uhd_knot "torus-knot" {
+    position: absolute;
+    x: 2300; y: 120; w: 1440; h: 1440;
+    material: "glass";
+    primary: #38BDF8;
+    secondary: #8B5CF6;
+    accent: #F472B6;
+    yaw: 26;
+    pitch: 24;
+    zoom: 1.08;
+    shadow: 0 72 160 rgba(0,0,0,0.72);
+    role: "product";
+  }
+
   frame#uhd_glass_card {
     position: absolute;
-    anchor: center;
-    w: 3200; h: 1620;
-    radius: 84; smooth: 0.6;
-    padding: 130 150;
-    fill: linear(145deg, rgba(255,255,255,0.12), rgba(10,14,26,0.48));
-    stroke: 4 inside linear(145deg, rgba(255,255,255,0.48), rgba(255,255,255,0.06) 55%, rgba(56,189,248,0.34));
-    backdrop-blur: 120 saturate(1.5) brightness(1.05);
-    shadow: 0 72 180 rgba(0,0,0,0.62);
+    x: 260; y: 270;
+    w: 2520; h: 1620;
+    radius: 84; smooth: 0.65;
+    padding: 130 140;
+    fill: linear(145deg, rgba(255,255,255,0.14), rgba(10,14,28,0.58));
+    stroke: 4 inside linear(145deg, rgba(255,255,255,0.62), rgba(255,255,255,0.08) 55%, rgba(56,189,248,0.44));
+    backdrop-blur: 120 saturate(1.55) brightness(1.05) refract(36);
+    shadow: 0 72 180 rgba(0,0,0,0.68);
     display: flex-col;
     justify: space-between;
 
-    text#kicker "VERNIS GPU TIER  ·  4K UHD 3840×2160  ·  120PX BACKDROP BLUR" {
-      font: "mono" 38 700; tracking: 5.0; fill: #7DD3FC;
+    text#kicker "VERNIS GPU TIER  ·  4K UHD 3840×2160  ·  120PX LIQUID GLASS" {
+      font: "mono" 36 700; tracking: 4.5; fill: #7DD3FC;
     }
 
     frame#uhd_copy {
       display: flex-col; gap: 38;
       text#uhd_title "4K / 8K 极速光影合成" {
-        font: "pingfang" 196 600;
+        font: "pingfang" 184 600;
         tracking: 4.0;
         fill: linear(95deg, #FFFFFF 0%, #E0F2FE 55%, #38BDF8 100%);
       }
-      text#uhd_sub "WGSL Compute Shaders · Separable Giant Blur · Tetrahedral 3D LUT · < 2.0 MB Binary" {
-        font: "display" 58 500;
-        fill: #CBD5E1;
+      text#uhd_sub "WGSL Compute Shaders · 3D PBR SDF · Dual-Kawase 140px Blur · Tetrahedral 3D LUT" {
+        font: "display" 54 500;
+        fill: #E2E8F0;
       }
     }
 
     frame#uhd_stats {
-      display: flex-row; gap: 48;
-      frame#s1 {
-        padding: 36 52; radius: 32; smooth: 0.6;
-        fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.22);
-        display: flex-col; gap: 8;
-        text#s1v "1.94 MB" { font: "display" 74 800; fill: #FFFFFF; }
-        text#s1l "Full wgpu Binary" { font: "sans" 30 500; fill: #94A3B8; }
+      display: flex-row; justify: space-between; align: center; w: 2240;
+
+      frame#stat_chips {
+        display: flex-row; gap: 40;
+        frame#s1 {
+          padding: 34 48; radius: 30; smooth: 0.6;
+          fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.24);
+          display: flex-col; gap: 8;
+          text#s1v "2.0 MB" { font: "display" 70 800; fill: #FFFFFF; }
+          text#s1l "Full wgpu Binary" { font: "sans" 28 500; fill: #CBD5E1; }
+        }
+        frame#s2 {
+          padding: 34 48; radius: 30; smooth: 0.6;
+          fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.24);
+          display: flex-col; gap: 8;
+          text#s2v "38.0 ms" { font: "display" 70 800; fill: #7DD3FC; }
+          text#s2l "4K Metal GPU" { font: "sans" 28 500; fill: #CBD5E1; }
+        }
+        frame#s3 {
+          padding: 34 48; radius: 30; smooth: 0.6;
+          fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.24);
+          display: flex-col; gap: 8;
+          text#s3v "8.3M px" { font: "display" 70 800; fill: #34D399; }
+          text#s3l "4K Tetrahedral LUT" { font: "sans" 28 500; fill: #CBD5E1; }
+        }
       }
-      frame#s2 {
-        padding: 36 52; radius: 32; smooth: 0.6;
-        fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.22);
-        display: flex-col; gap: 8;
-        text#s2v "140 px" { font: "display" 74 800; fill: #7DD3FC; }
-        text#s2l "GPU Blur Kernel" { font: "sans" 30 500; fill: #94A3B8; }
-      }
-      frame#s3 {
-        padding: 36 52; radius: 32; smooth: 0.6;
-        fill: rgba(255,255,255,0.08); stroke: 2 inside rgba(255,255,255,0.22);
-        display: flex-col; gap: 8;
-        text#s3v "8.3M px" { font: "display" 74 800; fill: #34D399; }
-        text#s3l "4K Tetrahedral LUT" { font: "sans" 30 500; fill: #94A3B8; }
+
+      barcode#uhd_bc "VERNIS-4K-UHD-3.9" {
+        w: 440; h: 120; color: rgba(248,250,252,0.88);
       }
     }
   }
