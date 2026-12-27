@@ -99,20 +99,20 @@ Download prebuilt zero-dependency binaries (`vernis-lite` CPU-only or `vernis` w
 
 ```bash
 # macOS (Apple Silicon arm64) — Lite CPU tier (~1.08 MiB) or Full GPU tier (~2.04 MiB)
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-macos-arm64.tar.gz | tar -xz
-./vernis-lite-v4.0.0-macos-arm64/vernis-lite --version
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.1/vernis-lite-v4.0.1-macos-arm64.tar.gz | tar -xz
+./vernis-lite-v4.0.1-macos-arm64/vernis-lite --version
 
 # Linux (x86_64) — Lite CPU tier or Full Vulkan GPU tier
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-linux-x86_64.tar.gz | tar -xz
-./vernis-lite-v4.0.0-linux-x86_64/vernis-lite --version
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.1/vernis-lite-v4.0.1-linux-x86_64.tar.gz | tar -xz
+./vernis-lite-v4.0.1-linux-x86_64/vernis-lite --version
 
 # Windows (x86_64 PowerShell)
-Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-windows-x86_64.zip -OutFile vernis-lite.zip
+Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.0.1/vernis-lite-v4.0.1-windows-x86_64.zip -OutFile vernis-lite.zip
 Expand-Archive vernis-lite.zip -DestinationPath .
-.\vernis-lite-v4.0.0-windows-x86_64\vernis-lite.exe --version
+.\vernis-lite-v4.0.1-windows-x86_64\vernis-lite.exe --version
 ```
 
-> Replace `vernis-lite-v4.0.0-*` with `vernis-v4.0.0-*` to grab the `wgpu` Metal / Vulkan / DX12 GPU-accelerated build.
+> Replace `vernis-lite-v4.0.1-*` with `vernis-v4.0.1-*` to grab the `wgpu` Metal / Vulkan / DX12 GPU-accelerated build.
 
 ## Building Both Tiers from Source
 

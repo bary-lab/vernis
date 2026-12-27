@@ -100,20 +100,20 @@
 
 ```bash
 # macOS (Apple Silicon arm64) — Lite 纯 CPU 版 (~1.08 MiB) 或 GPU 版 (~2.04 MiB)
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-macos-arm64.tar.gz | tar -xz
-./vernis-lite-v4.0.0-macos-arm64/vernis-lite --version
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.1/vernis-lite-v4.0.1-macos-arm64.tar.gz | tar -xz
+./vernis-lite-v4.0.1-macos-arm64/vernis-lite --version
 
 # Linux (x86_64) — Lite 纯 CPU 版或 Vulkan GPU 版
-curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-linux-x86_64.tar.gz | tar -xz
-./vernis-lite-v4.0.0-linux-x86_64/vernis-lite --version
+curl -fsSL https://github.com/bary-lab/vernis/releases/download/v4.0.1/vernis-lite-v4.0.1-linux-x86_64.tar.gz | tar -xz
+./vernis-lite-v4.0.1-linux-x86_64/vernis-lite --version
 
 # Windows (x86_64 PowerShell)
-Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.0.0/vernis-lite-v4.0.0-windows-x86_64.zip -OutFile vernis-lite.zip
+Invoke-WebRequest https://github.com/bary-lab/vernis/releases/download/v4.0.1/vernis-lite-v4.0.1-windows-x86_64.zip -OutFile vernis-lite.zip
 Expand-Archive vernis-lite.zip -DestinationPath .
-.\vernis-lite-v4.0.0-windows-x86_64\vernis-lite.exe --version
+.\vernis-lite-v4.0.1-windows-x86_64\vernis-lite.exe --version
 ```
 
-> 将上述包名中的 `vernis-lite-v4.0.0-*` 替换为 `vernis-v4.0.0-*` 即可获取含 Metal / Vulkan / DX12 GPU 计算加速的正式版。
+> 将上述包名中的 `vernis-lite-v4.0.1-*` 替换为 `vernis-v4.0.1-*` 即可获取含 Metal / Vulkan / DX12 GPU 计算加速的正式版。
 
 ## 从源码构建与快速上手
 

@@ -90,7 +90,12 @@ pub struct PositionedGlyph {
 
 #[derive(Debug, Clone)]
 pub struct TextLine {
+    /// Logical text of this wrapped/truncated visual line, preserved for vector SVG export
+    /// even when a headless host lacks local font glyphs for some Unicode/CJK characters.
+    pub text: String,
     pub glyphs: Vec<PositionedGlyph>,
+    /// Horizontal alignment start offset relative to the text box origin.
+    pub x: f32,
     pub width: f32,
     pub baseline_y: f32,
 }
@@ -508,8 +513,11 @@ pub fn layout_text(
             }
         }
         max_line_w = max_line_w.max(pen_x);
+        let text: String = chars.iter().map(|sc| sc.ch).collect();
         positioned_lines.push(TextLine {
+            text,
             glyphs,
+            x: 0.0,
             width: pen_x,
             baseline_y,
         });
@@ -542,6 +550,7 @@ pub fn layout_text(
             TextAlign::Center => ((total_w - line.width) * 0.5).max(0.0),
             TextAlign::Right => (total_w - line.width).max(0.0),
         };
+        line.x = shift;
         if shift > 0.0 {
             for g in &mut line.glyphs {
                 g.x += shift;

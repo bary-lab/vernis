@@ -581,7 +581,10 @@ fn cross_platform_macos_font_names_graceful_fallback() {
     let dec_empty = decode_image_bytes(&png_empty).unwrap();
     assert_eq!((dec_empty.width, dec_empty.height), (520, 320));
     let svg_empty = export_svg(&scene, &empty_fonts);
-    assert!(svg_empty.starts_with("<svg ") && svg_empty.contains("PingFang SC"));
+    assert!(
+        svg_empty.starts_with("<svg ")
+            && svg_empty.contains(">PingFang SC 跨平台回退验证 2026</tspan>")
+    );
 
     // 3. Simulated Linux/Windows Latin-only FontRegistry (Arial/Georgia/Courier only — no Apple SF/Avenir/PingFang/CJK)
     #[cfg(target_os = "macos")]

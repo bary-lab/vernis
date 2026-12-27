@@ -248,3 +248,9 @@ Tracks every local release (`v0.1.0` onward), engineering milestones, binary siz
     - `release-full --features gpu` (`vernis`): **2,137,008 bytes** (`2.04 MiB`, `vernis 4.0.0 (full-gpu)`).
     - All 7 flagship showcase posters pass `vernis eval` at **100/100 PASS (0 issues)** and `06_autofix_demo.vrn` heals **20 → 100**.
 
+- **v4.0.1** — Preserve Missing-Glyph Unicode/CJK Text in Vector SVG Export on Headless Hosts:
+  - Fixed a real bug surfaced by live `ubuntu-latest` CI (without CJK system fonts installed): `src/codec/svg_export.rs` previously reconstructed `<tspan>` text from `line.glyphs`, silently dropping CJK/Unicode characters whose glyphs were absent locally even though SVG viewers render them via CSS font fallback.
+  - Added `TextLine.text` (full wrapped/truncated logical line string) and `TextLine.x` (alignment offset) in `src/text.rs`, and updated `src/codec/svg_export.rs` to emit `xml_escape(&line.text)` at `tx + line.x` while keeping PNG/JPEG/WebP rasterization safely skipping missing glyphs.
+  - Added regression unit test `test_svg_export_preserves_cjk_without_local_fonts` (empty `FontRegistry`) and strengthened `cross_platform_macos_font_names_graceful_fallback` to verify full CJK `<tspan>` preservation.
+
+

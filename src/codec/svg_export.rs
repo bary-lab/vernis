@@ -181,13 +181,12 @@ fn emit_layer(
                     style.weight
                 );
                 for line in &tl.lines {
-                    let line_text: String = line.glyphs.iter().map(|g| g.ch).collect();
-                    let lx = line.glyphs.first().map_or(tx, |g| tx + g.x);
+                    let lx = tx + line.x;
                     let ly = ty + line.baseline_y;
                     let _ = writeln!(
                         body,
                         "{pad}    <tspan x=\"{lx:.2}\" y=\"{ly:.2}\">{}</tspan>",
-                        xml_escape(&line_text)
+                        xml_escape(&line.text)
                     );
                 }
                 let _ = writeln!(body, "{pad}  </text>");
@@ -539,5 +538,32 @@ mod tests {
         assert!(svg.contains("<svg "));
         assert!(svg.contains("<linearGradient"));
         assert!(svg.contains("Hello 设计师"));
+    }
+
+    #[test]
+    fn test_svg_export_preserves_cjk_without_local_fonts() {
+        let src = r##"
+            canvas 400x200 {
+                bg: linear(90deg, #0F172A, #1E293B);
+                text#t "Hello 设计师" {
+                    position: absolute;
+                    x: 20; y: 40; w: 360;
+                    font: "PingFang SC" 32 700;
+                    text-align: center;
+                    fill: #FFFFFF;
+                }
+            }
+        "##;
+        let scene = parse_scene(src, &HashMap::new(), Path::new(".")).unwrap();
+        // Empty registry simulates a minimal headless Linux host with zero CJK/local fonts:
+        // SVG export must still preserve all Unicode/CJK characters inside <tspan>.
+        let empty_fonts = FontRegistry::empty();
+        let svg = export_svg(&scene, &empty_fonts);
+        assert!(svg.contains("<svg "));
+        assert!(svg.contains("<linearGradient"));
+        assert!(
+            svg.contains(">Hello 设计师</tspan>"),
+            "Expected full CJK text preserved in SVG <tspan>, got:\n{svg}"
+        );
     }
 }
