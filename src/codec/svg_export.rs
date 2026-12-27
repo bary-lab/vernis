@@ -477,7 +477,7 @@ fn css_rgba(c: Color) -> String {
     }
 }
 
-fn path_to_svg_d(cmds: &[PathCmd]) -> String {
+pub(crate) fn path_to_svg_d(cmds: &[PathCmd]) -> String {
     let mut s = String::new();
     for cmd in cmds {
         match *cmd {

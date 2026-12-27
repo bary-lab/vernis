@@ -296,7 +296,7 @@ canvas 1200x1600 {
 
     frame#f_credits {
       w: 1032; display: flex-row; justify: space-between; align: center;
-      text#cr_l "PRINTED & COMPOSITED HEADLESSLY BY VERNIS 3.9" { font: "mono" 12.5 600; tracking: 1.6; fill: $slate; }
+      text#cr_l "PRINTED & COMPOSITED HEADLESSLY BY VERNIS 4.1" { font: "mono" 12.5 600; tracking: 1.6; fill: $slate; }
       text#cr_r "3D PBR PAVILION + PROCEDURAL COTTON PAPER" { font: "mono" 12.5 600; tracking: 1.6; fill: $ink; }
     }
   }

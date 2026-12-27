@@ -1,4 +1,5 @@
 pub mod jpeg;
+pub mod pdf;
 pub mod png;
 pub mod svg_export;
 pub mod webp;
@@ -14,6 +15,7 @@ pub enum ImageFormat {
     Jpeg,
     Webp,
     Svg,
+    Pdf,
 }
 
 impl ImageFormat {
@@ -24,6 +26,7 @@ impl ImageFormat {
             "jpg" | "jpeg" => Some(Self::Jpeg),
             "webp" => Some(Self::Webp),
             "svg" => Some(Self::Svg),
+            "pdf" => Some(Self::Pdf),
             _ => None,
         }
     }
@@ -34,8 +37,9 @@ pub fn encode_canvas(canvas: &Canvas, fmt: ImageFormat, quality: u8) -> Result<V
         ImageFormat::Png => png::encode_png(canvas),
         ImageFormat::Jpeg => jpeg::encode_jpeg(canvas, quality),
         ImageFormat::Webp => webp::encode_webp(canvas),
+        ImageFormat::Pdf => pdf::encode_pdf(canvas, &pdf::PdfOptions::default()),
         ImageFormat::Svg => Err(VernisError::Codec(
-            "SVG requires scene vector export (coming in v0.10.0)".into(),
+            "SVG requires scene vector export (`export_svg`)".into(),
         )),
     }
 }

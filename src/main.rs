@@ -6,6 +6,7 @@ use std::time::Instant;
 use vernis::batch::{run_batch, BatchConfig};
 use vernis::blend::{composite_canvas, BlendMode};
 use vernis::canvas::Canvas;
+use vernis::codec::pdf::{encode_pdf, PdfCompression, PdfOptions};
 use vernis::codec::svg_export::export_svg;
 use vernis::codec::{save_canvas, ImageFormat};
 use vernis::color::Color;
@@ -15,7 +16,9 @@ use vernis::eval::{autofix_scene, evaluate_scene, render_debug_overlay};
 use vernis::font::FontRegistry;
 use vernis::gpu::{self, BackendMode};
 use vernis::grading::Lut3D;
+use vernis::kit::{run_kit, KitConfig, KitPreset};
 use vernis::scene::render_scene;
+use vernis::studio::{run_studio_blocking, StudioConfig};
 use vernis::VERSION;
 
 fn print_help() {
@@ -24,8 +27,12 @@ fn print_help() {
 USAGE:\n\
   vernis <COMMAND> [OPTIONS]\n\n\
 COMMANDS:\n\
-  render <scene.vrn> -o <out.png|jpg|webp|svg> [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
-  batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg]\n\
+  render <scene.vrn> -o <out.png|jpg|webp|svg|pdf> [--scale 1|2|3] [--bleed <px>] [--crop-marks]\n\
+         [--dpi 300] [--param k=v] [--quality 92] [--backend auto|cpu|gpu]\n\
+  kit    <scene.vrn> --presets og,twitter,ig-story,xhs,youtube -o <DIR>\n\
+         [--format png|jpg|webp|svg|pdf] [--scale 1] [--autofix] [--contact-sheet <sheet.png>]\n\
+  studio <scene.vrn> [--port 4174] [--host 127.0.0.1]\n\
+  batch  <tmpl.vrn> --data <file.json|csv|jsonl> --out-dir <DIR> [--format png|jpg|webp|svg|pdf]\n\
          [--pattern \"{{{{id}}}}\"] [--contact-sheet <sheet.png>] [--cols 5] [--quality 90]\n\
   eval   <scene.vrn> [--autofix] [--render <out.png>] [--debug-overlay <dbg.png>]\n\
          [--before-after <cmp.png>] [--json]\n\
@@ -61,6 +68,8 @@ fn main() -> ExitCode {
 
     let res = match args[0].as_str() {
         "render" => cmd_render(&args[1..]),
+        "kit" => cmd_kit(&args[1..]),
+        "studio" => cmd_studio(&args[1..]),
         "batch" => cmd_batch(&args[1..]),
         "eval" => cmd_eval(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
@@ -85,6 +94,11 @@ fn cmd_render(args: &[String]) -> Result<()> {
     let mut input: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut quality: u8 = 92;
+    let mut scale: f32 = 1.0;
+    let mut bleed: f32 = 0.0;
+    let mut crop_marks = false;
+    let mut dpi: f32 = 300.0;
+    let mut pdf_jpeg = false;
     let mut params: HashMap<String, String> = HashMap::new();
     let mut font_dirs: Vec<PathBuf> = Vec::new();
     let mut stats = false;
@@ -106,6 +120,32 @@ fn cmd_render(args: &[String]) -> Result<()> {
                     .parse()
                     .map_err(|_| VernisError::Cli("Invalid --quality (1..=100)".into()))?;
             }
+            "-s" | "--scale" => {
+                i += 1;
+                scale = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --scale".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --scale (expected float, e.g. 2)".into()))?;
+            }
+            "--bleed" => {
+                i += 1;
+                bleed = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --bleed".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --bleed (expected pixels)".into()))?;
+            }
+            "--dpi" => {
+                i += 1;
+                dpi = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --dpi".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --dpi (expected float)".into()))?;
+            }
+            "--crop-marks" => crop_marks = true,
+            "--pdf-jpeg" => pdf_jpeg = true,
             "-p" | "--param" => {
                 i += 1;
                 let kv = args
@@ -153,7 +193,7 @@ fn cmd_render(args: &[String]) -> Result<()> {
 
     let src = std::fs::read_to_string(&in_path)?;
     let base_dir = in_path.parent().unwrap_or_else(|| Path::new("."));
-    let scene = parse_scene(&src, &params, base_dir)?;
+    let scene = parse_scene(&src, &params, base_dir)?.scaled(scale)?;
 
     let mut fonts = FontRegistry::new_system();
     for dir in &font_dirs {
@@ -169,6 +209,37 @@ fn cmd_render(args: &[String]) -> Result<()> {
             std::fs::create_dir_all(p)?;
         }
         std::fs::write(&out_path, svg)?;
+    } else if fmt == ImageFormat::Pdf {
+        let rendered = render_scene(&scene, &fonts)?;
+        let pdf = encode_pdf(
+            &rendered.canvas,
+            &PdfOptions {
+                dpi,
+                bleed_px: bleed * scale,
+                crop_marks,
+                compression: if pdf_jpeg {
+                    PdfCompression::Jpeg(quality)
+                } else {
+                    PdfCompression::Flate
+                },
+                title: scene
+                    .metadata
+                    .get("title")
+                    .cloned()
+                    .or_else(|| {
+                        in_path
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .map(String::from)
+                    }),
+            },
+        )?;
+        if let Some(p) = out_path.parent()
+            && !p.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(p)?;
+        }
+        std::fs::write(&out_path, pdf)?;
     } else {
         let rendered = render_scene(&scene, &fonts)?;
         save_canvas(&rendered.canvas, &out_path, quality)?;
@@ -225,6 +296,7 @@ fn cmd_batch(args: &[String]) -> Result<()> {
                     "jpg" | "jpeg" => ImageFormat::Jpeg,
                     "webp" => ImageFormat::Webp,
                     "svg" => ImageFormat::Svg,
+                    "pdf" => ImageFormat::Pdf,
                     _ => return Err(VernisError::Cli(format!("Unsupported format '{f}'"))),
                 };
             }
@@ -595,4 +667,185 @@ fn cmd_bench(args: &[String]) -> Result<()> {
     }
     gpu::set_backend_mode(BackendMode::Auto);
     Ok(())
+}
+
+fn cmd_kit(args: &[String]) -> Result<()> {
+    let mut input: Option<PathBuf> = None;
+    let mut presets_str = String::from("og,twitter,ig-story,xhs,youtube");
+    let mut out_dir = PathBuf::from("kit_out");
+    let mut format = ImageFormat::Png;
+    let mut quality: u8 = 92;
+    let mut scale: f32 = 1.0;
+    let mut autofix = false;
+    let mut params: HashMap<String, String> = HashMap::new();
+    let mut contact_sheet: Option<PathBuf> = None;
+    let mut bleed_px: f32 = 0.0;
+    let mut crop_marks = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--presets" => {
+                i += 1;
+                presets_str = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing list after --presets".into()))?
+                    .clone();
+            }
+            "-o" | "--out-dir" | "--out" => {
+                i += 1;
+                out_dir = PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing directory after -o/--out-dir".into())
+                })?);
+            }
+            "-f" | "--format" => {
+                i += 1;
+                let f = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --format".into()))?
+                    .to_ascii_lowercase();
+                format = match f.as_str() {
+                    "png" => ImageFormat::Png,
+                    "jpg" | "jpeg" => ImageFormat::Jpeg,
+                    "webp" => ImageFormat::Webp,
+                    "svg" => ImageFormat::Svg,
+                    "pdf" => ImageFormat::Pdf,
+                    _ => return Err(VernisError::Cli(format!("Unsupported format '{f}'"))),
+                };
+            }
+            "-q" | "--quality" => {
+                i += 1;
+                quality = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --quality".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --quality (1..=100)".into()))?;
+            }
+            "-s" | "--scale" => {
+                i += 1;
+                scale = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --scale".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --scale".into()))?;
+            }
+            "--autofix" => autofix = true,
+            "--contact-sheet" => {
+                i += 1;
+                contact_sheet = Some(PathBuf::from(args.get(i).ok_or_else(|| {
+                    VernisError::Cli("Missing path after --contact-sheet".into())
+                })?));
+            }
+            "--bleed" => {
+                i += 1;
+                bleed_px = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing value after --bleed".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --bleed".into()))?;
+            }
+            "--crop-marks" => crop_marks = true,
+            "-p" | "--param" => {
+                i += 1;
+                let kv = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing key=val after --param".into()))?;
+                let (k, v) = kv.split_once('=').ok_or_else(|| {
+                    VernisError::Cli(format!("--param expects key=value, got '{kv}'"))
+                })?;
+                params.insert(k.to_string(), v.to_string());
+            }
+            s if !s.starts_with('-') && input.is_none() => input = Some(PathBuf::from(s)),
+            other => return Err(VernisError::Cli(format!("Unknown kit option '{other}'"))),
+        }
+        i += 1;
+    }
+
+    let template_path = input.ok_or_else(|| {
+        VernisError::Cli(
+            "Usage: vernis kit <file.vrn> --presets og,twitter,ig-story,xhs,youtube -o <dir>"
+                .into(),
+        )
+    })?;
+    let presets = KitPreset::parse_list(&presets_str)?;
+    let fonts = FontRegistry::new_system();
+    let cfg = KitConfig {
+        template_path,
+        presets,
+        out_dir,
+        format,
+        quality,
+        scale,
+        autofix,
+        params,
+        contact_sheet,
+        pdf_options: PdfOptions {
+            bleed_px,
+            crop_marks,
+            ..Default::default()
+        },
+    };
+    let summary = run_kit(&cfg, &fonts)?;
+    for item in &summary.items {
+        let score_s = item
+            .eval_score
+            .map(|s| format!(" | eval {s}/100"))
+            .unwrap_or_default();
+        println!(
+            "  [{:<10}] {}x{} -> {} ({:.1} ms{score_s})",
+            item.preset.id,
+            item.rendered_width,
+            item.rendered_height,
+            item.output_path.display(),
+            item.elapsed_ms
+        );
+    }
+    if let Some(sheet) = &summary.contact_sheet {
+        println!("Contact sheet: {}", sheet.display());
+    }
+    println!(
+        "Kit complete: {} sizes exported in {:.1} ms",
+        summary.items.len(),
+        summary.total_elapsed_ms
+    );
+    Ok(())
+}
+
+fn cmd_studio(args: &[String]) -> Result<()> {
+    let mut file: Option<PathBuf> = None;
+    let mut port: u16 = 4174;
+    let mut host = String::from("127.0.0.1");
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--port" | "-p" => {
+                i += 1;
+                port = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing port number after --port".into()))?
+                    .parse()
+                    .map_err(|_| VernisError::Cli("Invalid --port (0..=65535)".into()))?;
+            }
+            "--host" => {
+                i += 1;
+                host = args
+                    .get(i)
+                    .ok_or_else(|| VernisError::Cli("Missing host after --host".into()))?
+                    .clone();
+            }
+            s if !s.starts_with('-') && file.is_none() => file = Some(PathBuf::from(s)),
+            other => return Err(VernisError::Cli(format!("Unknown studio option '{other}'"))),
+        }
+        i += 1;
+    }
+
+    let file_path = file.ok_or_else(|| {
+        VernisError::Cli("Usage: vernis studio <file.vrn> [--port 4174]".into())
+    })?;
+    run_studio_blocking(&StudioConfig {
+        file: file_path,
+        host,
+        port,
+    })
 }

@@ -121,7 +121,7 @@ canvas 3840x2160 {
         }
       }
 
-      barcode#uhd_bc "VERNIS-4K-UHD-3.9" {
+      barcode#uhd_bc "VERNIS-4K-UHD-4.1" {
         w: 440; h: 120; color: rgba(248,250,252,0.88);
       }
     }

@@ -277,6 +277,193 @@ impl Scene {
             metadata: HashMap::new(),
         }
     }
+
+    /// Returns a native HiDPI / Retina scaled clone of this `Scene` (e.g., `2.0` for @2x, `3.0` for @3x).
+    /// Scales layout geometry, OpenType font sizes, strokes, blurs, shadows, optical refraction,
+    /// patterns, and 3D sculpture bounds BEFORE layout/rasterization for razor-sharp native Retina output.
+    pub fn scaled(&self, scale: f32) -> Result<Self> {
+        if !scale.is_finite() || scale <= 0.0 || scale > 16.0 {
+            return Err(VernisError::Layout(format!(
+                "Invalid render scale '{scale}' (expected finite value in (0.0, 16.0])"
+            )));
+        }
+        if (scale - 1.0).abs() < 1e-4 {
+            return Ok(self.clone());
+        }
+        let new_w = ((self.width as f32) * scale).round().max(1.0) as u32;
+        let new_h = ((self.height as f32) * scale).round().max(1.0) as u32;
+        validate_canvas_dimensions(new_w, new_h)?;
+
+        let mut out = self.clone();
+        out.width = new_w;
+        out.height = new_h;
+        scale_paint(&mut out.background, scale);
+        scale_grade(&mut out.grade, scale);
+        scale_layer(&mut out.root, scale);
+        out.root.layout.width = crate::layout::Dim::Px(new_w as f32);
+        out.root.layout.height = crate::layout::Dim::Px(new_h as f32);
+        Ok(out)
+    }
+}
+
+fn scale_paint(paint: &mut Paint, s: f32) {
+    match paint {
+        Paint::DotGrid {
+            spacing, radius, ..
+        } => {
+            *spacing *= s;
+            *radius *= s;
+        }
+        Paint::LineGrid {
+            spacing,
+            line_width,
+            ..
+        } => {
+            *spacing *= s;
+            *line_width *= s;
+        }
+        Paint::Halftone { spacing, .. } => {
+            *spacing *= s;
+        }
+        Paint::Scanlines {
+            spacing, thickness, ..
+        } => {
+            *spacing *= s;
+            *thickness *= s;
+        }
+        Paint::Topography { line_width, .. } => {
+            *line_width *= s;
+        }
+        Paint::Bokeh { min_r, max_r, .. } => {
+            *min_r *= s;
+            *max_r *= s;
+        }
+        _ => {}
+    }
+}
+
+fn scale_grade(grade: &mut ColorGrade, s: f32) {
+    if let Some(b) = &mut grade.bloom {
+        b.radius *= s;
+    }
+    grade.chromatic_aberration *= s;
+    if let Some(sh) = &mut grade.sharpen {
+        sh.radius *= s;
+    }
+    if let Some(g) = &mut grade.grain {
+        g.size *= s;
+    }
+}
+
+fn scale_shadow(sh: &mut ShadowSpec, s: f32) {
+    sh.offset_x *= s;
+    sh.offset_y *= s;
+    sh.blur *= s;
+    sh.spread *= s;
+}
+
+fn scale_layer(layer: &mut Layer, s: f32) {
+    use crate::layout::{Dim, TrackSize};
+
+    layer.layout.x *= s;
+    layer.layout.y *= s;
+    if let Dim::Px(v) = &mut layer.layout.width {
+        *v *= s;
+    }
+    if let Dim::Px(v) = &mut layer.layout.height {
+        *v *= s;
+    }
+    if let Some(v) = &mut layer.layout.min_w {
+        *v *= s;
+    }
+    if let Some(v) = &mut layer.layout.max_w {
+        *v *= s;
+    }
+    if let Some(v) = &mut layer.layout.min_h {
+        *v *= s;
+    }
+    if let Some(v) = &mut layer.layout.max_h {
+        *v *= s;
+    }
+    layer.layout.gap[0] *= s;
+    layer.layout.gap[1] *= s;
+    for p in &mut layer.layout.padding {
+        *p *= s;
+    }
+    for m in &mut layer.layout.margin {
+        *m *= s;
+    }
+    for tr in &mut layer.layout.grid_cols {
+        if let TrackSize::Px(v) = tr {
+            *v *= s;
+        }
+    }
+    for tr in &mut layer.layout.grid_rows {
+        if let TrackSize::Px(v) = tr {
+            *v *= s;
+        }
+    }
+
+    for fill in &mut layer.fills {
+        scale_paint(fill, s);
+    }
+    if let Some(st) = &mut layer.stroke {
+        st.width *= s;
+        scale_paint(&mut st.paint, s);
+        for d in &mut st.dash_array {
+            *d *= s;
+        }
+        st.dash_offset *= s;
+    }
+    for r in &mut layer.corner_radii {
+        *r *= s;
+    }
+    layer.transform.translate_x *= s;
+    layer.transform.translate_y *= s;
+    layer.transform.perspective *= s;
+    layer.blur *= s;
+    if let Some(bb) = &mut layer.backdrop_blur {
+        bb.radius *= s;
+        bb.refract *= s;
+    }
+    for sh in &mut layer.shadows {
+        scale_shadow(sh, s);
+    }
+    scale_grade(&mut layer.grade, s);
+
+    match &mut layer.kind {
+        LayerKind::Text { style, .. } => {
+            style.font_size *= s;
+            style.letter_spacing *= s;
+            scale_paint(&mut style.fill, s);
+            if let Some((sp, sw)) = &mut style.stroke {
+                scale_paint(sp, s);
+                *sw *= s;
+            }
+            for sh in &mut style.shadows {
+                scale_shadow(sh, s);
+            }
+            if let Some(r) = &mut style.arc_radius {
+                *r *= s;
+            }
+        }
+        LayerKind::Path { d, view_box, .. } => {
+            if view_box.is_none()
+                && let Ok(p) = VPath::from_svg_d(d)
+            {
+                let scaled = p.transformed(&Transform2D::scale(s, s));
+                *d = crate::codec::svg_export::path_to_svg_d(&scaled.cmds);
+            }
+        }
+        LayerKind::Qr { fg, .. } | LayerKind::Barcode { fg, .. } => {
+            scale_paint(fg, s);
+        }
+        _ => {}
+    }
+
+    for child in &mut layer.children {
+        scale_layer(child, s);
+    }
 }
 
 /// Flattened layout & text telemetry recorded during rendering for `vernis eval` and SVG export.

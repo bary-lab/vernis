@@ -6,7 +6,7 @@
 $cyan   = {{accent | "#38BDF8"}};
 $violet = {{violet | "#A855F7"}};
 $rose   = {{rose   | "#F472B6"}};
-$title  = {{title  | "Vernis 3.9"}};
+$title  = {{title  | "Vernis 4.1"}};
 $sub_zh = {{sub_zh | "AI 原生无头图层与海报设计合成引擎"}};
 $sub_en = {{sub_en | "Replace ImageMagick & 400MB Headless Chromium with a [#FFFFFF bold 1.1 MB] pure-Rust PBR & Liquid Glass engine."}};
 
@@ -96,7 +96,7 @@ canvas 1200x630 {
   }
 
   // 8. Monumental depth-layered architectural ghost numeral BEHIND the 3D glass sculpture
-  text#ghost_mark "3.9" {
+  text#ghost_mark "4.1" {
     position: absolute;
     x: 572; y: 12; w: 540;
     font: "display" 290 800;
@@ -169,7 +169,7 @@ canvas 1200x630 {
       arc-radius: 39; arc-angle: 90; arc-inside: true;
       fill: #F5D0FE;
     }
-    text#orb_mid "v3.9" {
+    text#orb_mid "v4.1" {
       position: absolute; anchor: center;
       font: "display" 17 800; fill: #FFFFFF; text-align: center;
     }
@@ -309,10 +309,10 @@ canvas 1200x630 {
     // Bottom engine build barcode strip
     frame#bc_footer {
       w: 412; display: flex-row; justify: space-between; align: center;
-      barcode#eng_bc "VRN-3.9-PURE-RUST" {
+      barcode#eng_bc "VRN-4.1-PURE-RUST" {
         w: 224; h: 28; color: rgba(241,245,249,0.88);
       }
-      text#eng_sn "BUILD 3.9.0 · ZERO DEPS" {
+      text#eng_sn "BUILD 4.1.0 · ZERO DEPS" {
         font: "mono" 10.5 600; tracking: 1.0; fill: #CBD5E1;
       }
     }
@@ -354,7 +354,7 @@ canvas 1200x630 {
         display: flex-row; align: center; gap: 9;
 
         circle#live_dot { w: 8; h: 8; fill: #34D399; shadow: 0 0 10 #34D399; }
-        text#badge_txt "RELEASE v3.9  ·  3D PBR + LIQUID GLASS" {
+        text#badge_txt "RELEASE v4.1  ·  3D PBR + LIQUID GLASS" {
           font: "mono" 12.5 700; tracking: 1.1; fill: #F0F9FF;
         }
       }

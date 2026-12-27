@@ -82,6 +82,7 @@ pub fn run_batch(cfg: &BatchConfig, fonts: &FontRegistry) -> Result<BatchSummary
                     ImageFormat::Jpeg => "jpg",
                     ImageFormat::Webp => "webp",
                     ImageFormat::Svg => "svg",
+                    ImageFormat::Pdf => "pdf",
                 };
                 let stem = sanitize_filename(&interpolate_templates(&cfg.filename_pattern, &params));
                 let out_path = cfg.out_dir.join(format!("{stem}.{ext}"));

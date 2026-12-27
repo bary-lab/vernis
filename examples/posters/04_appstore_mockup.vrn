@@ -131,7 +131,7 @@ canvas 1242x2400 {
       role: "headline";
     }
 
-    text#sub_copy "AURA STUDIO 3.9  ·  3D PBR 光线步进  ·  光学液态折射  ·  映画级 3D LUT" {
+    text#sub_copy "AURA STUDIO 4.1  ·  3D PBR 光线步进  ·  光学液态折射  ·  映画级 3D LUT" {
       w: 1040;
       font: "pingfang" 23.5 400;
       text-align: center;

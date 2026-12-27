@@ -1,16 +1,22 @@
 use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
+use std::sync::Arc;
 
 use vernis::batch::{run_batch, BatchConfig};
+use vernis::codec::pdf::{encode_pdf, PdfCompression, PdfOptions};
 use vernis::codec::svg_export::export_svg;
 use vernis::codec::{decode_image_bytes, encode_canvas, ImageFormat};
-use vernis::dsl::json::JsonValue;
+use vernis::dsl::json::{parse_json, JsonValue};
 use vernis::dsl::parse_scene;
 use vernis::eval::{autofix_scene, evaluate_scene};
 use vernis::font::FontRegistry;
 use vernis::grading::Lut3D;
+use vernis::kit::{run_kit, KitConfig, KitPreset};
 use vernis::mcp::handle_jsonrpc_message;
 use vernis::scene::{render_scene, Scene};
+use vernis::studio::{start_studio_server, StudioConfig};
 use vernis::svg_import::parse_svg;
 
 #[test]
@@ -138,6 +144,7 @@ fn integration_all_four_hero_posters_score_100() {
         "examples/posters/04_appstore_mockup.vrn",
         "examples/posters/05_batch_marketing_template.vrn",
         "examples/posters/08_swiss_exhibition_3d.vrn",
+        "examples/posters/09_responsive_social_kit.vrn",
     ];
     for p in posters {
         let path = Path::new(p);
@@ -623,6 +630,7 @@ fn cross_platform_macos_font_names_graceful_fallback() {
             "examples/posters/04_appstore_mockup.vrn",
             "examples/posters/05_batch_marketing_template.vrn",
             "examples/posters/08_swiss_exhibition_3d.vrn",
+            "examples/posters/09_responsive_social_kit.vrn",
         ] {
             let path = Path::new(p);
             let src = std::fs::read_to_string(path).unwrap();
@@ -646,4 +654,355 @@ fn cross_platform_macos_font_names_graceful_fallback() {
             res.after.issues
         );
     }
+}
+
+#[test]
+fn integration_pdf_17_print_export_with_bleed_and_crop_marks() {
+    let fonts = FontRegistry::new_system();
+    let dsl = r##"
+    canvas 360x480 {
+      bg: linear(145deg, #090D1A, #1E1B4B);
+      display: flex-col;
+      padding: 36;
+      justify: space-between;
+      text#h "Vernis 4.1 Print PDF" { font: "display" 34 800; fill: #FFFFFF; }
+      frame#card {
+        padding: 20; radius: 16; smooth: 0.6;
+        fill: rgba(255,255,255,0.12);
+        stroke: 1.5 inside rgba(255,255,255,0.45);
+        text#b "300 DPI Full-Bleed + ISO Crop Marks" { font: "sans" 16 600; fill: #E0F2FE; }
+      }
+    }
+    "##;
+    let scene = parse_scene(dsl, &HashMap::new(), Path::new(".")).unwrap();
+    let out = render_scene(&scene, &fonts).unwrap();
+
+    // 1. Lossless Flate PDF 1.7 with 36px bleed + ISO crop marks
+    let pdf_flate = encode_pdf(
+        &out.canvas,
+        &PdfOptions {
+            dpi: 300.0,
+            bleed_px: 36.0,
+            crop_marks: true,
+            compression: PdfCompression::Flate,
+            title: Some("Vernis Print Proof".into()),
+        },
+    )
+    .unwrap();
+    assert!(pdf_flate.starts_with(b"%PDF-1.7\n"));
+    let s = String::from_utf8_lossy(&pdf_flate);
+    assert!(s.contains("/Filter /FlateDecode"));
+    assert!(s.contains("/Width 432 /Height 552")); // 360+72 x 480+72
+    assert!(s.contains("/MediaBox [0 0 "));
+    assert!(s.contains("/BleedBox ["));
+    assert!(s.contains("/TrimBox ["));
+    assert!(s.contains(" l S") && s.contains(" c S") && s.contains(" RG"));
+    assert!(s.contains("xref\n0 7\n") && s.ends_with("%%EOF\n"));
+
+    // 2. DCT (JPEG) PDF 1.7 without crop marks
+    let pdf_dct = encode_pdf(
+        &out.canvas,
+        &PdfOptions {
+            dpi: 300.0,
+            bleed_px: 0.0,
+            crop_marks: false,
+            compression: PdfCompression::Jpeg(90),
+            title: None,
+        },
+    )
+    .unwrap();
+    assert!(pdf_dct.starts_with(b"%PDF-1.7\n"));
+    let sd = String::from_utf8_lossy(&pdf_dct);
+    assert!(sd.contains("/Filter /DCTDecode") && sd.contains("/Width 360 /Height 480"));
+    assert!(sd.ends_with("%%EOF\n"));
+}
+
+#[test]
+fn integration_hidpi_retina_scaling_2x_and_3x() {
+    let fonts = FontRegistry::new_system();
+    let dsl = r##"
+    canvas 240x140 {
+      bg: linear(135deg, #060912, #1D1542);
+      display: flex-col;
+      padding: 20;
+      justify: center;
+      gap: 8;
+      frame#badge {
+        radius: 12; smooth: 0.6; padding: 10 14;
+        fill: rgba(56,189,248,0.22);
+        stroke: 1 inside #38BDF8;
+        text#lbl "Retina @2x/@3x" { font: "display" 20 800; fill: #FFFFFF; }
+      }
+    }
+    "##;
+    let base = parse_scene(dsl, &HashMap::new(), Path::new(".")).unwrap();
+
+    // Invalid scales must error cleanly
+    assert!(base.scaled(0.0).is_err());
+    assert!(base.scaled(-2.0).is_err());
+    assert!(base.scaled(f32::NAN).is_err());
+    assert!(base.scaled(32.0).is_err());
+
+    for (factor, ew, eh) in [(2.0f32, 480u32, 280u32), (3.0f32, 720u32, 420u32)] {
+        let sc = base.scaled(factor).unwrap();
+        assert_eq!((sc.width, sc.height), (ew, eh));
+        let out = render_scene(&sc, &fonts).unwrap();
+        let png = encode_canvas(&out.canvas, ImageFormat::Png, 92).unwrap();
+        let dec = decode_image_bytes(&png).unwrap();
+        assert_eq!((dec.width, dec.height), (ew, eh));
+        let svg = export_svg(&sc, &fonts);
+        assert!(svg.contains(&format!("width=\"{ew}\" height=\"{eh}\"")));
+    }
+}
+
+#[test]
+fn integration_responsive_social_kit_multi_size_and_eval() {
+    let tmp = std::env::temp_dir().join("vernis_int_kit");
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(&tmp);
+    let fonts = FontRegistry::new_system();
+
+    // Fast lightweight responsive template exercising og (landscape), twitter (ultra-wide),
+    // and ig-story (tall portrait) + contact sheet + autofix + PDF output!
+    let tmpl = tmp.join("resp.vrn");
+    std::fs::write(
+        &tmpl,
+        r##"
+        canvas {{width | 600}}x{{height | 315}} {
+          bg: linear(135deg, #070B18, #1E1B4B);
+          display: flex-col;
+          justify: space-between;
+          padding: 36;
+          gap: 16;
+
+          text#hdr "{{preset_label | Open Graph}} · {{aspect | 1.91:1}}" {
+            shrink: 0;
+            font: "mono" 14 700; fill: #7DD3FC;
+          }
+
+          frame#stage {
+            w: 100%; grow: 1;
+            display: {{layout_dir | flex-row}};
+            justify: space-between; align: center; gap: 20;
+
+            frame#copy {
+              grow: 1; align-self: stretch;
+              display: flex-col; justify: center; gap: 10;
+              text#title "VERNIS KIT" { shrink: 0; font: "display" 42 800; fill: #FFFFFF; }
+              text#sub "Responsive multi-platform export" { shrink: 0; font: "sans" 18 500; fill: #CBD5E1; }
+            }
+
+            frame#card {
+              shrink: 0; w: 180; h: 180; radius: 20; smooth: 0.6;
+              fill: linear(135deg, #38BDF8, #6366F1);
+            }
+          }
+        }
+        "##,
+    )
+    .unwrap();
+
+    let sheet = tmp.join("kit_sheet.png");
+    let presets = KitPreset::parse_list("og,twitter,ig-story").unwrap();
+    let summary = run_kit(
+        &KitConfig {
+            template_path: tmpl.clone(),
+            presets,
+            out_dir: tmp.join("pngs"),
+            format: ImageFormat::Png,
+            quality: 90,
+            scale: 1.0,
+            autofix: true,
+            params: HashMap::new(),
+            contact_sheet: Some(sheet.clone()),
+            pdf_options: PdfOptions::default(),
+        },
+        &fonts,
+    )
+    .unwrap();
+
+    assert_eq!(summary.items.len(), 3);
+    assert_eq!((summary.items[0].rendered_width, summary.items[0].rendered_height), (1200, 630));
+    assert_eq!((summary.items[1].rendered_width, summary.items[1].rendered_height), (1500, 500));
+    assert_eq!((summary.items[2].rendered_width, summary.items[2].rendered_height), (1080, 1920));
+    for item in &summary.items {
+        assert!(item.output_path.exists());
+        assert_eq!(item.eval_score, Some(100), "Preset {} should score 100/100", item.preset.id);
+        let bytes = std::fs::read(&item.output_path).unwrap();
+        let dec = decode_image_bytes(&bytes).unwrap();
+        assert_eq!((dec.width, dec.height), (item.rendered_width, item.rendered_height));
+    }
+    assert!(sheet.exists());
+    let sheet_dec = decode_image_bytes(&std::fs::read(&sheet).unwrap()).unwrap();
+    assert!(sheet_dec.width >= 2000 && sheet_dec.height >= 600);
+
+    // Also verify PDF kit export with crop marks
+    let pdf_sum = run_kit(
+        &KitConfig {
+            template_path: tmpl,
+            presets: KitPreset::parse_list("400x300").unwrap(),
+            out_dir: tmp.join("pdfs"),
+            format: ImageFormat::Pdf,
+            quality: 90,
+            scale: 1.0,
+            autofix: false,
+            params: HashMap::new(),
+            contact_sheet: None,
+            pdf_options: PdfOptions {
+                bleed_px: 12.0,
+                crop_marks: true,
+                ..Default::default()
+            },
+        },
+        &fonts,
+    )
+    .unwrap();
+    let pdf_bytes = std::fs::read(&pdf_sum.items[0].output_path).unwrap();
+    assert!(pdf_bytes.starts_with(b"%PDF-1.7\n"));
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+fn http_request(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, String, Vec<u8>) {
+    let mut stream = TcpStream::connect(addr).unwrap();
+    let req = format!(
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(req.as_bytes()).unwrap();
+    if !body.is_empty() {
+        stream.write_all(body).unwrap();
+    }
+    stream.flush().unwrap();
+
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).unwrap();
+    let split = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("Missing HTTP header/body separator");
+    let head = String::from_utf8_lossy(&raw[..split]).to_string();
+    let status: u16 = head
+        .lines()
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
+    let payload = raw[split + 4..].to_vec();
+    (status, head, payload)
+}
+
+#[test]
+fn integration_live_studio_http_server_autofix_and_exports() {
+    let tmp = std::env::temp_dir().join("vernis_int_studio");
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(&tmp);
+    let vrn_path = tmp.join("live_test.vrn");
+
+    // Start with a low-contrast poster so /api/autofix visibly heals it!
+    std::fs::write(
+        &vrn_path,
+        r##"
+        canvas 420x240 {
+          bg: #EFEFEF;
+          text#t "Studio Live Test" {
+            position: absolute; x: 24; y: 40; w: 372;
+            font: "sans" 28 700; fill: #FFFFFF;
+          }
+        }
+        "##,
+    )
+    .unwrap();
+
+    let fonts = Arc::new(FontRegistry::new_system());
+    let mut handle = start_studio_server(&StudioConfig::new(vrn_path.clone(), 0), fonts).unwrap();
+    let addr = handle.addr;
+    assert_ne!(addr.port(), 0);
+
+    // 1. GET / -> Studio HTML IDE
+    let (st, _, body) = http_request(addr, "GET", "/", b"");
+    assert_eq!(st, 200);
+    let html = String::from_utf8_lossy(&body);
+    assert!(html.contains("Vernis Studio") && html.contains("/api/autofix"));
+
+    // 2. GET /api/state -> initial failing WCAG eval
+    let (st, _, body) = http_request(addr, "GET", "/api/state", b"");
+    assert_eq!(st, 200);
+    let state_json = parse_json(std::str::from_utf8(&body).unwrap()).unwrap();
+    assert_eq!(
+        state_json
+            .get("eval")
+            .and_then(|e| e.get("passed"))
+            .and_then(JsonValue::as_bool),
+        Some(false)
+    );
+
+    // 3. GET /api/preview.png & ?debug=1 -> valid decodable PNGs
+    let (st, _, png_bytes) = http_request(addr, "GET", "/api/preview.png", b"");
+    assert_eq!(st, 200);
+    assert_eq!(decode_image_bytes(&png_bytes).unwrap().width, 420);
+    let (st, _, dbg_bytes) = http_request(addr, "GET", "/api/preview.png?debug=1", b"");
+    assert_eq!(st, 200);
+    assert_eq!(decode_image_bytes(&dbg_bytes).unwrap().height, 240);
+
+    // 4. POST /api/autofix -> heals contrast to 100/100 PASS
+    let (st, _, body) = http_request(addr, "POST", "/api/autofix", b"");
+    assert_eq!(st, 200);
+    let fix_json = parse_json(std::str::from_utf8(&body).unwrap()).unwrap();
+    assert_eq!(
+        fix_json
+            .get("after")
+            .and_then(|e| e.get("passed"))
+            .and_then(JsonValue::as_bool),
+        Some(true)
+    );
+
+    // 5. 1-click Exports: SVG, WebP, Retina 2x PNG, and Print PDF 1.7 with crop marks
+    let (st, _, svg_bytes) = http_request(addr, "GET", "/api/export?format=svg", b"");
+    assert_eq!(st, 200);
+    assert!(String::from_utf8_lossy(&svg_bytes).contains("Studio Live Test"));
+
+    let (st, _, webp_bytes) = http_request(addr, "GET", "/api/export?format=webp", b"");
+    assert_eq!(st, 200);
+    assert_eq!(decode_image_bytes(&webp_bytes).unwrap().width, 420);
+
+    let (st, _, retina_bytes) = http_request(addr, "GET", "/api/export?format=png&scale=2", b"");
+    assert_eq!(st, 200);
+    assert_eq!(decode_image_bytes(&retina_bytes).unwrap().width, 840);
+
+    let (st, _, pdf_bytes) = http_request(
+        addr,
+        "GET",
+        "/api/export?format=pdf&bleed=24&crop_marks=1",
+        b"",
+    );
+    assert_eq!(st, 200);
+    assert!(pdf_bytes.starts_with(b"%PDF-1.7\n"));
+    assert!(String::from_utf8_lossy(&pdf_bytes).contains("/TrimBox"));
+
+    // 6. POST /api/render?save=1 -> updates live DSL & saves to disk
+    let clean_dsl = br##"canvas 360x200 { bg: #0B1020; display: flex-col; padding: 24; justify: center; text#ok "Saved From Studio" { font: "sans" 24 700; fill: #FFFFFF; } }"##;
+    let (st, _, body) = http_request(addr, "POST", "/api/render?save=1", clean_dsl);
+    assert_eq!(st, 200);
+    let saved_json = parse_json(std::str::from_utf8(&body).unwrap()).unwrap();
+    assert_eq!(
+        saved_json
+            .get("eval")
+            .and_then(|e| e.get("score"))
+            .and_then(JsonValue::as_f64),
+        Some(100.0)
+    );
+    assert!(std::fs::read_to_string(&vrn_path).unwrap().contains("Saved From Studio"));
+
+    // 7. GET /api/poll -> returns valid revision JSON
+    let (st, _, body) = http_request(addr, "GET", "/api/poll", b"");
+    assert_eq!(st, 200);
+    let poll_json = parse_json(std::str::from_utf8(&body).unwrap()).unwrap();
+    assert!(poll_json.get("revision").and_then(JsonValue::as_f64).unwrap() >= 3.0);
+
+    handle.shutdown();
+    let _ = std::fs::remove_dir_all(&tmp);
 }
